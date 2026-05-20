@@ -1,0 +1,36 @@
+{
+  "tier_prices": {
+    "starter_annual": 29000,
+    "starter_monthly": 2900,
+    "developer_annual": 79000,
+    "developer_monthly": 7900,
+    "professional_annual": 249000,
+    "professional_monthly": 24900
+  },
+  "tier_products": {
+    "starter_annual": "price_1TUpnpK2DQfk64XNQVQLqMRD",
+    "starter_monthly": "price_1TUpnpK2DQfk64XNQVQLqMRD",
+    "developer_annual": "price_1TUpwnK2DQfk64XNUJsYscrS",
+    "developer_monthly": "price_1TUponK2DQfk64XNe6WUb7NJ",
+    "professional_annual": "price_1TUpw1K2DQfk64XNDsGRxKpv",
+    "professional_monthly": "price_1TUpw1K2DQfk64XNDsGRxKpv",
+    "enterprise": ""
+  },
+  "stripe_config": {
+    "publishable_key": "pk_live_51TT0vSK2DQfk64XNCkz1nS9rVZEZyUQXUtpS4aylNiMlTqo53fQ0vhif7wskRXnx3GB5o1jMZfAfcAqmB8po1QWI00cIxRUy9u",
+    "products": {
+      "starter_annual": {
+        "product_id": "prod_UTnOhISU4LGix5",
+        "name": "AegisGate Security Platform - Starter Subscription (annual)"
+      },
+      "developer_annual": {
+        "product_id": "prod_UTnXc6wfRq24Is",
+        "name": "AegisGate Security Platform - Developer Subscription (annual)"
+      },
+      "professional_annual": {
+        "product_id": "prod_UTnXYdVgMrSrzY",
+        "name": "AegisGate Security Platform - Professional Subscription (annual)"
+      }
+    }
+  }
+}
