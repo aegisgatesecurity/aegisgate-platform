@@ -278,6 +278,14 @@ func (td *ThreatDetector) GetCalibrator() *CalibrationManager {
 	return td.calibrator
 }
 
+// IsEnabled returns whether the neural threat detector is enabled.
+// When disabled, Detect() returns zero-score results immediately.
+func (td *ThreatDetector) IsEnabled() bool {
+	td.mu.RLock()
+	defer td.mu.RUnlock()
+	return td.config.Enabled
+}
+
 // GetStats returns detector statistics.
 func (td *ThreatDetector) GetStats() map[string]interface{} {
 	td.mu.RLock()
