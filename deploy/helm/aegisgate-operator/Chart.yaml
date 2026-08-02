@@ -1,0 +1,21 @@
+apiVersion: v2
+name: aegisgate-operator
+description: AegisGate Security Platform — Kubernetes Operator for automated deployment and lifecycle management
+type: application
+version: 0.1.0
+appVersion: "v3.6.1"
+home: https://github.com/aegisgatesecurity/aegisgate-platform
+keywords:
+  - security
+  - operator
+  - kubernetes
+  - ai
+  - gateway
+maintainers:
+  - name: AegisGate Security
+    email: security@aegisgatesecurity.io
+sources:
+  - https://github.com/aegisgatesecurity/aegisgate-platform
+annotations:
+  category: Security
+  licenses: Apache-2.0
