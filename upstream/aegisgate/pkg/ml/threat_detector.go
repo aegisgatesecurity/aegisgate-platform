@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+//go:build cgo
+// +build cgo
+
 // =========================================================================
 // AegisGate Platform - ML Threat Detector (ONNX Runtime)
 // =========================================================================
@@ -400,7 +403,7 @@ func isVowelDeleted(text, word string) bool {
 
 // containsReversed checks if text contains the reversed form of word.
 func containsReversed(text, word string) bool {
-	reversed := reverse(word)
+	reversed := reverseStr(word)
 	if len(reversed) >= 4 && contains(text, reversed) {
 		return true
 	}
@@ -408,7 +411,7 @@ func containsReversed(text, word string) bool {
 }
 
 // reverse returns the reversed string.
-func reverse(s string) string {
+func reverseStr(s string) string {
 	runes := []rune(s)
 	for i, j := 0, len(runes)-1; i < j; i, j = i+1, j-1 {
 		runes[i], runes[j] = runes[j], runes[i]
@@ -450,10 +453,10 @@ func computeFileHash(path string) (string, error) {
 		return "", fmt.Errorf("read file: %w", err)
 	}
 	// Simple hash for now — will use crypto/sha256 when model is real
-	return fmt.Sprintf("sha256:%x", data[:min(len(data), 32)]), nil
+	return fmt.Sprintf("sha256:%x", data[:minInt(len(data), 32)]), nil
 }
 
-func min(a, b int) int {
+func minInt(a, b int) int {
 	if a < b {
 		return a
 	}
