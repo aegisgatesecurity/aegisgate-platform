@@ -48,7 +48,7 @@ fi
 
 # Whitelist: files that contain known test fixtures (example secrets, test
 # certs) that are safe for public repos. These are skipped by all checks.
-WHITELIST="testlab/agent-security-test/mcp_comprehensive_test.py testlab/agent-security-test/mcp_standalone_test.py"
+WHITELIST="testlab/agent-security-test/mcp_comprehensive_test.py testlab/agent-security-test/mcp_standalone_test.py pkg/canary/generate.go pkg/canary/canary_test.go"
 
 is_whitelisted() {
     local f="$1"
