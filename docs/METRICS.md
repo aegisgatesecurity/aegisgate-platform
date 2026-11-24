@@ -1,4 +1,5 @@
 # Prometheus Metrics Documentation — AegisGate Platform v3.6.0
+**Note (2026-11-23):** the "ML pipeline" mentioned below was withdrawn and hard-disabled; all ML metrics are void. See [ML-WITHDRAWN.md](ML-WITHDRAWN.md).
 **v3.6.0 Update** — ATLAS FPR fix (0%), evasion-resistant normalization, ML pipeline foundation, rule integrity verification, 70% proxy overhead reduction. 55 packages passing, 0 failures, 0 race conditions.
 **v3.4.0 baseline** — Detection parity, PostgreSQL persistence, FedRAMP compliance, multi-tenant isolation. 153 detection patterns, 107 integration tests, 99 packages passing, 87.4% coverage.
 

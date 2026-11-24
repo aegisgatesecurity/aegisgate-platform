@@ -1,7 +1,11 @@
+%% WITHDRAWN 2026-11-23: The ML pipeline depicted here is no longer active.
+%% Neural ML detection (CharCNN-BiLSTM and successors) is hard-disabled; all
+%% training/validation metrics in this diagram are VOID. Retained for history.
+%% See docs/ML-WITHDRAWN.md.
 %%{init: {'theme': 'dark', 'themeVariables': { 'primaryColor': '#00ADD8', 'primaryBorderColor': '#00ADD8', 'lineColor': '#F97583', 'secondaryColor': '#238636', 'tertiaryColor': '#1f6feb'}}}%%
 flowchart LR
     %% Training Pipeline
-    subgraph Training["🔧 Training Pipeline"]
+    subgraph Training["🔧 Training Pipeline (WITHDRAWN 2026-11-23)"]
         direction TB
 
         subgraph DataSources["Data Sources"]
@@ -41,7 +45,7 @@ flowchart LR
     end
 
     %% Inference
-    subgraph Inference["⚡ Runtime Inference (~600ms)"]
+    subgraph Inference["⚡ Runtime Inference (WITHDRAWN 2026-11-23)"]
         direction TB
         ReqContent["Request Content<br/>extractContentFromRequest<br/>Original text only<br/>(not normalization variants)"]
         RuntimeNorm["Char Normalizer<br/>Same as training:<br/>Latin-1, PAD=0, UNK=1<br/>Truncate to 256 chars"]
@@ -52,18 +56,18 @@ flowchart LR
     end
 
     %% Parity
-    subgraph Parity["🔄 Model Parity Verification"]
+    subgraph Parity["🔄 Model Parity (WITHDRAWN 2026-11-23)"]
         PlatformHash["Platform ONNX hash<br/>329fd89afe153d0b9f01..."]
         RampartHash["Rampart ONNX hash<br/>329fd89afe153d0b9f01...<br/>(same file)"]
         LensHash["Lens JS weights hash<br/>b46bbde284651319fdcd...<br/>(distilled, same architecture)"]
-        ParityCheck["✅ Parity Verified<br/>All three repos<br/>report model version<br/>char-cnn-bilstm-v13"]
+        ParityCheck["❌ Parity moot<br/>(model withdrawn 2026-11-23)<br/>see docs/ML-WITHDRAWN.md"]
     end
 
     %% Validation
-    subgraph Validation["✅ Validation Results"]
-        ShadowVal["7-Day Shadow Validation<br/>0% FPR all detectors<br/>Mock upstream + Grafana"]
-        StressTest["Progressive Stress Test<br/>8,546,186 requests<br/>50→10K VUs, 28K RPS<br/>0% FPR, 99.57% TPR"]
-        Evasion["Evasion Resistance<br/>100.0/100 (0 misses)<br/>10 attack types × 50 transforms"]
+    subgraph Validation["❌ VALIDATION VOID (2026-11-23)"]
+        ShadowVal["7-Day Shadow Validation<br/>VOID — see docs/ML-WITHDRAWN.md"]
+        StressTest["Stress Test<br/>VOID — ML metrics void<br/>(8,546,186 req, 50→10K VUs)"]
+        Evasion["Evasion Resistance<br/>VOID — 100.0/100 claim void<br/>(10 attack types × 50 transforms)"]
     end
 
     %% Flow connections

@@ -207,6 +207,10 @@ status, err := client.SIEM.Status(ctx)
 
 ### ML Metrics
 
+> **Note (2026-11-23):** Neural ML detection was withdrawn and is hard-disabled;
+> these client methods remain for API compatibility but return no live ML
+> metrics. See [docs/ML-WITHDRAWN.md](../../docs/ML-WITHDRAWN.md).
+
 ```go
 metrics, err := client.ML.Metrics(ctx)
 // metrics.TruePositives, metrics.Precision, metrics.Recall, etc.

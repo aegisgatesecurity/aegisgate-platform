@@ -9,9 +9,11 @@
 # All defaults are embedded. Override with --config, --tier, or env vars.
 # Data persistence: mount /data volume for audit logs, certificates, etc.
 #
-# v9.0: ML-enabled build (CGO_ENABLED=1, ONNX Runtime v1.29.0 included).
-# Includes CNN-BiLSTM threat detector (v9 model) for Professional+ tiers.
-# Community tier falls back to heuristic detection when model not loaded.
+# WITHDRAWN 2026-11-23: the neural ML detector is hard-disabled in code;
+# this image may still bundle ONNX Runtime for build compatibility, but no
+# ML detection runs and no model is loaded at runtime. See docs/ML-WITHDRAWN.md.
+# Historical (pre-withdrawal): v9.0 ML-enabled build (CGO_ENABLED=1, ONNX Runtime v1.29.0).
+# Community tier uses heuristic/regex detection.
 #
 # Uses Debian bookworm-slim base (not Alpine) because onnxruntime prebuilt
 # Linux shared libraries require glibc (ld-linux-x86-64.so.2). Alpine's musl

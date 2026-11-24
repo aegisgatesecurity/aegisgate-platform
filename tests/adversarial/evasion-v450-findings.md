@@ -1,5 +1,7 @@
 # Evasion Suite Results — v4.5.0 New Patterns
 
+> **⚠ VOID — 2026-11-23.** This is a historical record. All ML detection-rate/evasion-resistance claims in this document (including the 99.3/100 score and any references to the ML detector) are **void** — neural ML detection was withdrawn and hard-disabled 2026-11-23 after the training corpus failed audit (~71% label-flip rate). The residual deterministic (L1 regex / L2 ATLAS) results remain valid for the patterns tested, but no ML metrics in this file may be quoted. See [docs/ML-WITHDRAWN.md](../../docs/ML-WITHDRAWN.md). Do not rewrite history below.
+
 **Date**: 2026-09-19 (updated after pattern propagation fix)  
 **Suite**: Phase 0a  
 **Evasion Resistance Score**: 99.3/100 (up from 98.6/100 after upstream scanner fix)  

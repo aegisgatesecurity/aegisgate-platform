@@ -16,14 +16,13 @@ This directory contains Mermaid source files for AegisGate architecture diagrams
 - P2: Tool call chain analysis (ChainWindow=20, TTL=30min)
 - L1: Regex scanner (223 patterns + normalization variants)
 - L2: MITRE ATLAS compliance (52+ techniques)
-- L3: Neural threat detector (CharCNN-BiLSTM v13, two-tier blocking)
+- L3: ~~Neural threat detector (CharCNN-BiLSTM v13, two-tier blocking)~~ **WITHDRAWN 2026-11-23** — hard-disabled; see [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md)
 - P3: Multi-turn attack detection
 - Response path: Response Guard (PII/secrets/XSS)
 - Blocking decision tree and audit logging
 
 **Key details**:
-- L3 high-confidence threshold: 0.95 (independent block)
-- L3 standard threshold: 0.50 (requires L1/L2 corroboration)
+- ~~L3 high-confidence threshold: 0.95 (independent block)~~ / ~~L3 standard threshold: 0.50~~ — **withdrawn 2026-11-23** with the L3 ML path; see [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md)
 - Scan cache: SHA-256 content hash → findings
 - All blocking decisions logged to RFC 5424 audit log
 
@@ -37,7 +36,7 @@ This directory contains Mermaid source files for AegisGate architecture diagrams
 - **Untrusted Zone**: Clients, potential attackers
 - **Platform Trust Boundary**: All AegisGate components
   - Edge Ingress (body cap, method filter, rate limit)
-  - Detection Engine (7 layers: P4, P2, L1, L2, L3, P3, Response Guard)
+  - Detection Engine (7 layers: P4, P2, L1, L2, L3 (withdrawn 2026-11-23), P3, Response Guard)
   - Decision Engine (block logic, shadow context)
   - Proxy Layer (circuit breaker, reverse proxy)
   - Persistence (audit log, scan cache, session tracker, chain store)
@@ -46,7 +45,7 @@ This directory contains Mermaid source files for AegisGate architecture diagrams
 
 **STRIDE coverage**:
 - **Spoofing**: SSO/RBAC identity verification
-- **Tampering**: ONNX hash verification (329fd89...)
+- **Tampering**: ONNX hash verification (329fd89...) — moot since ML withdrawal 2026-11-23 ([../ML-WITHDRAWN.md](../ML-WITHDRAWN.md))
 - **Repudiation**: Append-only, crypto-signed audit log
 - **Information Disclosure**: Response Guard, strict mode
 - **Denial of Service**: Rate limiting, 10MB body cap
@@ -56,7 +55,9 @@ This directory contains Mermaid source files for AegisGate architecture diagrams
 
 ### 3. ML Pipeline (`ml-pipeline.mmd`)
 
-**Purpose**: End-to-end ML model lifecycle from training to inference.
+> **WITHDRAWN 2026-11-23:** The ML pipeline diagram is retained for historical reference only. Neural ML detection is hard-disabled; every training/validation metric shown is **void**. See [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md).
+
+**Purpose**: End-to-end ML model lifecycle from training to inference (historical — withdrawn 2026-11-23).
 
 **Shows**:
 - **Training Pipeline**:
@@ -85,10 +86,10 @@ This directory contains Mermaid source files for AegisGate architecture diagrams
   - Lens JS weights hash: b46bbde284651319...
   - All report `char-cnn-bilstm-v13`
 
-- **Validation**:
-  - 7-day shadow validation: 0% FPR all detectors
-  - Stress test: 8.5M requests, 28K RPS, 0% FPR, 99.57% TPR
-  - Evasion resistance: 100.0/100 (0 misses)
+- **Validation** (all VOID as of 2026-11-23 — see [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md)):
+  - 7-day shadow validation: 0% FPR all detectors (void)
+  - Stress test: 8.5M requests, 28K RPS, 0% FPR, 99.57% TPR (void)
+  - Evasion resistance: 100.0/100 (0 misses) (void)
 
 ---
 

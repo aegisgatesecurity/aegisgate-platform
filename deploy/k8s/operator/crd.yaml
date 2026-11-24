@@ -78,15 +78,15 @@ spec:
                   minimum: 1
                   maximum: 65535
                 mlEnabled:
-                  description: Enable ML-based anomaly detection
+                  description: 'Enable ML-based anomaly detection (WITHDRAWN 2026-11-23: neural ML is hard-disabled in code; this field has no effect. See docs/ML-WITHDRAWN.md)'
                   type: boolean
                   default: false
                 mlShadowMode:
-                  description: Run ML in shadow mode (log but don't block)
+                  description: 'Run ML in shadow mode (log but don''t block) (WITHDRAWN 2026-11-23: neural ML is hard-disabled in code; this field has no effect. See docs/ML-WITHDRAWN.md)'
                   type: boolean
                   default: true
                 mlThreshold:
-                  description: ML anomaly threshold (0.0-1.0)
+                  description: 'ML anomaly threshold (0.0-1.0) (WITHDRAWN 2026-11-23: neural ML is hard-disabled in code; this field has no effect. See docs/ML-WITHDRAWN.md)'
                   type: number
                   default: 0.85
                   minimum: 0

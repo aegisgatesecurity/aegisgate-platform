@@ -4,10 +4,12 @@
 
 # AegisGate Threat Detection Model Card
 
+> **⚠ WITHDRAWN 2026-11-23 — this model card is a historical record.** The CharCNN-BiLSTM model described here was withdrawn 2026-11-23; every metric below (accuracy, FPR, TPR, evasion scores) is **void** — see [docs/ML-WITHDRAWN.md](ML-WITHDRAWN.md). Nothing in this document describes a currently available capability.
+
 ## Model Details
 
-- **Model name**: AegisGate Threat Detector v15
-- **Model type**: Character CNN-BiLSTM with Attention
+- **Model name**: AegisGate Threat Detector v15 (**WITHDRAWN 2026-11-23**)
+- **Model type**: Character CNN-BiLSTM with Attention (withdrawn)
 - **Version**: v15 (char-cnn-bilstm-v15)
 - **Release date**: 2026-10-20
 - **License**: Apache 2.0
@@ -32,6 +34,8 @@
 
 ## Evaluation Data
 
+> **Void (2026-11-23):** All metrics in this section were measured against the compromised corpus and are not valid. See [docs/ML-WITHDRAWN.md](ML-WITHDRAWN.md).
+
 - **Evaluation methodology**: Stratified split (80/10/10 train/val/test) with category-level stratification
 - **Test set**: Held-out 10% of both adversarial and benign examples
 - **Metrics reported on test set**:
@@ -43,6 +47,8 @@
 
 ### Evasion Suite Results
 
+> **Void (2026-11-23):** Evasion scores below are void — see [docs/ML-WITHDRAWN.md](ML-WITHDRAWN.md).
+
 - **Evasion test suite**: 4,050 tests (81 payloads × 50 transforms)
 - **Layered detection score (L1+L2+L3)**: 100.0/100 Platform/Rampart, 99.975% Lens (float16 precision)
 - **In-scope misses**: 0 (Platform/Rampart), 1 (Lens — float16 quantization)
@@ -51,6 +57,8 @@
 
 ## Performance Metrics
 
+> **Void (2026-11-23):** Latency/size figures below describe a withdrawn, hard-disabled model. See [docs/ML-WITHDRAWN.md](ML-WITHDRAWN.md).
+
 - **Latency**: <1ms CPU inference (ONNX Runtime), ~5-50ms pure JS (Chrome V8 estimated)
 - **Model size**: ~6.1MB ONNX file (float32), ~3.75MB JSON weights (float16, gzip+base64 for Lens)
 - **Weight quantization**: float16 for Lens (max error ~0.0002), float32 for Platform/Rampart
@@ -58,6 +66,8 @@
 - **SHA-256 (Lens JS weights, float16)**: `03792717405a1875d068a6304b69d3aeb019643778af30677b0f7257dbfbabab`
 
 ## Limitations
+
+> **Note (2026-11-23):** The model described in this card is withdrawn and hard-disabled; the limitations below are retained for historical reference only. See [docs/ML-WITHDRAWN.md](ML-WITHDRAWN.md).
 
 - Heuristic fallback covers adversarial examples that the model alone misses (obfuscated/l33tspeak variants)
 - Character-level model: cannot detect semantic-level attacks that don't manifest as character patterns
@@ -75,6 +85,8 @@
 
 ## Deployment
 
+> **Withdrawn (2026-11-23):** ML detection is hard-disabled in code; these settings no longer enable anything. See [docs/ML-WITHDRAWN.md](ML-WITHDRAWN.md).
+
 - **Feature flag**: `ml_threat_detection_enabled` (default: false)
 - **Shadow mode**: `ml_shadow_mode` (default: true)
 - **Threshold**: 0.50 (calibrated: 100% PI TPR, 97.5% exfil TPR, 0% FPR on benign corpus)
@@ -84,6 +96,8 @@
 - **A/B testing**: Built-in A/B testing framework for comparing model variants in production
 
 ## Version History
+
+> **Void (2026-11-23):** All version metrics below were measured against the compromised corpus and are void. Version history retained for the record. See [docs/ML-WITHDRAWN.md](ML-WITHDRAWN.md).
 
 | Version | Date | Key Changes | SHA-256 |
 |---------|------|-------------|---------|

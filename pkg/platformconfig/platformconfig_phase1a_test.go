@@ -48,6 +48,7 @@ func TestSaveToFileWriteError(t *testing.T) {
 func TestApplyEnvOverridesWrapper(t *testing.T) {
 	cfg := DefaultConfig()
 	t.Setenv("AEGISGATE_ML_THRESHOLD", "0.75")
+	t.Setenv("AEGISGATE_ML_HIGH_CONFIDENCE_THRESHOLD", "0.85")
 	t.Setenv("AEGISGATE_ML_MODEL_PATH", "/custom/model.onnx")
 	t.Setenv("AEGISGATE_SIEM_ENABLED", "true")
 	t.Setenv("AEGISGATE_SIEM_SOURCE", "custom-source")
@@ -57,6 +58,9 @@ func TestApplyEnvOverridesWrapper(t *testing.T) {
 	if cfg.Security.MLThreshold != 0.75 {
 		t.Errorf("MLThreshold = %v, want 0.75", cfg.Security.MLThreshold)
 	}
+	if cfg.Security.MLHighConfidenceThreshold != 0.85 {
+		t.Errorf("MLHighConfidenceThreshold = %v, want 0.85", cfg.Security.MLHighConfidenceThreshold)
+	}
 	if cfg.Security.MLModelPath != "/custom/model.onnx" {
 		t.Errorf("MLModelPath = %q, want /custom/model.onnx", cfg.Security.MLModelPath)
 	}
@@ -65,6 +69,14 @@ func TestApplyEnvOverridesWrapper(t *testing.T) {
 	}
 	if cfg.SIEM.Source != "custom-source" {
 		t.Errorf("SIEM.Source = %q, want custom-source", cfg.SIEM.Source)
+	}
+}
+
+// TestMLHighConfidenceThresholdDefault verifies the Tier 1 solo-block default.
+func TestMLHighConfidenceThresholdDefault(t *testing.T) {
+	cfg := DefaultConfig()
+	if cfg.Security.MLHighConfidenceThreshold != 0.95 {
+		t.Errorf("default MLHighConfidenceThreshold = %v, want 0.95", cfg.Security.MLHighConfidenceThreshold)
 	}
 }
 

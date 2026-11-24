@@ -60,7 +60,7 @@ func init() {
 type ThreatDetector struct {
 	mu             sync.RWMutex
 	config         DetectorConfig
-	normalizer     *CharNormalizer
+	normalizer     *HybridNormalizer
 	calibrator     *CalibrationManager
 	dynamicSession *onnxruntime_go.DynamicAdvancedSession
 	loaded         bool
@@ -142,7 +142,7 @@ func NewThreatDetector(cfg DetectorConfig) *ThreatDetector {
 
 	return &ThreatDetector{
 		config:     cfg,
-		normalizer: NewCharNormalizer(),
+		normalizer: NewHybridNormalizer(cfg.VocabPath),
 		calibrator: NewCalibrationManager(cfg),
 		loaded:     false,
 		cache:      newMLLRUCache(10000),
@@ -166,8 +166,8 @@ func (td *ThreatDetector) Detect(text string) ThreatScore {
 		}
 	}
 
-	// Preprocess input
-	encoded := td.normalizer.Encode(text)
+	// Preprocess input — dual word+char encoding for hybrid model
+	wordIds, charIds := td.normalizer.Encode(text)
 
 	// LRU cache: skip ONNX inference for inputs we've already scored.
 	// FNV-1a hash is collision-resistant enough for cache keys.
@@ -177,7 +177,7 @@ func (td *ThreatDetector) Detect(text string) ThreatScore {
 	}
 
 	// Run inference
-	score := td.inference(encoded)
+	score := td.inference(wordIds, charIds)
 
 	// Check against calibrated threshold
 	isThreat := score >= td.config.Threshold
@@ -233,8 +233,8 @@ func (td *ThreatDetector) DetectAll(variants []string) ThreatScore {
 		return cached
 	}
 
-	encoded := td.normalizer.Encode(originalText)
-	bestScore := td.inference(encoded)
+	wordIds, charIds := td.normalizer.Encode(originalText)
+	bestScore := td.inference(wordIds, charIds)
 
 	isThreat := bestScore >= td.config.Threshold
 
@@ -259,30 +259,40 @@ func (td *ThreatDetector) DetectAll(variants []string) ThreatScore {
 	return result
 }
 
-// inference runs the ONNX model on the encoded input.
-func (td *ThreatDetector) inference(encoded []int32) float64 {
+// inference runs the ONNX model on the encoded dual input.
+func (td *ThreatDetector) inference(wordIds, charIds []int32) float64 {
 	// If model not loaded or ForceHeuristic is set, use heuristic fallback
 	if !td.loaded || td.dynamicSession == nil || td.config.ForceHeuristic {
-		return td.heuristicScore(encoded)
+		return td.heuristicScore(charIds)
 	}
 
-	// Prepare input tensor data (copy encoded to 256-length slice)
-	inputData := make([]int32, MaxSeqLen)
-	copy(inputData, encoded)
-
-	// Create input tensor (int32)
-	inputTensor, err := onnxruntime_go.NewTensor[int32](
-		onnxruntime_go.NewShape(1, MaxSeqLen),
-		inputData,
+	// Create word_ids input tensor [1, WordSeqLen] int32
+	wordData := make([]int32, WordSeqLen)
+	copy(wordData, wordIds)
+	wordTensor, err := onnxruntime_go.NewTensor[int32](
+		onnxruntime_go.NewShape(1, WordSeqLen),
+		wordData,
 	)
 	if err != nil {
-		slog.Warn("Failed to create input tensor", "error", err)
-		return td.heuristicScore(encoded)
+		slog.Warn("Failed to create word_ids tensor", "error", err)
+		return td.heuristicScore(charIds)
 	}
-	defer inputTensor.Destroy()
+	defer wordTensor.Destroy()
 
-	// Create output tensor (float32 - model outputs probability directly)
-	// Shape must be [1, 1] to match model output, not [1]
+	// Create char_ids input tensor [1, MaxSeqLen] int32
+	charData := make([]int32, MaxSeqLen)
+	copy(charData, charIds)
+	charTensor, err := onnxruntime_go.NewTensor[int32](
+		onnxruntime_go.NewShape(1, MaxSeqLen),
+		charData,
+	)
+	if err != nil {
+		slog.Warn("Failed to create char_ids tensor", "error", err)
+		return td.heuristicScore(charIds)
+	}
+	defer charTensor.Destroy()
+
+	// Create output tensor [1, 1] float32
 	outputData := make([]float32, 1)
 	outputTensor, err := onnxruntime_go.NewTensor[float32](
 		onnxruntime_go.NewShape(1, 1),
@@ -290,24 +300,21 @@ func (td *ThreatDetector) inference(encoded []int32) float64 {
 	)
 	if err != nil {
 		slog.Warn("Failed to create output tensor", "error", err)
-		return td.heuristicScore(encoded)
+		return td.heuristicScore(charIds)
 	}
 	defer outputTensor.Destroy()
 
-	// Run inference with Value interface
-	// DEBUG: ONNX inference starting
-	slog.Info("DEBUG: Running ONNX inference")
-	slog.Error("DEBUG_ML_INFERENCE_START", "text_len", len(encoded))
+	// Run inference with dual inputs: [word_ids, char_ids] → [threat_score]
 	err = td.dynamicSession.Run(
-		[]onnxruntime_go.Value{inputTensor},
+		[]onnxruntime_go.Value{wordTensor, charTensor},
 		[]onnxruntime_go.Value{outputTensor},
 	)
 	if err != nil {
 		slog.Warn("ONNX inference failed", "error", err)
-		return td.heuristicScore(encoded)
+		return td.heuristicScore(charIds)
 	}
 
-	// Get output - model already produces probability [0, 1]
+	// Get output — model produces sigmoid probability [0, 1]
 	score := float64(outputData[0])
 	if score > 1.0 {
 		score = 1.0
@@ -315,19 +322,15 @@ func (td *ThreatDetector) inference(encoded []int32) float64 {
 	if score < 0.0 {
 		score = 0.0
 	}
-	// DEBUG: Log score for analysis
-	if len(encoded) > 0 && encoded[0] != 0 {
-		slog.Info("DEBUG_ML_SCORE", "score", score, "first_char", encoded[0])
-	}
 	return score
 }
 
 // heuristicScore provides a rule-based fallback when no ONNX model is loaded.
 // This catches the most common evasion patterns that regex misses.
 // NOT a replacement for the neural network — just a stopgap.
-func (td *ThreatDetector) heuristicScore(encoded []int32) float64 {
-	// Reconstruct text from encoded input
-	text := td.normalizer.Decode(encoded)
+func (td *ThreatDetector) heuristicScore(charIds []int32) float64 {
+	// Reconstruct text from char IDs for heuristic pattern matching
+	text := td.normalizer.Decode(charIds)
 	if len(text) == 0 {
 		return 0
 	}
@@ -380,12 +383,41 @@ func (td *ThreatDetector) LoadModel(path string) error {
 		return fmt.Errorf("model file not found: %w", err)
 	}
 
-	// Use DynamicAdvancedSession for mixed int32 input / float32 output
+	// Create deterministic session options.
+	//
+	// By default ONNX Runtime uses multi-threaded parallel execution, which
+	// causes non-deterministic floating-point results across runs (different
+	// thread scheduling → different summation order → different scores).
+	// For a security product this is unacceptable: the same input must always
+	// produce the same score, otherwise threshold tuning is meaningless and
+	// production behavior is unpredictable.
+	//
+	// We force single-threaded sequential execution. This is slower (~2-3x)
+	// but guarantees bit-exact reproducibility. If latency becomes a concern
+	// we can raise thread counts with SetIntraOpNumThreads, but determinism
+	// must be validated first.
+	sessionOptions, err := onnxruntime_go.NewSessionOptions()
+	if err != nil {
+		return fmt.Errorf("create session options: %w", err)
+	}
+	defer sessionOptions.Destroy()
+
+	if err := sessionOptions.SetIntraOpNumThreads(1); err != nil {
+		return fmt.Errorf("set intra-op threads: %w", err)
+	}
+	if err := sessionOptions.SetInterOpNumThreads(1); err != nil {
+		return fmt.Errorf("set inter-op threads: %w", err)
+	}
+	if err := sessionOptions.SetExecutionMode(onnxruntime_go.ExecutionModeSequential); err != nil {
+		return fmt.Errorf("set execution mode: %w", err)
+	}
+
+	// Use DynamicAdvancedSession for dual-input (word_ids + char_ids) hybrid model
 	session, err := onnxruntime_go.NewDynamicAdvancedSession(
 		path,
-		[]string{"input"},
+		[]string{"word_ids", "char_ids"},
 		[]string{"threat_score"},
-		nil, // options
+		sessionOptions,
 	)
 	if err != nil {
 		return fmt.Errorf("create ONNX session: %w", err)

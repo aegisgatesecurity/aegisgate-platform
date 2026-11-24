@@ -1,6 +1,6 @@
 # AegisGate Trust Framework (1-pager)
 
-**Status:** v3.6.0 (shipped 2026-08-01, security hardening + ML pipeline)  
+**Status:** v3.6.0 (shipped 2026-08-01, security hardening + ML pipeline; neural ML since withdrawn 2026-11-23 — see [ML-WITHDRAWN.md](ML-WITHDRAWN.md))  
 **Last reviewed:** 2026-07-21  
 **Audience:** AegisGate customers evaluating trust/identity/governance for AI agents, regulated-industry procurement teams (banking, healthcare, government), and AegisGate sales engineers answering "how does AegisGate handle AI agent trust?" questions.
 
@@ -99,7 +99,7 @@ To enable: set `trust.enabled: true` in `configs/aegisgate-platform.yaml` (or `A
 | v3.1.0 / v3.2.0 | Trust packages pre-built (~8,500 LOC, 548 tests) but not first-class |
 | v3.3.0 | Trust packages available as opt-in; not yet wired in main.go |
 | **v3.6.0** (current) | **Trust Framework promoted to 6th pillar; HTTP API at `/api/v1/trust/*`; tier-gated to Professional+ per locked decision Q3** |
-| v4.0+ (planned) | Cross-organization trust federation; PKI integration; ML-based anomaly detection (the v4.x ML tier) |
+| v4.0+ (planned) | Cross-organization trust federation; PKI integration; ~~ML-based anomaly detection~~ (neural ML withdrawn 2026-11-23 — see [ML-WITHDRAWN.md](ML-WITHDRAWN.md)) |
 
 ## References
 

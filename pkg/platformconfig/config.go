@@ -183,9 +183,55 @@ type SecurityConfig struct {
 	// Default: 0.5 (calibrated on retrained model with 0% FPR).
 	MLThreshold float64 `yaml:"ml_threshold"`
 
+	// MLResponseThreshold is the minimum L3 score for response-side blocking.
+	// Higher than MLThreshold to reduce FPs on legitimate LLM responses.
+	// Default: 0.80.
+	MLResponseThreshold float64 `yaml:"ml_response_threshold"`
+	// MLHighConfidenceThreshold is the L3 score at or above which a
+	// request-side block is issued WITHOUT L1/L2 corroboration (Tier 1
+	// solo block). Scores below it still block when >= MLThreshold AND
+	// corroborated by Medium+ L1/L2 findings (Tier 2). Default: 0.95.
+	MLHighConfidenceThreshold float64 `yaml:"ml_high_confidence_threshold"`
+
 	// MLModelPath is the path to the ONNX model file. If empty, falls back to
 	// AEGISGATE_ML_MODEL_PATH env var, then /opt/aegisgate-platform/models/.
 	MLModelPath string `yaml:"ml_model_path"`
+
+	// MetaClassifierEnabled controls whether the meta-classifier (L1+L2+L3 +
+	// MPNet semantic embedding) blocks requests. Default: false (shadow mode
+	// only). Set to true only after shadow validation confirms acceptable FPR.
+	MetaClassifierEnabled bool `yaml:"meta_classifier_enabled"`
+
+	// MetaClassifierShadowMode controls whether the meta-classifier runs in
+	// shadow mode (log predictions but never block). Default: true.
+	// When false with MetaClassifierEnabled=true, the meta-classifier blocks.
+	MetaClassifierShadowMode bool `yaml:"meta_classifier_shadow_mode"`
+
+	// MetaClassifierThreshold is the probability above which the meta-classifier
+	// classifies content as a threat. Default: 0.09 (from GBM export calibration).
+	MetaClassifierThreshold float64 `yaml:"meta_classifier_threshold"`
+
+	// MetaClassifierEmbeddingPath is the path to the MPNet ONNX embedding model.
+	MetaClassifierEmbeddingPath string `yaml:"meta_classifier_embedding_path"`
+
+	// MetaClassifierPCAPath is the path to the JSON-exported PCA transform.
+	MetaClassifierPCAPath string `yaml:"meta_classifier_pca_path"`
+
+	// MetaClassifierGBMPath is the path to the JSON-exported GBM classifier.
+	MetaClassifierGBMPath string `yaml:"meta_classifier_gbm_path"`
+
+	// MetaClassifierTokenizerPath is the path to the WordPiece tokenizer JSON.
+	MetaClassifierTokenizerPath string `yaml:"meta_classifier_tokenizer_path"`
+
+	// MetaClassifierEmbeddingDim is the raw embedding dimension (768 for MPNet).
+	MetaClassifierEmbeddingDim int `yaml:"meta_classifier_embedding_dim"`
+
+	// MetaClassifierPCADim is the PCA-reduced dimension (100 for production model).
+	MetaClassifierPCADim int `yaml:"meta_classifier_pca_dim"`
+
+	// MetaClassifierShadowLogPath is the file path where shadow-mode predictions
+	// are periodically flushed as JSONL. Defaults to "shadow_predictions.jsonl".
+	MetaClassifierShadowLogPath string `yaml:"meta_classifier_shadow_log_path"`
 
 	// ChainBlockingEnabled controls whether the P2 tool call chain analyzer
 	// blocks requests when escalation/exfil/recon chains are detected.
@@ -393,19 +439,35 @@ func DefaultConfig() *Config {
 			},
 		},
 		Security: SecurityConfig{
-			EnableSecurityHeaders:    true,
-			EnableCSRF:               true,
-			EnableXSS:                true,
-			EnablePanicRecovery:      true,
-			EnableAuditMiddleware:    true,
-			AllowedOrigins:           []string{},
-			AllowedMethods:           []string{"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"},
-			AllowedHeaders:           []string{"Content-Type", "Authorization", "X-API-Key", "X-CSRF-Token"},
-			MLThreatDetectionEnabled: true,  // L3 ML blocking enabled after 7-day shadow validation (0% FPR, 99.57% TPR)
-			MLShadowMode:             false, // Shadow mode disabled — L3 now blocks. P2/P4/DIST2-5 remain alert-only.
-			MLThreshold:              0.50,  // v15b calibrated threshold: 0.50 (v15b model outputs sigmoid probs, benign~0.002, threat~1.0, separation is clear)
-			MLModelPath:              "",    // Empty: fall back to env var or default path
-			ChainBlockingEnabled:     true,  // P2 chain blocking enabled after validation (91.67% TPR, 0% FPR)
+			EnableSecurityHeaders:     true,
+			EnableCSRF:                true,
+			EnableXSS:                 true,
+			EnablePanicRecovery:       true,
+			EnableAuditMiddleware:     true,
+			AllowedOrigins:            []string{},
+			AllowedMethods:            []string{"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"},
+			AllowedHeaders:            []string{"Content-Type", "Authorization", "X-API-Key", "X-CSRF-Token"},
+			MLThreatDetectionEnabled:  true,  // L3 ML blocking enabled after 7-day shadow validation (0% FPR, 99.57% TPR)
+			MLShadowMode:              false, // Shadow mode disabled — L3 now blocks. P2/P4/DIST2-5 remain alert-only.
+			MLThreshold:               0.50,  // v15b calibrated threshold: 0.50 (v15b model outputs sigmoid probs, benign~0.002, threat~1.0, separation is clear)
+			MLResponseThreshold:       0.80,  // Higher bar for response-side blocking to reduce FPs on legitimate LLM output
+			MLHighConfidenceThreshold: 0.95,  // Tier 1 solo-block threshold: L3 >= 0.95 blocks without L1/L2 corroboration (Tier 2: >= MLThreshold + Medium+ corroboration)
+			MLModelPath:               "",    // Empty: fall back to env var or default path
+			ChainBlockingEnabled:      true,  // P2 chain blocking enabled after validation (91.67% TPR, 0% FPR)
+
+			// Meta-classifier (L1+L2+L3 + MPNet semantic embedding)
+			// Shadow mode by default — logs predictions, never blocks.
+			// Promote to blocking after shadow validation confirms FPR <2%.
+			MetaClassifierEnabled:       false, // Disabled for blocking — shadow mode only
+			MetaClassifierShadowMode:    true,  // Shadow mode: log + calibrate
+			MetaClassifierThreshold:     0.09,  // From GBM export calibration (97.3% catch / 1.92% FP held-out)
+			MetaClassifierEmbeddingPath: "training/exports/embedding_mpnet.onnx",
+			MetaClassifierPCAPath:       "training/exports/meta_pca.json",
+			MetaClassifierGBMPath:       "training/exports/meta_gbm.json",
+			MetaClassifierTokenizerPath: "training/exports/mpnet_tokenizer.json",
+			MetaClassifierEmbeddingDim:  768, // MPNet
+			MetaClassifierPCADim:        100, // PCA-reduced from 768
+			MetaClassifierShadowLogPath: "/data/shadow_predictions.jsonl",
 		},
 		Logging: LoggingConfig{
 			Level:  "info",
@@ -716,9 +778,48 @@ func (c *Config) applyEnvOverrides() {
 			c.Security.MLThreshold = f
 		}
 	}
+	if v := os.Getenv("AEGISGATE_ML_HIGH_CONFIDENCE_THRESHOLD"); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			c.Security.MLHighConfidenceThreshold = f
+		}
+	}
+	if v := os.Getenv("AEGISGATE_ML_RESPONSE_THRESHOLD"); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			c.Security.MLResponseThreshold = f
+		}
+	}
 	if v := os.Getenv("AEGISGATE_ML_MODEL_PATH"); v != "" {
 		c.Security.MLModelPath = v
 	}
+
+	// Meta-classifier env overrides
+	if v := os.Getenv("AEGISGATE_META_CLASSIFIER_ENABLED"); v != "" {
+		c.Security.MetaClassifierEnabled = strings.ToLower(v) == "true"
+	}
+	if v := os.Getenv("AEGISGATE_META_CLASSIFIER_SHADOW_MODE"); v != "" {
+		c.Security.MetaClassifierShadowMode = strings.ToLower(v) == "true"
+	}
+	if v := os.Getenv("AEGISGATE_META_CLASSIFIER_THRESHOLD"); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			c.Security.MetaClassifierThreshold = f
+		}
+	}
+	if v := os.Getenv("AEGISGATE_META_CLASSIFIER_EMBEDDING_PATH"); v != "" {
+		c.Security.MetaClassifierEmbeddingPath = v
+	}
+	if v := os.Getenv("AEGISGATE_META_CLASSIFIER_PCA_PATH"); v != "" {
+		c.Security.MetaClassifierPCAPath = v
+	}
+	if v := os.Getenv("AEGISGATE_META_CLASSIFIER_GBM_PATH"); v != "" {
+		c.Security.MetaClassifierGBMPath = v
+	}
+	if v := os.Getenv("AEGISGATE_META_CLASSIFIER_TOKENIZER_PATH"); v != "" {
+		c.Security.MetaClassifierTokenizerPath = v
+	}
+	if v := os.Getenv("AEGISGATE_META_CLASSIFIER_SHADOW_LOG_PATH"); v != "" {
+		c.Security.MetaClassifierShadowLogPath = v
+	}
+
 	if v := os.Getenv("AEGISGATE_CHAIN_BLOCKING_ENABLED"); v != "" {
 		c.Security.ChainBlockingEnabled = strings.ToLower(v) == "true"
 	}

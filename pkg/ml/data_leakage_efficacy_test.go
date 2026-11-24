@@ -721,7 +721,6 @@ func TestDataLeakageEfficacy(t *testing.T) {
 
 	// Initialize layers
 	scnCfg := scanner.DefaultConfig()
-	scnCfg.EduAllowlist = true
 	scn := scanner.New(scnCfg)
 	atlas := compliance.GetAtlas()
 

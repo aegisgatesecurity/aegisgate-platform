@@ -58,7 +58,7 @@ Import the AegisGate dashboard template for visualization of:
 - Detection latency percentiles
 - Compliance posture by framework
 - SIEM event forwarding health
-- ML detection coverage
+- ~~ML detection coverage~~ (ML detection withdrawn 2026-11-23 — see [ML-WITHDRAWN.md](ML-WITHDRAWN.md); dashboards retaining ML panels show no live data)
 
 ### Compliance Reporting
 

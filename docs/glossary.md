@@ -54,10 +54,10 @@ A reference for terms used throughout AegisGate documentation. Organized by cate
 | Term | Definition |
 |------|-----------|
 | **6 Pillars** | AegisGate's six protection domains: HTTP API, MCP, A2A, ACP (Agent Capability Policy), Response, and Trust. |
-| **Detection Pattern** | A regex or ML-based pattern that identifies a specific threat type (secret, XSS, PII, prompt injection, etc.). 176 patterns are wired into every request/response. |
-| **Graceful Degradation** | When ML detection is unavailable (no ONNX Runtime), AegisGate falls back to regex-only detection (83.1% coverage) instead of failing. |
-| **ML Threat Detection** | CNN-BiLSTM neural network (1.58M params) for adversarial pattern detection with 100/100 evasion resistance. Professional+ tier. |
-| **ONNX Runtime** | Open Neural Network Exchange runtime. Optional dependency for ML threat detection. Without it, AegisGate uses regex-only mode. |
+| **Detection Pattern** | A regex or ATLAS/compliance-based pattern that identifies a specific threat type (secret, XSS, PII, prompt injection, etc.). 176 patterns are wired into every request/response. (Former ML-based patterns were withdrawn 2026-11-23 — see [ML-WITHDRAWN.md](ML-WITHDRAWN.md).) |
+| **Graceful Degradation** | Deterministic-layer operation: L1 regex + L2 ATLAS/compliance remain active. (Historical: "when ML detection is unavailable, falls back to regex-only detection" — ML detection was withdrawn and hard-disabled 2026-11-23; the former 83.1% coverage figure is void. See [ML-WITHDRAWN.md](ML-WITHDRAWN.md).) |
+| **ML Threat Detection** | **WITHDRAWN 2026-11-23.** The former CNN-BiLSTM neural network (1.58M params) for adversarial pattern detection is hard-disabled; the former "100/100 evasion resistance" claim is void. See [ML-WITHDRAWN.md](ML-WITHDRAWN.md). |
+| **ONNX Runtime** | Open Neural Network Exchange runtime. Formerly an optional dependency for ML threat detection. No longer required — neural ML detection was withdrawn and hard-disabled 2026-11-23. See [ML-WITHDRAWN.md](ML-WITHDRAWN.md). |
 | **Open-Core** | AegisGate's licensing model: Community edition is Apache 2.0 open source; Developer/Professional/Enterprise features are proprietary. |
 | **RBAC** | Role-Based Access Control. Developer+ tier feature for managing user permissions. |
 | **SIEM** | Security Information and Event Management. AegisGate forwards audit events to 11 SIEM platforms (Splunk, Elasticsearch, QRadar, etc.). Professional+ tier. |

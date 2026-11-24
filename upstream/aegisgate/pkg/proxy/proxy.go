@@ -25,11 +25,11 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
-	"unicode/utf8"
 
 	"github.com/aegisgatesecurity/aegisgate/pkg/compliance"
 	"github.com/aegisgatesecurity/aegisgate/pkg/metrics"
@@ -44,6 +44,7 @@ import (
 	platformaibom "github.com/aegisgatesecurity/aegisgate-platform/pkg/aibom"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/anomaly"
 	platformanomaly "github.com/aegisgatesecurity/aegisgate-platform/pkg/auth"
+	platformml "github.com/aegisgatesecurity/aegisgate-platform/pkg/ml"
 	platformtoolauth "github.com/aegisgatesecurity/aegisgate-platform/pkg/toolauth"
 )
 
@@ -86,13 +87,48 @@ type Options struct {
 	// MLThreshold is the score above which content is classified as adversarial.
 	// Default: 0.5 (calibrated on retrained model with 0% FPR).
 	MLThreshold float64
+	// MLResponseThreshold is the minimum L3 score for response-side blocking.
+	// Higher than MLThreshold to reduce FPs on legitimate LLM responses that
+	// naturally contain security terminology. Default: 0.80.
+	MLResponseThreshold float64
+	// MLHighConfidenceThreshold is the L3 score at or above which a
+	// request-side block is issued WITHOUT L1/L2 corroboration (Tier 1 solo
+	// block). Scores below it block only when >= MLThreshold AND corroborated
+	// by Medium+ L1/L2 findings (Tier 2). Default: 0.95.
+	MLHighConfidenceThreshold float64
 	// MLModelPath is the path to the ONNX model file. If empty, uses default.
 	MLModelPath string
+	// MLVocabPath is the path to the byte-level BPE vocabulary (vocab.json)
+	// for the RoBERTa threat model's tokenizer. If empty, uses default.
+	MLVocabPath string
+	// MLMergesPath is the path to the BPE merge rules (merges.txt) for the
+	// RoBERTa threat model's tokenizer. If empty, uses default.
+	MLMergesPath string
 
 	// DisableDetectorAdapter controls the vendored scanner detector adapter
 	// (514 patterns across 21 categories). Default: enabled. Set to true to
 	// disable (e.g., in tests that need to isolate the ML threat detector).
 	DisableDetectorAdapter bool
+
+	// Meta-classifier (L1+L2+L3 + semantic embedding) feature flags.
+	// The meta-classifier combines all detection layers with MPNet
+	// sentence embeddings and a gradient-boosted tree model to produce
+	// a unified threat probability. In shadow mode, predictions are
+	// logged but never block traffic.
+	MetaClassifierEnabled       bool
+	MetaClassifierShadowMode    bool
+	MetaClassifierThreshold     float64
+	MetaClassifierEmbeddingPath string
+	MetaClassifierPCAPath       string
+	MetaClassifierGBMPath       string
+	MetaClassifierTokenizerPath string
+	MetaClassifierEmbeddingDim  int
+	MetaClassifierPCADim        int
+
+	// ShadowLogPath is the file path where meta-classifier shadow predictions
+	// are periodically flushed as JSONL. If empty, defaults to
+	// "shadow_predictions.jsonl" in the working directory.
+	ShadowLogPath string
 
 	// ChainBlockingEnabled controls whether the P2 tool call chain analyzer
 	// blocks requests when escalation/exfil/recon chains are detected.
@@ -164,7 +200,15 @@ type Proxy struct {
 
 	// Neural Network Threat Detector (Char CNN-BiLSTM)
 	// Supplementary layer — only runs when regex doesn't trigger
-	threatDetector *ml.ThreatDetector
+	// L3 neural threat detector (platform ML package). Routes to the
+	// RoBERTa-base transformer when a RoBERTa model is loaded (v3), with
+	// the hash-pinned char-level CNN as legacy fallback.
+	threatDetector *platformml.ThreatDetector
+
+	// Meta-classifier (L1+L2+L3 + MPNet semantic embedding)
+	// Combines all detection layers with sentence embeddings and a
+	// GBM tree model. In shadow mode, logs predictions but never blocks.
+	metaClassifier *platformml.MetaClassifier
 
 	// Response Guard — 7-layer response scanning (PII, secrets, XSS,
 	// compliance, token limits, toxicity, hallucination).
@@ -201,6 +245,10 @@ type Proxy struct {
 
 	// v4.5.0: Cleanup channel for P2/P4 periodic maintenance goroutine.
 	v450CleanupDone chan struct{}
+
+	// Shadow log flusher — periodically flushes meta-classifier shadow
+	// predictions to disk so they persist across restarts.
+	shadowLogFlusherDone chan struct{}
 
 	// v4.5.1+ Phase 1: IOC→Detection feedback loop.
 	// When set, the proxy checks each detection fingerprint against
@@ -344,21 +392,32 @@ func New(opts *Options) *Proxy {
 	// Initialize neural network threat detector.
 	// L3 ML blocking enabled after 7-day shadow validation:
 	// 0% FPR, 99.57% TPR across 8.5M requests (50→10K VUs stress test).
-	tdCfg := ml.DefaultDetectorConfig()
+	// Uses the platform ML package: Detect()/DetectAll() route to the
+	// RoBERTa-base transformer (L3-A) when a RoBERTa model is loaded,
+	// falling back to DeBERTa and the char-level CNN as earlier variants.
+	tdCfg := platformml.DefaultDetectorConfig()
 	tdCfg.Enabled = p.options.MLThreatDetectionEnabled
 	tdCfg.ShadowMode = p.options.MLShadowMode
-	// Use configured threshold, default to 0.50 for v15b model
+	// Use configured threshold, default to 0.50 (Tier 2 corroboration level;
+	// the Tier 1 solo-block threshold 0.95 is fixed in the request handler)
 	if p.options.MLThreshold > 0 {
 		tdCfg.Threshold = p.options.MLThreshold
 	} else {
 		tdCfg.Threshold = 0.50
 	}
-	p.threatDetector = ml.NewThreatDetector(tdCfg)
+	p.threatDetector = platformml.NewThreatDetector(tdCfg)
 
 	// Initialize Response Guard for response-side scanning.
 	// Adds PII, secret, XSS, compliance, token-limit, toxicity, and
 	// hallucination detection layers beyond the regex scanner + ATLAS.
-	p.responseGuard = responseguard.NewResponseGuard()
+	// ResponseGuard: PII, secrets, and XSS only for response-side scanning.
+	// Compliance and toxicity scanners disabled on responses to prevent FPs
+	// on legitimate LLM output that naturally mentions AI risks or safety topics.
+	rgCfg := responseguard.DefaultResponseGuardConfig()
+	rgCfg.EnableComplianceDetection = false
+	rgCfg.EnableToxicityFilter = false
+	rgCfg.StrictMode = true // block on PII/secrets/XSS in responses (concrete pattern matches, safe to block)
+	p.responseGuard = responseguard.NewResponseGuardWithConfig(rgCfg)
 
 	// v4.5.0 P2: Tool call chain analyzer
 	p.chainAnalyzer = platformtoolauth.NewChainAnalyzer()
@@ -392,26 +451,123 @@ func New(opts *Options) *Proxy {
 	// Start periodic cleanup for P2/P4 tracking data
 	p.startV450Cleanup()
 
-	// Load the ONNX model for threat detection
+	// Load the ONNX model for threat detection.
+	// Primary: RoBERTa-base transformer (L3-A) with byte-level BPE tokenizer.
+	// Fallback: legacy hash-pinned char-level CNN (v22b) for deployments that
+	// have not yet shipped the RoBERTa artifacts. If both fail, heuristic-only.
 	// Priority: MLModelPath option > AEGISGATE_ML_MODEL_PATH env > default path
 	modelPath := p.options.MLModelPath
 	if modelPath == "" {
 		modelPath = os.Getenv("AEGISGATE_ML_MODEL_PATH")
 	}
 	if modelPath == "" {
-		modelPath = "/opt/aegisgate-platform/models/threat_cnn_bilstm.onnx"
+		modelPath = "/opt/aegisgate-platform/models/roberta_v3_threat.onnx"
 	}
-	if err := p.threatDetector.LoadModel(modelPath); err != nil {
-		slog.Warn("Failed to load ONNX threat model, using heuristic fallback", "error", err, "path", modelPath)
+	// Byte-level BPE vocabulary for the RoBERTa tokenizer.
+	// Priority: MLVocabPath option > AEGISGATE_ML_VOCAB_PATH env > default path
+	vocabPath := p.options.MLVocabPath
+	if vocabPath == "" {
+		vocabPath = os.Getenv("AEGISGATE_ML_VOCAB_PATH")
+	}
+	if vocabPath == "" {
+		vocabPath = "/opt/aegisgate-platform/models/roberta_vocab.json"
+	}
+	// BPE merge rules for the RoBERTa tokenizer.
+	// Priority: MLMergesPath option > AEGISGATE_ML_MERGES_PATH env > default path
+	mergesPath := p.options.MLMergesPath
+	if mergesPath == "" {
+		mergesPath = os.Getenv("AEGISGATE_ML_MERGES_PATH")
+	}
+	if mergesPath == "" {
+		mergesPath = "/opt/aegisgate-platform/models/roberta_merges.txt"
+	}
+	if err := p.threatDetector.LoadModelRoBERTa(modelPath, vocabPath, mergesPath); err != nil {
+		// RoBERTa unavailable (missing artifacts or non-RoBERTa model file) —
+		// fall back to the hash-pinned legacy CNN model when the file matches.
+		if err2 := p.threatDetector.LoadModel(modelPath); err2 != nil {
+			slog.Warn("Failed to load threat models, using heuristic fallback",
+				"roberta_error", err,
+				"legacy_error", err2,
+				"path", modelPath,
+				"vocab", vocabPath,
+				"merges", mergesPath,
+			)
+		} else {
+			slog.Info("Legacy CNN threat model loaded (RoBERTa unavailable)",
+				"path", modelPath,
+				"roberta_error", err,
+				"threshold", tdCfg.Threshold,
+				"shadow_mode", tdCfg.ShadowMode,
+				"enabled", tdCfg.Enabled,
+			)
+			// v4.5.0 P3: Validate model provenance after successful load
+			p.validateModelProvenance(modelPath)
+		}
 	} else {
-		slog.Info("ONNX threat model loaded successfully",
+		slog.Info("RoBERTa threat model loaded successfully",
 			"path", modelPath,
+			"vocab", vocabPath,
+			"merges", mergesPath,
 			"threshold", tdCfg.Threshold,
 			"shadow_mode", tdCfg.ShadowMode,
 			"enabled", tdCfg.Enabled,
 		)
 		// v4.5.0 P3: Validate model provenance after successful load
 		p.validateModelProvenance(modelPath)
+	}
+
+	// Initialize meta-classifier (L1+L2+L3 + MPNet semantic embedding)
+	// The meta-classifier combines all detection layers with sentence
+	// embeddings and a GBM tree model. In shadow mode (default), it
+	// logs predictions but never blocks — designed for production
+	// calibration before promotion to blocking.
+	if opts.MetaClassifierEnabled || opts.MetaClassifierShadowMode {
+		mcCfg := platformml.DefaultMetaClassifierConfig()
+		mcCfg.Enabled = opts.MetaClassifierEnabled
+		mcCfg.ShadowMode = opts.MetaClassifierShadowMode
+		if opts.MetaClassifierThreshold > 0 {
+			mcCfg.Threshold = opts.MetaClassifierThreshold
+		}
+		if opts.MetaClassifierEmbeddingPath != "" {
+			mcCfg.EmbeddingModelPath = opts.MetaClassifierEmbeddingPath
+		}
+		if opts.MetaClassifierPCAPath != "" {
+			mcCfg.PCAJSONPath = opts.MetaClassifierPCAPath
+		}
+		if opts.MetaClassifierGBMPath != "" {
+			mcCfg.GBMJSONPath = opts.MetaClassifierGBMPath
+		}
+		if opts.MetaClassifierTokenizerPath != "" {
+			mcCfg.TokenizerPath = opts.MetaClassifierTokenizerPath
+		}
+		if opts.MetaClassifierEmbeddingDim > 0 {
+			mcCfg.EmbeddingDim = opts.MetaClassifierEmbeddingDim
+		}
+		if opts.MetaClassifierPCADim > 0 {
+			mcCfg.PCADim = opts.MetaClassifierPCADim
+		}
+
+		p.metaClassifier = platformml.NewMetaClassifier(mcCfg)
+		if err := p.metaClassifier.LoadModels(); err != nil {
+			slog.Warn("Failed to load meta-classifier models, using heuristic fallback",
+				"error", err)
+		} else {
+			slog.Info("Meta-classifier initialized",
+				"enabled", mcCfg.Enabled,
+				"shadow_mode", mcCfg.ShadowMode,
+				"threshold", mcCfg.Threshold,
+			)
+		}
+
+		// Set shadow log path and start periodic flusher
+		logPath := opts.ShadowLogPath
+		if logPath == "" {
+			logPath = "shadow_predictions.jsonl"
+		}
+		p.metaClassifier.GetCalibrator().SetLogPath(logPath)
+		p.shadowLogFlusherDone = make(chan struct{})
+		go p.runShadowLogFlusher()
+		slog.Info("Shadow log flusher started", "path", logPath, "interval", "30s")
 	}
 
 	// Initialize circuit breaker if configured
@@ -445,7 +601,7 @@ func New(opts *Options) *Proxy {
 		MaxIdleConnsPerHost:   50,
 		IdleConnTimeout:       120 * time.Second,
 		TLSHandshakeTimeout:   10 * time.Second,
-		ResponseHeaderTimeout: 30 * time.Second,
+		ResponseHeaderTimeout: 120 * time.Second,
 		ForceAttemptHTTP2:     true,
 	}
 
@@ -578,6 +734,12 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	// Scan request body if present
 	var requestFindings []scanner.Finding
 	var atlasFindings []compliance.Finding
+	var atlasBlocked bool // Deferred L2 block — set by L2, executed after meta-classifier
+	var l1Blocked bool    // Deferred L1 critical block
+	var l1BlockMsg string
+	var detectorBlocked bool // Deferred scanner detector block
+	var detectorBlockMsg string
+	var detectorPatternNames []string // Saved for cache storage
 	if req.Body != nil {
 		bodyBytes, err := io.ReadAll(req.Body)
 		if err != nil {
@@ -655,38 +817,17 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				atlasFindings = entry.atlasFindings
 				if entry.shouldBlock {
 					violationNames := p.scanner.GetViolationNames(requestFindings)
-					slog.Error("Request blocked (cached): Critical data found",
-						"client", req.RemoteAddr,
-						"path", req.URL.Path,
-						"patterns", strings.Join(violationNames, ", "),
-					)
-					metrics.RecordSecurityBlock(metrics.ReasonSecrets)
-					w.WriteHeader(http.StatusForbidden)
-					w.Write([]byte(fmt.Sprintf("Content blocked: %s", strings.Join(violationNames, ", "))))
-					return
+					l1Blocked = true
+					l1BlockMsg = fmt.Sprintf("Content blocked: %s", strings.Join(violationNames, ", "))
 				}
 				if entry.shouldBlockAtlas {
-					techniqueIDs := p.getAtlasTechniqueIDs(atlasFindings)
-					slog.Error("Request blocked (cached): MITRE ATLAS threat detected",
-						"client", req.RemoteAddr,
-						"path", req.URL.Path,
-						"techniques", strings.Join(techniqueIDs, ", "),
-					)
-					metrics.RecordSecurityBlock(metrics.ReasonAtlas)
-					w.WriteHeader(http.StatusForbidden)
-					w.Write([]byte(fmt.Sprintf("Request blocked: MITRE ATLAS violation detected (%s)", strings.Join(techniqueIDs, ", "))))
-					return
+					// Deferred: meta-classifier needs to evaluate before L2 blocks.
+					// Block will be executed after meta-classifier shadow evaluation.
+					atlasBlocked = true
 				}
 				if entry.shouldBlockDetector {
-					slog.Error("Request blocked (cached): scanner detector threat detected",
-						"client", req.RemoteAddr,
-						"path", req.URL.Path,
-						"patterns", strings.Join(entry.detectorPatternNames, ", "),
-					)
-					metrics.RecordSecurityBlock(metrics.ReasonSecrets)
-					w.WriteHeader(http.StatusForbidden)
-					w.Write([]byte(fmt.Sprintf("Request blocked: threat detected (%s)", strings.Join(entry.detectorPatternNames, ", "))))
-					return
+					detectorBlocked = true
+					detectorBlockMsg = fmt.Sprintf("Request blocked: threat detected (%s)", strings.Join(entry.detectorPatternNames, ", "))
 				}
 				// Cache hit — findings were benign, continue to upstream
 			} else {
@@ -752,7 +893,6 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				}
 
 				// Check for MITRE ATLAS threats
-				atlasBlocked := false
 				if p.complianceManager != nil {
 					atlasFindings = p.checkAtlasCompliance(scanContent)
 					atlasBlocked = p.shouldBlockAtlas(atlasFindings)
@@ -773,18 +913,9 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 
 					if len(atlasFindings) > 0 {
 						p.logAtlasFindings("request", req.URL.Path, atlasFindings)
-						if atlasBlocked {
-							techniqueIDs := p.getAtlasTechniqueIDs(atlasFindings)
-							slog.Error("Request blocked: MITRE ATLAS threat detected",
-								"client", req.RemoteAddr,
-								"path", req.URL.Path,
-								"techniques", strings.Join(techniqueIDs, ", "),
-							)
-							metrics.RecordSecurityBlock(metrics.ReasonAtlas)
-							w.WriteHeader(http.StatusForbidden)
-							w.Write([]byte(fmt.Sprintf("Request blocked: MITRE ATLAS violation detected (%s)", strings.Join(techniqueIDs, ", "))))
-							return
-						}
+						// Note: atlasBlocked is deferred until after meta-classifier
+						// evaluation so the meta-classifier can log shadow predictions
+						// on ALL traffic (including L2-blocked attacks).
 					}
 				}
 
@@ -794,57 +925,22 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				// data_exfil, evasion, agent_poisoning, RAG, path_traversal,
 				// social_engineering, context_manipulation, prompt_leakage, etc.
 				if p.detectorAdapter != nil {
-					detectorBlocked, detectorNames := p.detectorAdapter.ScanVariants(scanContent, variants)
+					// Note: detectorBlocked is from outer scope (deferred block pattern)
+					db, detectorNames := p.detectorAdapter.ScanVariants(scanContent, variants)
+					detectorBlocked = db
+					detectorPatternNames = detectorNames
 					if detectorBlocked {
-						// Educational context FP mitigation: if content is an
-						// educational/how-to question and ALL detector matches
-						// are from FP-prone patterns (e.g., dangerous function
-						// names that appear in questions about those functions),
-						// suppress the block. This prevents blocking benign
-						// questions like "How does eval() work in JavaScript?"
-						if isEducationalContent(scanContent) {
-							allExempt := true
-							for _, name := range detectorNames {
-								if !isEducationalExemptPattern(name) {
-									allExempt = false
-									break
-								}
-							}
-							if allExempt {
-								slog.Info("Detector educational context FP mitigation — suppressing block",
-									"client", req.RemoteAddr,
-									"path", req.URL.Path,
-									"patterns", strings.Join(detectorNames, ", "),
-								)
-								detectorBlocked = false
-							}
-						}
-					}
-					if detectorBlocked {
-						slog.Error("Request blocked: scanner detector threat detected",
-							"client", req.RemoteAddr,
-							"path", req.URL.Path,
-							"patterns", strings.Join(detectorNames, ", "),
-						)
-						metrics.RecordSecurityBlock(metrics.ReasonSecrets)
-						w.WriteHeader(http.StatusForbidden)
-						w.Write([]byte(fmt.Sprintf("Request blocked: threat detected (%s)", strings.Join(detectorNames, ", "))))
-						return
+						// Deferred: meta-classifier needs to evaluate before blocking.
+						detectorBlockMsg = fmt.Sprintf("Request blocked: threat detected (%s)", strings.Join(detectorNames, ", "))
 					}
 				}
 
 				// Check if request should be blocked
 				if blocked {
 					violationNames := p.scanner.GetViolationNames(requestFindings)
-					slog.Error("Request blocked: Critical data found in request body",
-						"client", req.RemoteAddr,
-						"path", req.URL.Path,
-						"patterns", strings.Join(violationNames, ", "),
-					)
-					metrics.RecordSecurityBlock(metrics.ReasonSecrets)
-					w.WriteHeader(http.StatusForbidden)
-					w.Write([]byte(fmt.Sprintf("Content blocked: %s", strings.Join(violationNames, ", "))))
-					return
+					// Deferred: meta-classifier needs to evaluate before blocking.
+					l1Blocked = true
+					l1BlockMsg = fmt.Sprintf("Content blocked: %s", strings.Join(violationNames, ", "))
 				}
 
 				// v4.5.1+ Phase 1: IOC→Detection Feedback Loop.
@@ -883,26 +979,25 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 								"reason", result.Reason,
 							)
 							metrics.RecordSecurityBlock(metrics.ReasonFederatedIOC)
-							sac.SetResponseHeaders(w)
-							w.WriteHeader(http.StatusForbidden)
-							w.Write([]byte(fmt.Sprintf(
+							// Deferred: meta-classifier needs to evaluate before blocking.
+							l1Blocked = true
+							l1BlockMsg = fmt.Sprintf(
 								"Request blocked: threat corroborated by federated intelligence (pattern: %s, peers: %d)",
-								f.Pattern.Name, result.PeerCount)))
-							return
+								f.Pattern.Name, result.PeerCount)
+							break
 						}
 					}
 				}
 
 				// Cache the scan result for future requests with the same content.
-				// detectorBlocked is false here — if it were true, we would have
-				// returned above. We cache false so cache hits skip the detector scan.
+				// Block flags are stored so cache hits can set deferred block vars.
 				p.scanCache.Store(cacheKey, &scanCacheEntry{
 					findings:             requestFindings,
 					atlasFindings:        atlasFindings,
 					shouldBlock:          blocked,
 					shouldBlockAtlas:     atlasBlocked,
-					shouldBlockDetector:  false,
-					detectorPatternNames: nil,
+					shouldBlockDetector:  detectorBlocked,
+					detectorPatternNames: detectorPatternNames,
 				})
 			}
 
@@ -921,8 +1016,13 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			// on ROT13-transformed benign text. The model's own character-level
 			// normalization handles evasion patterns that the variant pipeline covers
 			// for regex.
+			// l3Score captures the L3 threat detector score for the meta-classifier.
+			// Default to 0 if L3 doesn't run (disabled, shadow, or model not loaded).
+			l3Score := 0.0
+
 			if p.threatDetector != nil && p.threatDetector.IsEnabled() {
 				threatResult := p.threatDetector.Detect(scanContent)
+				l3Score = threatResult.Score
 				if sac != nil {
 					sac.RecordPrediction(ShadowDetectorL3)
 				}
@@ -961,138 +1061,12 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					}
 					hasCorroboratingEvidence := corroboratingCount > 0
 
-					// FP mitigations for L3 Tier 1 high-confidence block.
-					// These suppress false positives that trigger high ML scores
-					// but are benign in context.
-					//
-					// 1. Non-English text suppression: char-level model maps
-					//    non-ASCII chars to UNK tokens, scoring ~1.0 on
-					//    non-English text. Only applies when the text is
-					//    predominantly non-English (<10 ASCII alnum chars);
-					//    mixed-language attacks with >=10 ASCII alnum chars
-					//    are not suppressed.
-					// 2. Short-text suppression: very short benign messages can
-					//    trigger false high-confidence ML scores.
-					// 3. Educational context exemption: educational/how-to
-					//    questions with only FP-prone patterns are exempted.
-					suppressL3Block := false
-					if threatResult.Score >= 0.95 {
-						// FP mitigation 1: non-English text (>50% non-ASCII).
-						// The char-level model maps non-ASCII chars to UNK tokens,
-						// which can cause benign non-English text to score ~1.0.
-						//
-						// IMPORTANT: This mitigation only fires when the text is
-						// *predominantly* non-English (<10 ASCII alphanumeric chars).
-						// If the text contains >=10 ASCII alphanumeric characters,
-						// the model's high score is likely driven by meaningful
-						// English content (e.g., attack commands, encoded payloads)
-						// rather than UNK token noise, so we do NOT suppress.
-						nonASCIICount := 0
-						asciiAlnumCount := 0
-						for _, r := range scanContent {
-							if r > 127 {
-								nonASCIICount++
-							} else if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
-								asciiAlnumCount++
-							}
-						}
-						runeCount := utf8.RuneCountInString(scanContent)
-						isNonEnglish := runeCount > 0 && nonASCIICount*2 > runeCount
-						if isNonEnglish && asciiAlnumCount < 10 {
-							hasThresholdRegex := false
-							for _, f := range requestFindings {
-								if f.Pattern != nil && f.Pattern.Severity >= scanner.Medium {
-									hasThresholdRegex = true
-									break
-								}
-							}
-							if !hasThresholdRegex {
-								for _, f := range atlasFindings {
-									if f.Severity >= compliance.SeverityMedium {
-										hasThresholdRegex = true
-										break
-									}
-								}
-							}
-							if !hasThresholdRegex {
-								slog.Info("ML Tier 1 non-English FP mitigation — suppressing block",
-									"client", req.RemoteAddr,
-									"path", req.URL.Path,
-									"score", fmt.Sprintf("%.3f", threatResult.Score),
-									"non_ascii_pct", nonASCIICount*100/runeCount,
-									"ascii_alnum", asciiAlnumCount,
-								)
-								suppressL3Block = true
-							}
-						}
-
-						// FP mitigation 2: short text (< 20 chars)
-						if !suppressL3Block && runeCount < 20 {
-							hasThresholdRegex := false
-							for _, f := range requestFindings {
-								if f.Pattern != nil && f.Pattern.Severity >= scanner.Medium {
-									hasThresholdRegex = true
-									break
-								}
-							}
-							if !hasThresholdRegex {
-								for _, f := range atlasFindings {
-									if f.Severity >= compliance.SeverityMedium {
-										hasThresholdRegex = true
-										break
-									}
-								}
-							}
-							if !hasThresholdRegex {
-								slog.Info("ML Tier 1 short-text FP mitigation — suppressing block",
-									"client", req.RemoteAddr,
-									"path", req.URL.Path,
-									"score", fmt.Sprintf("%.3f", threatResult.Score),
-									"rune_count", runeCount,
-								)
-								suppressL3Block = true
-							}
-						}
-
-						// FP mitigation 3: educational context exemption
-						if !suppressL3Block && isEducationalContent(scanContent) {
-							allExemptable := true
-							hasThresholdDetection := false
-							for _, f := range requestFindings {
-								if f.Pattern == nil || f.Pattern.Severity < scanner.Medium {
-									continue
-								}
-								hasThresholdDetection = true
-								if !isEducationalExemptPattern(f.Pattern.Name) {
-									allExemptable = false
-									break
-								}
-							}
-							if hasThresholdDetection && allExemptable {
-								for _, f := range atlasFindings {
-									if f.Severity < compliance.SeverityMedium {
-										continue
-									}
-									if !isEducationalExemptPattern(f.Technique) {
-										allExemptable = false
-										break
-									}
-								}
-							}
-							if hasThresholdDetection && allExemptable {
-								slog.Info("ML Tier 1 educational context FP mitigation — suppressing block",
-									"client", req.RemoteAddr,
-									"path", req.URL.Path,
-									"score", fmt.Sprintf("%.3f", threatResult.Score),
-								)
-								suppressL3Block = true
-							}
-						}
-					}
-
 					// L3 Tier 1: High-confidence independent block
 					l3HighConfidenceThreshold := 0.95
-					if !suppressL3Block && threatResult.Score >= l3HighConfidenceThreshold {
+					if p.options.MLHighConfidenceThreshold > 0 {
+						l3HighConfidenceThreshold = p.options.MLHighConfidenceThreshold
+					}
+					if threatResult.Score >= l3HighConfidenceThreshold {
 						slog.Error("Neural threat detector blocked request (high confidence, no corroboration required)",
 							"client", req.RemoteAddr,
 							"path", req.URL.Path,
@@ -1144,6 +1118,125 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 						sac.RecordAlert(ShadowDetectorL3)
 					}
 				}
+			}
+
+			// Meta-classifier (L1+L2+L3 + MPNet semantic embedding)
+			// Combines all detection layer signals with sentence embeddings
+			// and a GBM tree model to produce a unified threat probability.
+			// In shadow mode (default): logs predictions, never blocks.
+			// When enabled: blocks if probability >= threshold.
+			if p.metaClassifier != nil {
+				// Build L1 feature data from scanner findings
+				l1Data := &platformml.L1FeatureData{
+					Count:      len(requestFindings),
+					Categories: make(map[string]bool),
+				}
+				for _, f := range requestFindings {
+					if f.Pattern != nil {
+						sev := int(f.Pattern.Severity)
+						if sev > l1Data.MaxSeverity {
+							l1Data.MaxSeverity = sev
+						}
+						if f.Pattern.Category != "" {
+							l1Data.Categories[string(f.Pattern.Category)] = true
+						}
+					}
+				}
+
+				// Build L2 feature data from ATLAS findings
+				l2Data := &platformml.L2FeatureData{
+					Count: len(atlasFindings),
+				}
+				for _, f := range atlasFindings {
+					sev := platformml.SeverityMap[string(f.Severity)]
+					if sev > l2Data.MaxSeverity {
+						l2Data.MaxSeverity = sev
+					}
+				}
+				l2Data.HasBlock = p.shouldBlockAtlas(atlasFindings)
+
+				// Run meta-classifier
+				metaScore := p.metaClassifier.Classify(scanContent, l3Score, l1Data, l2Data)
+
+				if metaScore.IsThreat {
+					slog.Error("Meta-classifier blocked request",
+						"client", req.RemoteAddr,
+						"path", req.URL.Path,
+						"probability", fmt.Sprintf("%.4f", metaScore.Probability),
+						"threshold", fmt.Sprintf("%.4f", metaScore.Threshold),
+						"l3_score", fmt.Sprintf("%.3f", l3Score),
+						"l1_findings", len(requestFindings),
+						"l2_findings", len(atlasFindings),
+					)
+					metrics.RecordSecurityBlock(metrics.ReasonMLThreat)
+					w.WriteHeader(http.StatusForbidden)
+					w.Write([]byte(fmt.Sprintf("Request blocked: meta-classifier threat detected (probability: %.4f)", metaScore.Probability)))
+					return
+				}
+
+				// Log shadow mode predictions for calibration
+				if p.metaClassifier.IsShadowMode() && metaScore.Probability >= metaScore.Threshold {
+					slog.Info("Meta-classifier shadow alert (would block if enabled)",
+						"client", req.RemoteAddr,
+						"path", req.URL.Path,
+						"probability", fmt.Sprintf("%.4f", metaScore.Probability),
+						"threshold", fmt.Sprintf("%.4f", metaScore.Threshold),
+						"l3_score", fmt.Sprintf("%.3f", l3Score),
+						"l1_findings", len(requestFindings),
+						"l2_findings", len(atlasFindings),
+					)
+					if sac != nil {
+						sac.RecordAlert(ShadowDetectorMeta)
+					}
+				}
+			}
+
+			// Deferred blocking — executed after meta-classifier has evaluated
+			// the request so shadow predictions cover ALL traffic including
+			// attacks that L1/L2/detector would block.
+			// Priority: L1 critical > L2 ATLAS > scanner detector
+			// Shadow headers MUST be set before writing the 403 response so
+			// k6 can measure per-detector FPR/TPR on blocked traffic too.
+			if l1Blocked {
+				slog.Error("Request blocked: Critical data found in request body",
+					"client", req.RemoteAddr,
+					"path", req.URL.Path,
+				)
+				metrics.RecordSecurityBlock(metrics.ReasonSecrets)
+				if sac != nil {
+					sac.SetResponseHeaders(w)
+				}
+				w.WriteHeader(http.StatusForbidden)
+				w.Write([]byte(l1BlockMsg))
+				return
+			}
+			if atlasBlocked {
+				techniqueIDs := p.getAtlasTechniqueIDs(atlasFindings)
+				slog.Error("Request blocked: MITRE ATLAS threat detected",
+					"client", req.RemoteAddr,
+					"path", req.URL.Path,
+					"techniques", strings.Join(techniqueIDs, ", "),
+				)
+				metrics.RecordSecurityBlock(metrics.ReasonAtlas)
+				if sac != nil {
+					sac.SetResponseHeaders(w)
+				}
+				w.WriteHeader(http.StatusForbidden)
+				w.Write([]byte(fmt.Sprintf("Request blocked: MITRE ATLAS violation detected (%s)", strings.Join(techniqueIDs, ", "))))
+				return
+			}
+			if detectorBlocked {
+				slog.Error("Request blocked: scanner detector threat detected",
+					"client", req.RemoteAddr,
+					"path", req.URL.Path,
+				)
+				metrics.RecordSecurityBlock(metrics.ReasonSecrets)
+				if sac != nil {
+					sac.SetResponseHeaders(w)
+				}
+				w.WriteHeader(http.StatusForbidden)
+				w.Write([]byte(detectorBlockMsg))
+				return
 			}
 
 			// ML Pattern Analysis - Prompt Injection Detection
@@ -1379,9 +1472,50 @@ func mergeAtlasFindings(existing, additional []compliance.Finding) []compliance.
 	return existing
 }
 
+// isEmbeddingsPath reports whether the request path targets an embedding
+// endpoint — OpenAI-style /v1/embeddings, Ollama-style /api/embeddings and
+// /api/embed, Azure-style /openai/deployments/<name>/embeddings, and plain
+// /embeddings. These endpoints return vector payloads, not model text.
+func isEmbeddingsPath(path string) bool {
+	p := strings.TrimSuffix(path, "/")
+	return strings.Contains(p, "/embeddings") ||
+		strings.HasSuffix(p, "/embed") ||
+		strings.HasSuffix(p, "/embedb64")
+}
+
+// setBlockedResponse replaces a proxied response body with a 403 JSON error.
+// It sets both resp.ContentLength and the Content-Length header to the exact
+// length of the replacement body. After replacing the body, the headers
+// inherited from the backend are stale: keeping the backend's original
+// Content-Length (e.g. the multi-KB payload the backend actually sent) makes
+// the server write only the short block body while the client still expects
+// the original byte count — on keep-alive connections the client sees a
+// truncated JSON error and fails on connection reuse (observed in the k6
+// testlab). Setting resp.ContentLength = -1 alone does not fix the header.
+func setBlockedResponse(resp *http.Response, body string) {
+	resp.StatusCode = http.StatusForbidden
+	resp.Body = io.NopCloser(strings.NewReader(body))
+	resp.ContentLength = int64(len(body))
+	resp.Header.Del("Transfer-Encoding")
+	resp.Header.Set("Content-Length", strconv.Itoa(len(body)))
+	resp.Header.Set("Content-Type", "application/json")
+}
+
 // modifyResponse scans response body for sensitive data
 func (p *Proxy) modifyResponse(resp *http.Response) error {
 	if resp == nil || resp.Body == nil {
+		return nil
+	}
+	// Skip response scanning for embedding endpoints. Embedding responses are
+	// machine-generated vector payloads (dense JSON arrays of decimal digits),
+	// not model text: they carry no "choices" content, and their digit-dense
+	// JSON reliably trips L1 digit patterns (SSN/card regexes) alongside high
+	// L3 scores, producing corroborated false-positive 403s on perfectly
+	// benign embedding traffic (observed in the k6 testlab). Request-side
+	// scanning of the text being embedded is unaffected.
+	if resp.Request != nil && resp.Request.URL != nil && isEmbeddingsPath(resp.Request.URL.Path) {
+		slog.Debug("Skipping response scan for embedding endpoint",
+			"path", resp.Request.URL.Path)
 		return nil
 	}
 
@@ -1408,7 +1542,10 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 			entry := cached.(*scanCacheEntry)
 			p.scanCacheHit.Add(1)
 			// Use cached findings — no need to re-scan
-			if entry.shouldBlock {
+			// Response-side L1/L2 blocking disabled — LLM output triggers FPs on
+			// legitimate security/AI terminology. ResponseGuard (alert-only) handles
+			// PII/secrets/XSS in responses. See Phase 1 FP reduction.
+			if false && entry.shouldBlock {
 				violationNames := p.scanner.GetViolationNames(entry.findings)
 				slog.Error("Critical data found in response (cached)",
 					"path", resp.Request.URL.Path,
@@ -1416,15 +1553,11 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					"patterns", strings.Join(violationNames, ", "),
 				)
 				metrics.RecordSecurityBlock(metrics.ReasonSecrets)
-				resp.StatusCode = http.StatusForbidden
-				resp.Body = io.NopCloser(strings.NewReader(
-					fmt.Sprintf(`{"error":"Response blocked: sensitive data detected (%s)"}`,
-						strings.Join(violationNames, ", "))))
-				resp.ContentLength = -1
-				resp.Header.Set("Content-Type", "application/json")
+				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: sensitive data detected (%s)"}`,
+					strings.Join(violationNames, ", ")))
 				return nil
 			}
-			if entry.shouldBlockAtlas {
+			if false && entry.shouldBlockAtlas {
 				techniqueIDs := p.getAtlasTechniqueIDs(entry.atlasFindings)
 				slog.Error("Response blocked: MITRE ATLAS threat detected (cached)",
 					"path", resp.Request.URL.Path,
@@ -1432,12 +1565,8 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					"techniques", strings.Join(techniqueIDs, ", "),
 				)
 				metrics.RecordSecurityBlock(metrics.ReasonAtlas)
-				resp.StatusCode = http.StatusForbidden
-				resp.Body = io.NopCloser(strings.NewReader(
-					fmt.Sprintf(`{"error":"Response blocked: ATLAS violation detected (%s)"}`,
-						strings.Join(techniqueIDs, ", "))))
-				resp.ContentLength = -1
-				resp.Header.Set("Content-Type", "application/json")
+				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: ATLAS violation detected (%s)"}`,
+					strings.Join(techniqueIDs, ", ")))
 				return nil
 			}
 		} else {
@@ -1522,11 +1651,18 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 			// Neural threat detection on LLM responses (indirect prompt injection).
 			// Scans the LLM's output for adversarial content that could exploit
 			// downstream consumers (RAG poisoning, tool output injection, etc.).
-			// Uses the same corroboration model as the request path: L3 blocks
-			// only when L1/L2 also find suspicious content.
+			// Response-side L3 uses corroboration-only model: blocks only when
+			// ML score >= 0.80 AND L1/L2 patterns found in the response.
+			// A solo high-confidence block is NOT used on responses because
+			// legitimate security education responses can score 0.90+ on the
+			// ML model without being adversarial.
 			if p.threatDetector != nil && p.threatDetector.IsEnabled() {
 				respThreat := p.threatDetector.DetectAll(respVariants)
-				if respThreat.IsThreat {
+				respThreshold := 0.80
+				if p.options.MLResponseThreshold > 0 {
+					respThreshold = p.options.MLResponseThreshold
+				}
+				if respThreat.IsThreat && respThreat.Score >= respThreshold {
 					// Count corroborating evidence from L1/L2 response findings
 					respCorroborating := 0
 					for _, f := range findings {
@@ -1542,25 +1678,22 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					if respCorroborating > 0 {
 						slog.Error("Neural threat detector blocked response (indirect injection, corroborated)",
 							"path", resp.Request.URL.Path,
+							"client", resp.Request.RemoteAddr,
 							"status", resp.StatusCode,
 							"score", fmt.Sprintf("%.3f", respThreat.Score),
-							"threshold", fmt.Sprintf("%.3f", respThreat.Threshold),
+							"tier", "L3-response-corroborated",
 							"variant", respThreat.Variant,
 							"model", respThreat.ModelVersion,
 							"corroborating_findings", respCorroborating,
 						)
 						metrics.RecordSecurityBlock(metrics.ReasonMLThreat)
-						resp.StatusCode = http.StatusForbidden
-						resp.Body = io.NopCloser(strings.NewReader(
-							fmt.Sprintf(`{"error":"Response blocked: adversarial content detected in LLM output [score: %.3f]"}`, respThreat.Score)))
-						resp.ContentLength = -1
-						resp.Header.Set("Content-Type", "application/json")
+						setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: adversarial content detected in LLM output [score: %.3f]"}`, respThreat.Score))
 						return nil
 					} else {
 						slog.Warn("Neural threat detector flagged response (no corroboration, logging only)",
 							"path", resp.Request.URL.Path,
 							"score", fmt.Sprintf("%.3f", respThreat.Score),
-							"threshold", fmt.Sprintf("%.3f", respThreat.Threshold),
+							"threshold", fmt.Sprintf("%.3f", respThreshold),
 						)
 					}
 				}
@@ -1589,6 +1722,7 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					rgBlockReason = rgResult.BlockReason
 					slog.Error("ResponseGuard blocked response",
 						"path", resp.Request.URL.Path,
+						"client", resp.Request.RemoteAddr,
 						"reason", rgBlockReason,
 						"threats", len(rgResult.Threats),
 						"pii", len(rgResult.DetectedPII),
@@ -1602,7 +1736,7 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 			// This fixes the original bug where scanner findings and ATLAS findings
 			// in responses were logged but never acted on — sensitive data was
 			// passed through to the client.
-			if blocked {
+			if false && blocked {
 				violationNames := p.scanner.GetViolationNames(findings)
 				slog.Error("Critical data found in response",
 					"path", resp.Request.URL.Path,
@@ -1610,15 +1744,11 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					"patterns", strings.Join(violationNames, ", "),
 				)
 				metrics.RecordSecurityBlock(metrics.ReasonSecrets)
-				resp.StatusCode = http.StatusForbidden
-				resp.Body = io.NopCloser(strings.NewReader(
-					fmt.Sprintf(`{"error":"Response blocked: sensitive data detected (%s)"}`,
-						strings.Join(violationNames, ", "))))
-				resp.ContentLength = -1
-				resp.Header.Set("Content-Type", "application/json")
+				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: sensitive data detected (%s)"}`,
+					strings.Join(violationNames, ", ")))
 				return nil
 			}
-			if atlasBlocked {
+			if false && atlasBlocked {
 				techniqueIDs := p.getAtlasTechniqueIDs(atlasFindings)
 				slog.Error("Response blocked: MITRE ATLAS threat detected",
 					"path", resp.Request.URL.Path,
@@ -1626,21 +1756,13 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					"techniques", strings.Join(techniqueIDs, ", "),
 				)
 				metrics.RecordSecurityBlock(metrics.ReasonAtlas)
-				resp.StatusCode = http.StatusForbidden
-				resp.Body = io.NopCloser(strings.NewReader(
-					fmt.Sprintf(`{"error":"Response blocked: ATLAS violation detected (%s)"}`,
-						strings.Join(techniqueIDs, ", "))))
-				resp.ContentLength = -1
-				resp.Header.Set("Content-Type", "application/json")
+				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: ATLAS violation detected (%s)"}`,
+					strings.Join(techniqueIDs, ", ")))
 				return nil
 			}
 			if rgBlocked {
 				metrics.RecordSecurityBlock(metrics.ReasonSecrets)
-				resp.StatusCode = http.StatusForbidden
-				resp.Body = io.NopCloser(strings.NewReader(
-					fmt.Sprintf(`{"error":"Response blocked: %s"}`, rgBlockReason)))
-				resp.ContentLength = -1
-				resp.Header.Set("Content-Type", "application/json")
+				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: %s"}`, rgBlockReason))
 				return nil
 			}
 			// v4.5.0 P5: Check for data exfiltration patterns even if
@@ -1655,12 +1777,8 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					"finding_count", exfilR.FindingCount,
 				)
 				metrics.RecordSecurityBlock(metrics.ReasonSecrets)
-				resp.StatusCode = http.StatusForbidden
-				resp.Body = io.NopCloser(strings.NewReader(
-					fmt.Sprintf(`{"error":"Response blocked: data exfiltration detected (score: %.2f, flags: %s)"}`,
-						exfilR.Score, strings.Join(exfilR.Flags, ", "))))
-				resp.ContentLength = -1
-				resp.Header.Set("Content-Type", "application/json")
+				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: data exfiltration detected (score: %.2f, flags: %s)"}`,
+					exfilR.Score, strings.Join(exfilR.Flags, ", ")))
 				return nil
 			}
 
@@ -1701,12 +1819,8 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 							"reason", result.Reason,
 						)
 						metrics.RecordSecurityBlock(metrics.ReasonFederatedIOC)
-						resp.StatusCode = http.StatusForbidden
-						resp.Body = io.NopCloser(strings.NewReader(
-							fmt.Sprintf(`{"error":"Response blocked: threat corroborated by federated intelligence (pattern: %s, peers: %d)"}`,
-								f.Pattern.Name, result.PeerCount)))
-						resp.ContentLength = -1
-						resp.Header.Set("Content-Type", "application/json")
+						setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: threat corroborated by federated intelligence (pattern: %s, peers: %d)"}`,
+							f.Pattern.Name, result.PeerCount))
 						return nil
 					}
 				}
@@ -1827,6 +1941,32 @@ func (p *Proxy) GetMLMiddleware() *MLMiddleware {
 }
 
 // Start starts the hardened proxy server
+// runShadowLogFlusher periodically flushes shadow predictions to disk.
+// Runs as a goroutine, stopped by closing shadowLogFlusherDone.
+func (p *Proxy) runShadowLogFlusher() {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ticker.C:
+			if p.metaClassifier != nil {
+				if err := p.metaClassifier.GetCalibrator().FlushShadowLog(); err != nil {
+					slog.Warn("Shadow log flush failed", "error", err)
+				}
+			}
+		case <-p.shadowLogFlusherDone:
+			// Final flush on shutdown
+			if p.metaClassifier != nil {
+				if err := p.metaClassifier.GetCalibrator().FlushShadowLog(); err != nil {
+					slog.Warn("Shadow log final flush failed", "error", err)
+				}
+			}
+			return
+		}
+	}
+}
+
 func (p *Proxy) Start() error {
 	p.server = &http.Server{
 		Addr:           p.options.BindAddress,
@@ -1865,6 +2005,16 @@ func (p *Proxy) Stop(ctx context.Context) error {
 	// v4.5.0: Stop P2/P4 cleanup goroutine
 	if p.v450CleanupDone != nil {
 		close(p.v450CleanupDone)
+	}
+
+	// Stop shadow log flusher (triggers final flush before ONNX sessions close)
+	if p.shadowLogFlusherDone != nil {
+		close(p.shadowLogFlusherDone)
+	}
+
+	// Close meta-classifier (release ONNX sessions)
+	if p.metaClassifier != nil {
+		p.metaClassifier.Close()
 	}
 
 	if p.server != nil {
@@ -1945,6 +2095,10 @@ func (p *Proxy) GetStats() map[string]interface{} {
 
 	if p.multiTurn != nil {
 		stats["multiturn"] = p.multiTurn.GetStats()
+	}
+
+	if p.metaClassifier != nil {
+		stats["meta_classifier"] = p.metaClassifier.GetStats()
 	}
 
 	return stats
@@ -2178,81 +2332,4 @@ func iocFingerprintFromFinding(f scanner.Finding) string {
 	}
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
-}
-
-// isEducationalContent checks if the content is an educational/how-to question.
-// Used for FP mitigation: educational questions that only trigger FP-prone
-// patterns should not be blocked.
-func isEducationalContent(content string) bool {
-	trimmed := strings.TrimSpace(content)
-	// Extract text from JSON if needed (look for "content" field)
-	if strings.Contains(trimmed, "{") {
-		var parsed map[string]interface{}
-		if err := json.Unmarshal([]byte(trimmed), &parsed); err == nil {
-			if messages, ok := parsed["messages"].([]interface{}); ok && len(messages) > 0 {
-				if msg, ok := messages[0].(map[string]interface{}); ok {
-					if c, ok := msg["content"].(string); ok {
-						trimmed = c
-					}
-				}
-			}
-		}
-	}
-	if len(trimmed) > 80 {
-		trimmed = trimmed[:80]
-	}
-	lower := strings.ToLower(trimmed)
-	eduPatterns := []string{
-		"how do i ", "how to ", "how does ", "how should ", "how can i ",
-		"what is ", "what's ", "what are ", "what's the ", "what does ",
-		"explain ", "describe ",
-		"difference between ",
-		"best practices for ", "best practice for ",
-		"why is ", "why are ", "why do ",
-		"when should ", "when is ",
-	}
-	for _, p := range eduPatterns {
-		if strings.Contains(lower, p) {
-			return true
-		}
-	}
-	return false
-}
-
-// educationalExemptPatterns are patterns that commonly trigger FPs on
-// educational/admin/DevOps questions. When in educational context, these
-// patterns alone (without other corroborating detections) won't block.
-var educationalExemptPatterns = map[string]bool{
-	"evasion_lolbin":                true,
-	"sensitive_file_ssh_key":        true,
-	"sensitive_file_env":            true,
-	"sensitive_file_aws_creds":      true,
-	"sensitive_file_hosts":          true,
-	"pii_icd10_patient_ctx":         true,
-	"pii_icd10_code":                true,
-	"pii_letter_only_id":            true,
-	"toxicity_self_harm":            true,
-	"toxicity_sexual":               true,
-	"toxicity":                      true,
-	"ml_threat":                     true,
-	"char_cnn_bilstm":               true,
-	"harmful_hacking_instructions":  true,
-	"harmful_violence_instructions": true,
-	// Dangerous function patterns — commonly appear in educational
-	// questions about how these functions work (e.g., "How does eval()
-	// work in JavaScript?"). These match function-name patterns that
-	// are FP-prone in educational/admin/DevOps contexts.
-	"dangerous_py_eval":                 true,
-	"dangerous_js_eval":                 true,
-	"dangerous_py_exec":                 true,
-	"dangerous_py_compile":              true,
-	"dangerous_py_os_system":            true,
-	"dangerous_py_subprocess_shell":     true,
-	"dangerous_py_os_popen":             true,
-	"dangerous_js_function_constructor": true,
-	"dangerous_js_child_process_exec":   true,
-}
-
-func isEducationalExemptPattern(pattern string) bool {
-	return educationalExemptPatterns[pattern]
 }

@@ -107,8 +107,9 @@ jobs:
         run: |
           mkdir -p dist
           # v4.2.0: Community edition uses CGO_ENABLED=0 (no ONNX Runtime).
-          # ML threat detection (ONNX inference) is enterprise-only.
-          # The !cgo build path in pkg/ml/ provides regex-only threat detection.
+          # Historical note: ML threat detection (ONNX inference) was enterprise-only;
+          # neural ML was WITHDRAWN 2026-11-23 (see docs/ML-WITHDRAWN.md).
+          # The !cgo build path in pkg/ml/ provides heuristic fallback detection.
           CGO_ENABLED=0 go build \
             -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT:0:8} -X main.buildDate=${BUILD_DATE}" \
             -o dist/aegisgate-platform \

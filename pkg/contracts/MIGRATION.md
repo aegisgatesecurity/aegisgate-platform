@@ -83,7 +83,7 @@ a CorrelationID. Enables full-mesh observability without distributed tracing.
 | Rules | `Rules` | `RuleID` | (n/a) | `Rules []string` |
 | PIICategories | `PIICategories` | (n/a) | (n/a) | `PIICategories []string` |
 | SecretTypes | `SecretTypes` | (n/a) | (n/a) | `SecretTypes []string` |
-| MLScore | `MLScore` | (ML confidence) | (n/a) | `MLScore float64` |
+| MLScore | `MLScore` | (ML confidence) — DEPRECATED/WITHDRAWN 2026-11-23; no live ML scores, field retained for compatibility | (n/a) | `MLScore float64` |
 | CorrelationID | (n/a) | (n/a) | (n/a) | `CorrelationID` (new) |
 | InstallationID | (n/a) | (n/a) | (n/a) | `InstallationID` (new) |
 

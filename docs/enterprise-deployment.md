@@ -176,7 +176,7 @@ For isolated networks with no internet access:
 2. **Do not set** `iocPullEnabled` — no IOC pull without a Platform URL.
 3. Set `rampartCorrelationEnabled` to `true` if a local Rampart proxy is deployed.
 4. Set `rampartBaseUrl` to the Rampart proxy's local address (default: `http://127.0.0.1:8443`).
-5. All detection (217 regex patterns + ML model) works locally — no cloud dependency.
+5. All detection (217 regex patterns; the former ML model was withdrawn and hard-disabled 2026-11-23 — see [ML-WITHDRAWN.md](ML-WITHDRAWN.md)) works locally — no cloud dependency.
 
 Example air-gapped policy:
 
