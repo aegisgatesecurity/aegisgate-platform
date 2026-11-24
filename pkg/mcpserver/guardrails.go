@@ -140,6 +140,9 @@ type GuardrailMiddleware struct {
 	// STDIO command validation (Guard 6: prevents shell metacharacter injection via MCP STDIO)
 	stdioValidator *STDIOValidator
 
+	// Tool boundary scanning (Guard 7+8: canary/secret detection in tool args and outputs)
+	toolBoundaryScanner *ToolBoundaryScanner
+
 	// Metrics
 	totalRequests   int64
 	blockedRequests int64
@@ -235,6 +238,12 @@ func (g *GuardrailMiddleware) ValidateSessionCommand(cmd string) error {
 		return fmt.Errorf("STDIO validation unavailable: command denied by default")
 	}
 	return g.stdioValidator.ValidateCommand(cmd)
+}
+
+// SetToolBoundaryScanner configures the tool boundary scanner for
+// canary/secret detection in tool args and outputs (Guard 7+8).
+func (g *GuardrailMiddleware) SetToolBoundaryScanner(tbs *ToolBoundaryScanner) {
+	g.toolBoundaryScanner = tbs
 }
 
 // OnSessionDestroy is called when an MCP session ends.
@@ -731,6 +740,21 @@ func (g *GuardrailMiddleware) GuardrailHandler(inner *mcp.RequestHandler) func(c
 					}
 				}
 			}
+
+			// --- Guard 7: Tool boundary scan (pre-execution) ---
+			// Scan tool arguments for canary tokens and secrets before execution.
+			if g.toolBoundaryScanner != nil && req.Params != nil {
+				if err := g.toolBoundaryScanner.ScanToolArgs(toolName, req.Params); err != nil {
+					atomic.AddInt64(&g.blockedRequests, 1)
+					if g.config.LogViolations {
+						g.logger.Warn("Tool call blocked by boundary scanner",
+							"session_id", sessionID,
+							"tool", toolName,
+							"error", err)
+					}
+					return guardrailErrorResponse(req.ID, "tool_boundary_scan_denied", err.Error())
+				}
+			}
 		}
 
 		// --- Guard 3: Execution timeout ---
@@ -752,7 +776,41 @@ func (g *GuardrailMiddleware) GuardrailHandler(inner *mcp.RequestHandler) func(c
 		// No pre-check needed here.
 
 		// Delegate to the inner handler
-		return inner.HandleRequest(conn, req)
+		resp := inner.HandleRequest(conn, req)
+
+		// --- Guard 8: Tool boundary scan (post-execution) ---
+		// Scan tool output for canary tokens and secrets before returning to the model.
+		if g.toolBoundaryScanner != nil && (req.Method == "tools/call" || req.Method == "tool/call") && resp != nil && resp.Result != nil {
+			// Re-extract tool name for logging (variables from the pre-execution block are out of scope)
+			postToolName := ""
+			if req.Params != nil {
+				var params map[string]interface{}
+				if err := parseJSONParams(req.Params, &params); err == nil {
+					if n, ok := params["name"].(string); ok {
+						postToolName = n
+					}
+				}
+			}
+			outputStr := extractResultString(resp.Result)
+			if outputStr != "" {
+				cleanOutput, err := g.toolBoundaryScanner.ScanToolOutput(postToolName, outputStr)
+				if err != nil {
+					atomic.AddInt64(&g.blockedRequests, 1)
+					if g.config.LogViolations {
+						g.logger.Warn("Tool output blocked by boundary scanner",
+							"tool", postToolName,
+							"error", err)
+					}
+					return guardrailErrorResponse(req.ID, "tool_output_scan_denied", err.Error())
+				}
+				// If output was modified (redaction), update the response
+				if cleanOutput != outputStr {
+					updateResultString(resp.Result, cleanOutput)
+				}
+			}
+		}
+
+		return resp
 	}
 }
 
