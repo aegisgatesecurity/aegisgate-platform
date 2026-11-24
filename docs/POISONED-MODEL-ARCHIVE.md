@@ -15,13 +15,8 @@ the full withdrawal notice.
 
 ## Archive Location
 
-The poisoned model artifacts have been archived to:
-
-```
-.workingdirectory/poisoned-model-archive-2026-11-23/
-```
-
-This directory is **outside** the git repository (gitignored). It contains:
+The poisoned model artifacts have been archived to an external quarantine
+directory (outside the git repository). The archive contains:
 
 - `MANIFEST-SHA256.txt` — SHA-256 hash of every archived file (72 entries)
 - 73 files total across 10 source directories
