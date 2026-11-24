@@ -1022,18 +1022,6 @@ func main() {
 		OnRateLimited: func(client string) {
 			metrics.RecordRateLimitHit(metrics.ServiceProxy, client)
 		},
-
-		// Meta-classifier (L1+L2+L3 + MPNet semantic embedding)
-		MetaClassifierEnabled:       cfg.Security.MetaClassifierEnabled,
-		MetaClassifierShadowMode:    cfg.Security.MetaClassifierShadowMode,
-		MetaClassifierThreshold:     cfg.Security.MetaClassifierThreshold,
-		MetaClassifierEmbeddingPath: cfg.Security.MetaClassifierEmbeddingPath,
-		MetaClassifierPCAPath:       cfg.Security.MetaClassifierPCAPath,
-		MetaClassifierGBMPath:       cfg.Security.MetaClassifierGBMPath,
-		MetaClassifierTokenizerPath: cfg.Security.MetaClassifierTokenizerPath,
-		MetaClassifierEmbeddingDim:  cfg.Security.MetaClassifierEmbeddingDim,
-		MetaClassifierPCADim:        cfg.Security.MetaClassifierPCADim,
-		ShadowLogPath:               cfg.Security.MetaClassifierShadowLogPath,
 	}
 
 	proxyServer := proxy.New(proxyOpts)
@@ -2968,12 +2956,10 @@ func main() {
 					"format": cfg.Logging.Format,
 				},
 				"security": map[string]interface{}{
-					"security_headers":        cfg.Security.EnableSecurityHeaders,
-					"csrf_protection":         cfg.Security.EnableCSRF,
-					"xss_protection":          cfg.Security.EnableXSS,
-					"ml_threat_detection":     cfg.Security.MLThreatDetectionEnabled,
-					"meta_classifier_enabled": cfg.Security.MetaClassifierEnabled,
-					"meta_classifier_shadow":  cfg.Security.MetaClassifierShadowMode,
+					"security_headers":    cfg.Security.EnableSecurityHeaders,
+					"csrf_protection":     cfg.Security.EnableCSRF,
+					"xss_protection":      cfg.Security.EnableXSS,
+					"ml_threat_detection": cfg.Security.MLThreatDetectionEnabled,
 				},
 			}
 			writeJSON(w, cfgSnapshot)

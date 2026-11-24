@@ -110,26 +110,6 @@ type Options struct {
 	// disable (e.g., in tests that need to isolate the ML threat detector).
 	DisableDetectorAdapter bool
 
-	// Meta-classifier (L1+L2+L3 + semantic embedding) feature flags.
-	// The meta-classifier combines all detection layers with MPNet
-	// sentence embeddings and a gradient-boosted tree model to produce
-	// a unified threat probability. In shadow mode, predictions are
-	// logged but never block traffic.
-	MetaClassifierEnabled       bool
-	MetaClassifierShadowMode    bool
-	MetaClassifierThreshold     float64
-	MetaClassifierEmbeddingPath string
-	MetaClassifierPCAPath       string
-	MetaClassifierGBMPath       string
-	MetaClassifierTokenizerPath string
-	MetaClassifierEmbeddingDim  int
-	MetaClassifierPCADim        int
-
-	// ShadowLogPath is the file path where meta-classifier shadow predictions
-	// are periodically flushed as JSONL. If empty, defaults to
-	// "shadow_predictions.jsonl" in the working directory.
-	ShadowLogPath string
-
 	// ChainBlockingEnabled controls whether the P2 tool call chain analyzer
 	// blocks requests when escalation/exfil/recon chains are detected.
 	// Default: true (blocking enabled after P2 validation: 91.67% TPR, 0% FPR).
@@ -205,11 +185,6 @@ type Proxy struct {
 	// the hash-pinned char-level CNN as legacy fallback.
 	threatDetector *platformml.ThreatDetector
 
-	// Meta-classifier (L1+L2+L3 + MPNet semantic embedding)
-	// Combines all detection layers with sentence embeddings and a
-	// GBM tree model. In shadow mode, logs predictions but never blocks.
-	metaClassifier *platformml.MetaClassifier
-
 	// Response Guard — 7-layer response scanning (PII, secrets, XSS,
 	// compliance, token limits, toxicity, hallucination).
 	// Wired into modifyResponse() as an additional detection layer
@@ -245,10 +220,6 @@ type Proxy struct {
 
 	// v4.5.0: Cleanup channel for P2/P4 periodic maintenance goroutine.
 	v450CleanupDone chan struct{}
-
-	// Shadow log flusher — periodically flushes meta-classifier shadow
-	// predictions to disk so they persist across restarts.
-	shadowLogFlusherDone chan struct{}
 
 	// v4.5.1+ Phase 1: IOC→Detection feedback loop.
 	// When set, the proxy checks each detection fingerprint against
@@ -514,60 +485,6 @@ func New(opts *Options) *Proxy {
 		)
 		// v4.5.0 P3: Validate model provenance after successful load
 		p.validateModelProvenance(modelPath)
-	}
-
-	// Initialize meta-classifier (L1+L2+L3 + MPNet semantic embedding)
-	// The meta-classifier combines all detection layers with sentence
-	// embeddings and a GBM tree model. In shadow mode (default), it
-	// logs predictions but never blocks — designed for production
-	// calibration before promotion to blocking.
-	if opts.MetaClassifierEnabled || opts.MetaClassifierShadowMode {
-		mcCfg := platformml.DefaultMetaClassifierConfig()
-		mcCfg.Enabled = opts.MetaClassifierEnabled
-		mcCfg.ShadowMode = opts.MetaClassifierShadowMode
-		if opts.MetaClassifierThreshold > 0 {
-			mcCfg.Threshold = opts.MetaClassifierThreshold
-		}
-		if opts.MetaClassifierEmbeddingPath != "" {
-			mcCfg.EmbeddingModelPath = opts.MetaClassifierEmbeddingPath
-		}
-		if opts.MetaClassifierPCAPath != "" {
-			mcCfg.PCAJSONPath = opts.MetaClassifierPCAPath
-		}
-		if opts.MetaClassifierGBMPath != "" {
-			mcCfg.GBMJSONPath = opts.MetaClassifierGBMPath
-		}
-		if opts.MetaClassifierTokenizerPath != "" {
-			mcCfg.TokenizerPath = opts.MetaClassifierTokenizerPath
-		}
-		if opts.MetaClassifierEmbeddingDim > 0 {
-			mcCfg.EmbeddingDim = opts.MetaClassifierEmbeddingDim
-		}
-		if opts.MetaClassifierPCADim > 0 {
-			mcCfg.PCADim = opts.MetaClassifierPCADim
-		}
-
-		p.metaClassifier = platformml.NewMetaClassifier(mcCfg)
-		if err := p.metaClassifier.LoadModels(); err != nil {
-			slog.Warn("Failed to load meta-classifier models, using heuristic fallback",
-				"error", err)
-		} else {
-			slog.Info("Meta-classifier initialized",
-				"enabled", mcCfg.Enabled,
-				"shadow_mode", mcCfg.ShadowMode,
-				"threshold", mcCfg.Threshold,
-			)
-		}
-
-		// Set shadow log path and start periodic flusher
-		logPath := opts.ShadowLogPath
-		if logPath == "" {
-			logPath = "shadow_predictions.jsonl"
-		}
-		p.metaClassifier.GetCalibrator().SetLogPath(logPath)
-		p.shadowLogFlusherDone = make(chan struct{})
-		go p.runShadowLogFlusher()
-		slog.Info("Shadow log flusher started", "path", logPath, "interval", "30s")
 	}
 
 	// Initialize circuit breaker if configured
@@ -1016,13 +933,9 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			// on ROT13-transformed benign text. The model's own character-level
 			// normalization handles evasion patterns that the variant pipeline covers
 			// for regex.
-			// l3Score captures the L3 threat detector score for the meta-classifier.
-			// Default to 0 if L3 doesn't run (disabled, shadow, or model not loaded).
-			l3Score := 0.0
 
 			if p.threatDetector != nil && p.threatDetector.IsEnabled() {
 				threatResult := p.threatDetector.Detect(scanContent)
-				l3Score = threatResult.Score
 				if sac != nil {
 					sac.RecordPrediction(ShadowDetectorL3)
 				}
@@ -1120,80 +1033,8 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				}
 			}
 
-			// Meta-classifier (L1+L2+L3 + MPNet semantic embedding)
-			// Combines all detection layer signals with sentence embeddings
-			// and a GBM tree model to produce a unified threat probability.
-			// In shadow mode (default): logs predictions, never blocks.
-			// When enabled: blocks if probability >= threshold.
-			if p.metaClassifier != nil {
-				// Build L1 feature data from scanner findings
-				l1Data := &platformml.L1FeatureData{
-					Count:      len(requestFindings),
-					Categories: make(map[string]bool),
-				}
-				for _, f := range requestFindings {
-					if f.Pattern != nil {
-						sev := int(f.Pattern.Severity)
-						if sev > l1Data.MaxSeverity {
-							l1Data.MaxSeverity = sev
-						}
-						if f.Pattern.Category != "" {
-							l1Data.Categories[string(f.Pattern.Category)] = true
-						}
-					}
-				}
-
-				// Build L2 feature data from ATLAS findings
-				l2Data := &platformml.L2FeatureData{
-					Count: len(atlasFindings),
-				}
-				for _, f := range atlasFindings {
-					sev := platformml.SeverityMap[string(f.Severity)]
-					if sev > l2Data.MaxSeverity {
-						l2Data.MaxSeverity = sev
-					}
-				}
-				l2Data.HasBlock = p.shouldBlockAtlas(atlasFindings)
-
-				// Run meta-classifier
-				metaScore := p.metaClassifier.Classify(scanContent, l3Score, l1Data, l2Data)
-
-				if metaScore.IsThreat {
-					slog.Error("Meta-classifier blocked request",
-						"client", req.RemoteAddr,
-						"path", req.URL.Path,
-						"probability", fmt.Sprintf("%.4f", metaScore.Probability),
-						"threshold", fmt.Sprintf("%.4f", metaScore.Threshold),
-						"l3_score", fmt.Sprintf("%.3f", l3Score),
-						"l1_findings", len(requestFindings),
-						"l2_findings", len(atlasFindings),
-					)
-					metrics.RecordSecurityBlock(metrics.ReasonMLThreat)
-					w.WriteHeader(http.StatusForbidden)
-					w.Write([]byte(fmt.Sprintf("Request blocked: meta-classifier threat detected (probability: %.4f)", metaScore.Probability)))
-					return
-				}
-
-				// Log shadow mode predictions for calibration
-				if p.metaClassifier.IsShadowMode() && metaScore.Probability >= metaScore.Threshold {
-					slog.Info("Meta-classifier shadow alert (would block if enabled)",
-						"client", req.RemoteAddr,
-						"path", req.URL.Path,
-						"probability", fmt.Sprintf("%.4f", metaScore.Probability),
-						"threshold", fmt.Sprintf("%.4f", metaScore.Threshold),
-						"l3_score", fmt.Sprintf("%.3f", l3Score),
-						"l1_findings", len(requestFindings),
-						"l2_findings", len(atlasFindings),
-					)
-					if sac != nil {
-						sac.RecordAlert(ShadowDetectorMeta)
-					}
-				}
-			}
-
-			// Deferred blocking — executed after meta-classifier has evaluated
-			// the request so shadow predictions cover ALL traffic including
-			// attacks that L1/L2/detector would block.
+			// Deferred blocking — executed after L3 threat detection.
+			// Priority: L1 critical > L2 ATLAS > scanner detector
 			// Priority: L1 critical > L2 ATLAS > scanner detector
 			// Shadow headers MUST be set before writing the 403 response so
 			// k6 can measure per-detector FPR/TPR on blocked traffic too.
@@ -1941,32 +1782,6 @@ func (p *Proxy) GetMLMiddleware() *MLMiddleware {
 }
 
 // Start starts the hardened proxy server
-// runShadowLogFlusher periodically flushes shadow predictions to disk.
-// Runs as a goroutine, stopped by closing shadowLogFlusherDone.
-func (p *Proxy) runShadowLogFlusher() {
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ticker.C:
-			if p.metaClassifier != nil {
-				if err := p.metaClassifier.GetCalibrator().FlushShadowLog(); err != nil {
-					slog.Warn("Shadow log flush failed", "error", err)
-				}
-			}
-		case <-p.shadowLogFlusherDone:
-			// Final flush on shutdown
-			if p.metaClassifier != nil {
-				if err := p.metaClassifier.GetCalibrator().FlushShadowLog(); err != nil {
-					slog.Warn("Shadow log final flush failed", "error", err)
-				}
-			}
-			return
-		}
-	}
-}
-
 func (p *Proxy) Start() error {
 	p.server = &http.Server{
 		Addr:           p.options.BindAddress,
@@ -2005,16 +1820,6 @@ func (p *Proxy) Stop(ctx context.Context) error {
 	// v4.5.0: Stop P2/P4 cleanup goroutine
 	if p.v450CleanupDone != nil {
 		close(p.v450CleanupDone)
-	}
-
-	// Stop shadow log flusher (triggers final flush before ONNX sessions close)
-	if p.shadowLogFlusherDone != nil {
-		close(p.shadowLogFlusherDone)
-	}
-
-	// Close meta-classifier (release ONNX sessions)
-	if p.metaClassifier != nil {
-		p.metaClassifier.Close()
 	}
 
 	if p.server != nil {
@@ -2095,10 +1900,6 @@ func (p *Proxy) GetStats() map[string]interface{} {
 
 	if p.multiTurn != nil {
 		stats["multiturn"] = p.multiTurn.GetStats()
-	}
-
-	if p.metaClassifier != nil {
-		stats["meta_classifier"] = p.metaClassifier.GetStats()
 	}
 
 	return stats
