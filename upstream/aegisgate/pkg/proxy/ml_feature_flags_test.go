@@ -45,9 +45,9 @@ func TestProxy_MLThreatDetectionDisabledByDefault(t *testing.T) {
 	}
 }
 
-// TestProxy_MLThreatDetectionEnabled verifies that when
-// MLThreatDetectionEnabled=true, the ThreatDetector is created with
-// Enabled=true.
+// TestProxy_MLThreatDetectionEnabled verifies that the ThreatDetector is
+// always hard-disabled per ML-WITHDRAWN (2026-11-23), even when
+// MLThreatDetectionEnabled=true is requested.
 func TestProxy_MLThreatDetectionEnabled(t *testing.T) {
 	opts := &Options{
 		BindAddress:              "127.0.0.1:0",
@@ -64,21 +64,23 @@ func TestProxy_MLThreatDetectionEnabled(t *testing.T) {
 		t.Fatal("threatDetector should not be nil")
 	}
 
-	if !p.threatDetector.IsEnabled() {
-		t.Error("ThreatDetector should be enabled when MLThreatDetectionEnabled=true")
+	// WITHDRAWN 2026-11-23: NewThreatDetector forces Enabled=false and
+	// ShadowMode=false regardless of requested config.
+	if p.threatDetector.IsEnabled() {
+		t.Error("ThreatDetector must be disabled: ML hard-withdrawn per ML-WITHDRAWN.md")
 	}
 
 	stats := p.threatDetector.GetStats()
-	if !stats["enabled"].(bool) {
-		t.Error("ThreatDetector Enabled should be true")
+	if stats["enabled"].(bool) {
+		t.Error("ThreatDetector Enabled must be false (ML withdrawn)")
 	}
-	if !stats["shadow_mode"].(bool) {
-		t.Error("ThreatDetector ShadowMode should be true (default)")
+	if stats["shadow_mode"].(bool) {
+		t.Error("ThreatDetector ShadowMode must be false (ML withdrawn)")
 	}
 }
 
-// TestProxy_MLShadowModeDisabled verifies that when MLShadowMode=false,
-// the ThreatDetector is created with ShadowMode=false.
+// TestProxy_MLShadowModeDisabled verifies that ShadowMode is always false
+// per ML-WITHDRAWN, even when MLShadowMode=false is requested.
 func TestProxy_MLShadowModeDisabled(t *testing.T) {
 	opts := &Options{
 		BindAddress:              "127.0.0.1:0",
@@ -95,12 +97,13 @@ func TestProxy_MLShadowModeDisabled(t *testing.T) {
 		t.Fatal("threatDetector should not be nil")
 	}
 
+	// WITHDRAWN 2026-11-23: Both Enabled and ShadowMode are forced false.
 	stats := p.threatDetector.GetStats()
-	if !stats["enabled"].(bool) {
-		t.Error("ThreatDetector should be enabled")
+	if stats["enabled"].(bool) {
+		t.Error("ThreatDetector must be disabled (ML withdrawn)")
 	}
 	if stats["shadow_mode"].(bool) {
-		t.Error("ThreatDetector ShadowMode should be false when MLShadowMode=false")
+		t.Error("ThreatDetector ShadowMode must be false (ML withdrawn)")
 	}
 }
 
@@ -134,11 +137,13 @@ func TestProxy_MLFeatureFlags_EnabledWithoutShadow(t *testing.T) {
 
 	p := New(opts)
 
+	// WITHDRAWN 2026-11-23: Both Enabled and ShadowMode are forced false
+	// regardless of requested config.
 	stats := p.threatDetector.GetStats()
-	if !stats["enabled"].(bool) {
-		t.Error("ThreatDetector should be enabled")
+	if stats["enabled"].(bool) {
+		t.Error("ThreatDetector must be disabled (ML withdrawn)")
 	}
 	if stats["shadow_mode"].(bool) {
-		t.Error("ThreatDetector ShadowMode should be false")
+		t.Error("ThreatDetector ShadowMode must be false (ML withdrawn)")
 	}
 }
