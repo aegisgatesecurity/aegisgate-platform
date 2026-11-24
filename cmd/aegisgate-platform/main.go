@@ -47,12 +47,14 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/audit"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/auth"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/bridge"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/canary"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/certinit"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/cluster"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/compliance"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/compliancelive"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/correlation"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/dsar"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/egress"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/grpc"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/i18n"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/incident"
@@ -1490,6 +1492,24 @@ func main() {
 		// and tool response scanning for PII/secrets/XSS/toxicity.
 		mcpResponseGuard := mcpserver.NewMCPResponseGuard()
 		embeddedServer.SetGuardrails(mcpGuardrails, mcpResponseGuard, mcpserver.DefaultEmbeddedResponseConfig())
+
+		// Wire tool boundary scanner (Guard 7+8: canary/secret detection in
+		// tool args and outputs) and egress destination policy (Guard 9:
+		// block exfil endpoints + content patterns).
+		canaryRegistry := canary.NewRegistry()
+		boundaryScanner := mcpserver.NewToolBoundaryScanner(mcpserver.ToolBoundaryScanConfig{
+			CanaryRegistry: canaryRegistry,
+			Scanner:        scanner.New(scanner.DefaultConfig()),
+			Logger:         slog.Default(),
+			Enabled:        true,
+		})
+		mcpGuardrails.SetToolBoundaryScanner(boundaryScanner)
+
+		egressChecker := egress.NewEgressChecker(egress.DefaultPolicy())
+		mcpGuardrails.SetEgressChecker(egressChecker)
+
+		log.Printf("Tool boundary scanner active (Guard 7+8): canary registry=%d tokens", canaryRegistry.Count())
+		log.Printf("Egress destination policy active (Guard 9): %d deny-list entries", len(egress.DefaultDenyList))
 
 		// Wire the ConnectionSessionManager so MCP connections are
 		// tracked as RBAC sessions and visible to the Agent Registry.
