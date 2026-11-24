@@ -28,6 +28,8 @@
 
 
 
+## [5.2.0] - 2026-11-10 — Detector Adapter, Red-Team Corpus Expansion
+
 > **v5.2.0** adds a detector adapter layer (517 patterns from AegisGate Scanner), expands the red team corpus to 50 attacks + 20 benign, fixes despaced text false positives, adds fullwidth Latin normalization, and resolves all code scanning alerts.
 
 ### Detector Adapter (517 New Patterns)

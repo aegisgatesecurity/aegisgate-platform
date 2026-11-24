@@ -31,7 +31,7 @@ The AegisGate VDP defines the scope, rules, and process for security researchers
 
 AegisGate Lens is a **privacy-first** browser extension. The following are **by design** and **not vulnerabilities**:
 - Lens reads prompt text from AI chat textareas — this is the core functionality, not data exfiltration
-- Lens runs ML inference on-device — no data leaves the browser
+- Lens ran ML inference on-device — no data left the browser (neural ML detection was withdrawn 2026-11-23; see [docs/ML-WITHDRAWN.md](docs/ML-WITHDRAWN.md))
 - Lens uses `innerHTML` in `banner-ui.js` with escaped content — this has been reviewed and is safe
 
 ## Rules of Engagement

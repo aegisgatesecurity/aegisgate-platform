@@ -99,7 +99,7 @@
       "type": "number",
       "minimum": 0,
       "maximum": 1,
-      "description": "ML model score (0-1) if ML detection was used"
+      "description": "ML model score (0-1). DEPRECATED/WITHDRAWN 2026-11-23: neural ML detection is hard-disabled; this field is retained for schema compatibility only and will not carry live ML scores. See docs/ML-WITHDRAWN.md"
     },
     "correlation_id": {
       "type": "string",

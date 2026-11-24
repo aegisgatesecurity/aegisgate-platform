@@ -95,7 +95,7 @@ This is the **network effect** that makes AegisGate more valuable as more custom
 
 - **Central coordinator.** There is no AegisGate-operated central server. The network is fully peer-to-peer. If you want a managed threat feed, you can run your own coordinator instance and configure it as a peer.
 - **Cross-organization identity.** The federated library uses ECDSA public keys as identity. There is no central PKI. Cross-org trust federation (e.g. "Company A's instances trust Company B's signatures because both are signed by a known CA") is on the v4.0+ roadmap.
-- **ML-based IOC matching.** The library is hash-based. Fuzzy matching (e.g. "this new prompt injection is 85% similar to a known IOC") is on the v4.x ML tier roadmap.
+- **ML-based IOC matching.** The library is hash-based. Fuzzy matching (e.g. "this new prompt injection is 85% similar to a known IOC") was on the v4.x ML tier roadmap — **withdrawn 2026-11-23** (neural ML withdrawn; see [ML-WITHDRAWN.md](ML-WITHDRAWN.md)).
 - **Real-time push.** The protocol is pull-based (HTTP GET). Push-based delivery (webhooks, message queues) is a v4.0+ feature for the high-trust Enterprise tier.
 - **Encrypted bundles.** Bundles are signed but not encrypted. The IOC content is public-by-design (anyone can verify the signature and see the IOC). If you need to share sensitive IOCs, use the bundle's `metadata.private` flag and a private peer list.
 
@@ -114,7 +114,7 @@ This is the **network effect** that makes AegisGate more valuable as more custom
 | v3.3.0 | ECDSA-signed IOCAttestation + Bundle wire format |
 | v3.6.0+ | Federated gossip protocol, opt-in/opt-out, TAXII 2.1 bridge |
 | **v3.5.0+** (current) | **Shipped; production-ready; first production deployment 2026-06-15** |
-| v4.0+ (planned) | ML-based fuzzy matching; central coordinator (optional); push delivery |
+| v4.0+ (planned) | ~~ML-based fuzzy matching~~ (neural ML withdrawn 2026-11-23 — see [ML-WITHDRAWN.md](ML-WITHDRAWN.md)); central coordinator (optional); push delivery |
 
 ## References
 

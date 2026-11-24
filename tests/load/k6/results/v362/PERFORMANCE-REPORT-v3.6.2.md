@@ -1,5 +1,7 @@
 # AegisGate v3.6.2 Performance Test Report
 
+> **⚠ VOID — 2026-11-23.** Historical record. Any ML detection metrics in this report (e.g., ML-block counts) are void — neural ML detection was withdrawn and hard-disabled 2026-11-23. See [docs/ML-WITHDRAWN.md](../../../../../docs/ML-WITHDRAWN.md). Do not rewrite this report.
+
 **Date**: 2026-08-02  
 **Version**: v3.6.2 (Community tier)  
 **Environment**: Docker testlab (7 containers) + Ollama (gemma3:1b)  

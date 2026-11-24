@@ -1,3 +1,5 @@
+%% WITHDRAWN 2026-11-23: L3 neural ML is hard-disabled; shown for historical reference only.
+%% See docs/ML-WITHDRAWN.md. Active detection layers: L1 regex, L2 ATLAS/compliance (deterministic).
 %%{init: {'theme': 'dark', 'themeVariables': { 'primaryColor': '#00ADD8', 'primaryBorderColor': '#00ADD8', 'lineColor': '#F97583', 'secondaryColor': '#238636', 'tertiaryColor': '#1f6feb'}}}%%
 flowchart TD
     Client["💻 Client Request<br/>HTTP / MCP / A2A / ACP / ANP"]
@@ -18,8 +20,8 @@ flowchart TD
     L2ATLAS["L2: MITRE ATLAS Compliance<br/>52+ techniques<br/>checkAtlasCompliance"]
     L2Block{"shouldBlockAtlas?<br/>Critical severity finding"}
 
-    %% L3 Detection
-    L3ML["L3: Neural Threat Detector<br/>CharCNN-BiLSTM v13 (ONNX)<br/>~1.6M params, ~600ms inference"]
+    %% L3 Detection — WITHDRAWN 2026-11-23 (hard-disabled; historical reference)
+    L3ML["L3: Neural Threat Detector — WITHDRAWN 2026-11-23<br/>CharCNN-BiLSTM v13 (ONNX) — DISABLED<br/>see docs/ML-WITHDRAWN.md"]
     L3Tier1{"Score >= 0.95?<br/>High-confidence<br/>independent block"}
     L3Tier2{"Score >= 0.50<br/>& L1/L2 corroboration?<br/>Medium+ severity findings"}
     L3Alert["Log alert only<br/>Shadow header set"]
@@ -37,7 +39,7 @@ flowchart TD
     ExtractResp["Extract Content<br/>extractContentFromResponse"]
     L1Resp["L1: Regex Scan Response<br/>223 patterns + variants"]
     L2Resp["L2: ATLAS Scan Response<br/>52+ techniques"]
-    L3Resp["L3: Neural Scan Response<br/>DetectAll (all variants)"]
+    L3Resp["L3: Neural Scan Response — WITHDRAWN 2026-11-23<br/>(disabled; see docs/ML-WITHDRAWN.md)"]
     RespGuard["Response Guard<br/>PII / Secrets / XSS<br/>StrictMode = true (fail-closed)"]
     RespBlock{"Blocked?<br/>Response Guard or L1/L2/L3"}
     ClientResp["✅ Return Response to Client"]

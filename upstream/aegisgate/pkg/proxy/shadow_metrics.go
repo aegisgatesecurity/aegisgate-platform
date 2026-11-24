@@ -46,6 +46,7 @@ const (
 	ShadowDetectorDIST4 = "dist4_cluster"
 	ShadowDetectorDIST5 = "dist5_stolen_key"
 	ShadowDetectorL3    = "l3_neural"
+	ShadowDetectorMeta  = "meta_classifier"
 )
 
 // Response header names for shadow alerts.
@@ -57,6 +58,7 @@ const (
 	HeaderShadowDIST4 = "X-AegisGate-Shadow-DIST4"
 	HeaderShadowDIST5 = "X-AegisGate-Shadow-DIST5"
 	HeaderShadowL3    = "X-AegisGate-Shadow-L3"
+	HeaderShadowMeta  = "X-AegisGate-Shadow-META"
 )
 
 // Prometheus metrics for shadow detectors.
@@ -150,6 +152,8 @@ func (sac *shadowAlertContext) SetResponseHeaders(w http.ResponseWriter) {
 			w.Header().Set(HeaderShadowDIST5, "1")
 		case ShadowDetectorL3:
 			w.Header().Set(HeaderShadowL3, "1")
+		case ShadowDetectorMeta:
+			w.Header().Set(HeaderShadowMeta, "1")
 		}
 	}
 }

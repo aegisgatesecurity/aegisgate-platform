@@ -173,6 +173,8 @@ Check if an entity is currently under any active legal hold.
 
 ## A/B Testing — ML Model Evaluation
 
+> **Withdrawn 2026-11-23:** Neural ML detection is hard-disabled; the ML model A/B testing described here is of historical interest only and has no live ML models to compare. See [ML-WITHDRAWN.md](ML-WITHDRAWN.md).
+
 Manages A/B tests for comparing ML model variants. Uses FNV hashing
 for deterministic variant assignment.
 

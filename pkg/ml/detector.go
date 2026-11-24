@@ -60,6 +60,14 @@ type ThreatDetector struct {
 	loaded     bool
 	modelHash  string
 	onnx       *onnxFields // ONNX session (nil when CGO disabled)
+	// DeBERTa-v3-base fields (L3-A transformer model)
+	spTokenizer *SentencePieceTokenizer // SentencePiece tokenizer for DeBERTa
+	useDeBERTa  bool                    // true when DeBERTa model is loaded
+	onnxDeBERTa *onnxFieldsDeBERTa      // DeBERTa ONNX session (nil when CGO disabled)
+	// RoBERTa-base fields (L3-A transformer model, v1)
+	bpeTokenizer *BPETokenizer      // Byte-level BPE tokenizer for RoBERTa
+	useRoBERTa   bool               // true when RoBERTa model is loaded
+	onnxRoBERTa  *onnxFieldsRoBERTa // RoBERTa ONNX session (nil when CGO disabled)
 }
 
 // NewThreatDetector creates a new threat detector with the given config.
@@ -86,11 +94,13 @@ func NewThreatDetector(cfg DetectorConfig) *ThreatDetector {
 	cfg.ShadowMode = false
 
 	td := &ThreatDetector{
-		config:     cfg,
-		normalizer: NewCharNormalizer(),
-		calibrator: NewCalibrationManager(cfg),
-		loaded:     false,
-		onnx:       newOnnxFields(),
+		config:      cfg,
+		normalizer:  NewCharNormalizer(),
+		calibrator:  NewCalibrationManager(cfg),
+		loaded:      false,
+		onnx:        newOnnxFields(),
+		onnxDeBERTa: newOnnxFieldsDeBERTa(),
+		onnxRoBERTa: newOnnxFieldsRoBERTa(),
 	}
 
 	return td
@@ -111,27 +121,60 @@ func (td *ThreatDetector) Detect(text string) ThreatScore {
 		}
 	}
 
-	encoded := td.normalizer.Encode(text)
-	score := td.inference(encoded)
+	// Route to RoBERTa transformer model if loaded, otherwise DeBERTa, then legacy v22b
+	score, variant := td.scoreText(text)
+
 	isThreat := score >= td.config.Threshold
 
 	result := ThreatScore{
 		Score:        score,
 		IsThreat:     isThreat,
 		Threshold:    td.config.Threshold,
-		Variant:      "original",
+		Variant:      variant,
 		ModelVersion: td.modelHash,
 	}
 
 	if td.config.ShadowMode {
-		td.calibrator.LogShadowPrediction(text, score, "original", td.modelHash)
+		td.calibrator.LogShadowPrediction(text, score, variant, td.modelHash)
 		result.IsThreat = false
 	}
 
 	return result
 }
 
+// scoreText scores a single text using the loaded-model routing:
+// RoBERTa (useRoBERTa) → DeBERTa (useDeBERTa) → char-level CNN.
+// When transformer inference fails mid-flight (session error), it falls
+// back to the char-level path so detection degrades instead of erroring.
+// The second return value is the inference variant label for logging.
+//
+// This is the single source of truth for model routing — both Detect()
+// and DetectAll() score texts through it.
+func (td *ThreatDetector) scoreText(text string) (float64, string) {
+	if td.useRoBERTa {
+		if s, ok := td.inferenceRoBERTa(text); ok {
+			return s, "roberta_v1"
+		}
+		// Fallback to heuristic if RoBERTa inference fails
+		encoded := td.normalizer.Encode(text)
+		return td.inference(encoded), "roberta_fallback_heuristic"
+	}
+	if td.useDeBERTa {
+		if s, ok := td.inferenceDeBERTa(text); ok {
+			return s, "deberta_v3"
+		}
+		// Fallback to heuristic if DeBERTa inference fails
+		encoded := td.normalizer.Encode(text)
+		return td.inference(encoded), "deberta_fallback_heuristic"
+	}
+	encoded := td.normalizer.Encode(text)
+	return td.inference(encoded), "original"
+}
+
 // DetectAll runs detection on all normalization variants.
+// Response-side scanning: each variant is scored through the same model
+// routing as Detect() (RoBERTa → DeBERTa → char-level CNN), so indirect
+// prompt injection in LLM output is caught by the transformer model too.
 func (td *ThreatDetector) DetectAll(variants []string) ThreatScore {
 	var bestScore float64
 	var bestVariant string
@@ -150,8 +193,7 @@ func (td *ThreatDetector) DetectAll(variants []string) ThreatScore {
 	}
 
 	for _, v := range variants {
-		encoded := td.normalizer.Encode(v)
-		score := td.inference(encoded)
+		score, _ := td.scoreText(v)
 		if score > bestScore {
 			bestScore = score
 			bestVariant = v
@@ -243,6 +285,9 @@ func (td *ThreatDetector) LoadModel(path string) error {
 	td.mu.Lock()
 	defer td.mu.Unlock()
 
+	// WITHDRAWN 2026-11-23: refuse to load any v-series model. See docs/ML-WITHDRAWN.md.
+	return fmt.Errorf("ML model loading is withdrawn pending retraining; the previous model lineage failed corpus label audit (see docs/ML-WITHDRAWN.md)")
+
 	cleanPath := filepath.Clean(path) // #nosec G304
 	if _, err := os.Stat(cleanPath); err != nil {
 		return fmt.Errorf("model file not found: %w", err)
@@ -273,6 +318,12 @@ func (td *ThreatDetector) Close() error {
 	}
 
 	td.loaded = false
+	if td.useRoBERTa {
+		return td.closeRoBERTa()
+	}
+	if td.useDeBERTa {
+		return td.closeDeBERTa()
+	}
 	return td.closeONNX()
 }
 

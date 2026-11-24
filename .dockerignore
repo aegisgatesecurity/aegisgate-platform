@@ -70,6 +70,9 @@ bin/
 
 # Large binary artifacts in root
 aegisgate-platform
+aegisgate-platform-linux
+aegisgate-platform-v450
+aegisgate-platform-ml
 persistence.test
 license.test
 ioc.test
@@ -78,3 +81,9 @@ rbac.test
 correlation.test
 sso.test
 admin-server
+
+# ML training artifacts - HUGE (48GB checkpoints, datasets, ONNX exports)
+training/
+
+# Working scratch space
+.workingdirectory/

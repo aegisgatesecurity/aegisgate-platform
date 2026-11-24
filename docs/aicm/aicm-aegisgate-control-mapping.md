@@ -1,6 +1,8 @@
 # AICM v1.1 Control Mapping Reference Implementation
 ## AegisGate Security Platform → Cloud Security Alliance AI Controls Matrix
 
+> **⚠ 2026-11-23 — ML detection withdrawn.** The L3 CharCNN-BiLSTM neural detector referenced throughout this mapping was withdrawn 2026-11-23 and is hard-disabled. All L3/ML-based evidence below (e.g., "L3 ML includes poisoning vocabulary", "adversarial robustness testing") is historical and no longer represents a runtime capability; ML detection-rate/evasion metrics are void. Deterministic layers (L1 regex, L2 ATLAS/compliance) remain. See [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md). Mapping relevance counts below were not re-audited; treat ML-dependent "Full" ratings as degraded until re-evaluated.
+
 **Contributor:** AegisGate Security, LLC  
 **Platform Version:** v4.4.1  
 **Date:** September 2026  
@@ -37,7 +39,7 @@ AegisGate is an AI security gateway that sits between AI applications and AI mod
 
 | Capability | Implementation | AICM Domains Addressed |
 |------------|---------------|----------------------|
-| **3-Layer Detection Pipeline** | L1: 216 regex patterns; L2: MITRE ATLAS threat detection; L3: CharCNN-BiLSTM ML classifier (ONNX, 2-5M parameters, <1ms CPU inference) | AIS, DSP, MDS, TVM, LOG |
+| **3-Layer Detection Pipeline** | L1: 216 regex patterns; L2: MITRE ATLAS threat detection; L3: ~~CharCNN-BiLSTM ML classifier~~ **WITHDRAWN 2026-11-23** (hard-disabled; see [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md)) | AIS, DSP, MDS, TVM, LOG |
 | **Response Guard** | PII scanner, secret detector, toxicity filter, hallucination detector, token limiter, redactor | AIS, DSP, LOG |
 | **Multi-Protocol Inspection** | MCP, A2A, ACP, ANP, HTTP — all with dedicated guards | AIS, IPY, LOG |
 | **Agent RBAC** | 4 agent roles (restricted→admin), 4 user roles (viewer→admin), tool authorization risk matrix with approval workflow | IAM, AIS, GRC |
@@ -47,7 +49,7 @@ AegisGate is an AI security gateway that sits between AI applications and AI mod
 | **AI Bill of Materials (AIBOM)** | CycloneDX 1.6 SBOM extended for AI: models, RAG corpora, MCP servers, A2A agents, ACP capabilities, ANP tasks. Fully implemented generator, signing (ECDSA P-256), and verification. v0.1 requires explicit struct population; auto-discovery from live config planned for v0.2 | STA, DSP, MDS |
 | **Incident Management** | Incident engine with playbooks, rules, ATLAS enrichment, SOAR integration | SEF, TVM |
 | **Anomaly Detection** | Entropy analysis, frequency analysis, tokenizer, anomaly scoring | LOG, TVM, MDS |
-| **Model Security** | Adversarial robustness testing (PGD/FGSM), evasion resistance, drift detection, signature verification | MDS, TVM |
+| **Model Security** | Adversarial robustness testing (PGD/FGSM), evasion resistance, drift detection, signature verification (note: neural ML withdrawn 2026-11-23 — see [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md)) | MDS, TVM |
 | **SSO & Authentication** | SAML 2.0, OIDC, JWKS key rotation, session management | IAM |
 | **Data Privacy** | DSAR (GDPR), PII redaction, data provenance via AIBOM | DSP |
 | **Vendor Risk** | Vendor risk assessment module, supply chain security via AIBOM | STA |
@@ -61,7 +63,7 @@ AegisGate is an AI security gateway that sits between AI applications and AI mod
 | **Logging & Monitoring (LOG)** | 16 | 12 | 3 | 1 | RFC 5424 syslog, audit trail, anomaly detection, input/output monitoring |
 | **Model Security (MDS)** | 13 | 8 | 5 | 0 | Adversarial testing, AIBOM, attestation, drift detection, signature verification |
 | **Identity & Access Mgmt (IAM)** | 18 | 10 | 7 | 1 | 4 agent + 4 user roles, tool auth matrix, SSO (SAML/OIDC), agent access restriction |
-| **Threat & Vuln Mgmt (TVM)** | 13 | 6 | 7 | 0 | 216 patterns + ATLAS + ML, guardrails, CVE feed, incident response with ATLAS enrichment |
+| **Threat & Vuln Mgmt (TVM)** | 13 | 6 | 7 | 0 | 216 patterns + ATLAS + ~~ML~~ (withdrawn 2026-11-23), guardrails, CVE feed, incident response with ATLAS enrichment |
 | **Data Security & Privacy (DSP)** | 24 | 8 | 12 | 4 | PII scanner, secret detector, redactor, AIBOM data provenance, DSAR, data poisoning detection |
 | **Application & Interface (AIS)** | 15 | 7 | 7 | 1 | Input/output validation, agent security boundaries, API security, prompt differentiation |
 
@@ -73,7 +75,7 @@ AegisGate is an AI security gateway that sits between AI applications and AI mod
 | **Security Incident (SEF)** | 10 | 4 | 4 | 2 | Incident engine, playbooks, SOAR, ATLAS enrichment, legal hold |
 | **Governance, Risk & Compliance (GRC)** | 15 | 4 | 7 | 4 | 31 compliance frameworks, regulatory mapping, AI impact assessment, human supervision |
 | **Audit & Assurance (A&A)** | 6 | 1 | 5 | 0 | Compliance verification, SOC 2 audit automation, evidence collection |
-| **Change Control (CCC)** | 9 | 1 | 4 | 4 | Baseline deviation detection, anomaly detection, ML drift |
+| **Change Control (CCC)** | 9 | 1 | 4 | 4 | Baseline deviation detection, anomaly detection, ML drift (ML-based drift detection withdrawn 2026-11-23 — see [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md)) |
 | **Infrastructure Security (I&S)** | 9 | 1 | 3 | 5 | Multi-tenancy segmentation, network defense for AI traffic |
 | **Interoperability (IPY)** | 4 | 1 | 1 | 2 | 5 protocol support, signature verification, attestation |
 
@@ -96,28 +98,28 @@ AICM v1.1 introduces 32 **AI-Specific** controls (vs. "Cloud & AI Related" or "C
 | AIS-11 | Agents Security Boundaries | **Full** | 4 agent roles + tool auth risk matrix + guardrails |
 | AIS-13 | AI Sandboxing | **Partial** | MCP guardrails (session/tool/rate limits), prompt cache isolation |
 | AIS-14 | AI Cache Protection | **Partial** | Prompt cache verification, response guard prevents cache poisoning |
-| AIS-15 | Prompt Differentiation | **Full** | L1/L2/L3 detection pipeline distinguishes legitimate from adversarial prompts |
-| DSP-21 | Data Poisoning Prevention & Detection | **Full** | L1 regex (atlas_poison) detects poisoning instructions in prompts; L2 ATLAS detects poisoning techniques (T1584); L3 ML includes poisoning vocabulary; incident enrichment categorizes vector DB poisoning — inference-time detection, not training-dataset inspection |
+| AIS-15 | Prompt Differentiation | **Full** | L1/L2 detection pipeline distinguishes legitimate from adversarial prompts (L3 ML withdrawn 2026-11-23 — see [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md)) |
+| DSP-21 | Data Poisoning Prevention & Detection | **Full** | L1 regex (atlas_poison) detects poisoning instructions in prompts; L2 ATLAS detects poisoning techniques (T1584); ~~L3 ML includes poisoning vocabulary~~ (L3 ML withdrawn 2026-11-23 — see [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md)); incident enrichment categorizes vector DB poisoning — inference-time detection, not training-dataset inspection |
 | DSP-22 | Privacy Enhancing Technologies | **Partial** | PII redaction, token limiting, prompt cache normalization |
 | DSP-23 | Data Integrity Check | **Full** | Attestation envelopes, MCP signature verification, AIBOM signing |
 | DSP-24 | Data Differentiation and Relevance | **Full** | Multi-layer detection pipeline + response guard filter |
 | GRC-09 | Acceptable Use of the AI Service | **Full** | Guardrails enforce usage policies, RBAC restricts capabilities |
 | GRC-10 | AI Impact Assessment | **Full** | Detection pipeline + AI-specific compliance frameworks (NIST AI RMF, ISO 42001, EU AI Act) |
-| GRC-11 | Bias and Fairness Assessment | **Partial** | Ingress: L1 (atlas_bias_injection) detects bias injection attacks; L3 ML trained on bias injection samples. Compliance: 5+ frameworks (EU AI Act, HITRUST, FFIEC, SOC 2, NIST) include bias controls. Egress: no dedicated bias/fairness output detector |
+| GRC-11 | Bias and Fairness Assessment | **Partial** | Ingress: L1 (atlas_bias_injection) detects bias injection attacks; ~~L3 ML trained on bias injection samples~~ (L3 ML withdrawn 2026-11-23 — see [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md)). Compliance: 5+ frameworks (EU AI Act, HITRUST, FFIEC, SOC 2, NIST) include bias controls. Egress: no dedicated bias/fairness output detector |
 | GRC-12 | Ethics Committee | **N/A** | Organizational governance structure |
 | GRC-13 | Explainability Requirement | **Partial** | Every security decision records matched pattern, threat type, severity, block reason. FrameworkRefCache cross-references detections to ATLAS, NIST AI RMF, OWASP LLM, CWE, CVE. Explains proxy decisions, not AI model reasoning |
 | GRC-14 | Explainability Evaluation | **Partial** | Evidence packages include per-control pass/fail, reason, remediation, references. Implements explainability controls for TSA-SD, FFIEC, EU AI Act. Evaluates proxy decisions, not AI model reasoning |
 | GRC-15 | Human Supervision | **Full** | Tool auth requires human approval for high-risk operations |
 | HRS-14 | AI Competency Training | **N/A** | Organizational training control |
 | HRS-15 | AI Acceptable Use | **N/A** | Organizational HR policy |
-| LOG-15 | Input Monitoring | **Full** | L1 (216 regex) + L2 (ATLAS) + L3 (ML) monitor all AI inputs |
+| LOG-15 | Input Monitoring | **Full** | L1 (216 regex) + L2 (ATLAS) monitor all AI inputs (L3 ML withdrawn 2026-11-23 — see [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md)) |
 | LOG-16 | Output Monitoring | **Full** | Response guard (PII/secrets/toxicity/hallucination) monitors all AI outputs |
 | MDS-02 | Model Artifact Scanning | **Full** | AIBOM + signature verification |
 | MDS-03 | Model Documentation | **Full** | AIBOM generates CycloneDX 1.6-compliant model documentation (provider, model ID, version). v0.1: operator-supplied; v0.2 auto-discovers |
 | MDS-04 | Model Documentation Requirements | **Full** | AIBOM includes model type, provider, version, SHA-256 hashes for prompts and RAG corpora. v0.1: explicit registration; v0.2 wires to live config |
 | MDS-05 | Model Documentation Validation | **Partial** | Attestation envelopes verify documentation integrity |
 | MDS-06 | Adversarial Attack Analysis | **Full** | PGD/FGSM testing, ATLAS, detection patterns |
-| MDS-07 | Robustness Against Adversarial Attack | **Full** | Adversarial robustness + evasion resistance testing |
+| MDS-07 | Robustness Against Adversarial Attack | **Full** | Adversarial robustness + evasion resistance testing (ML-based evasion metrics void 2026-11-23 — neural ML withdrawn; deterministic ATLAS/regex testing remains. See [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md)) |
 | MDS-08 | Model Integrity Checks | **Full** | Attestation envelopes (tamper-evident, ECDSA P-256), AIBOM signing (pkg/aibom/sign.go), MCP signature verification |
 | MDS-09 | Model Signing/Ownership Verification | **Full** | Attestation envelopes sign with ECDSA P-256; AIBOM includes ownership metadata (issuer, key ID); verify.go validates identity |
 | MDS-11 | Model Failure | **Partial** | Anomaly detection, incident engine, SOAR |
@@ -142,7 +144,7 @@ The following patterns from AegisGate's mapping may be useful to other organizat
 
 5. **Adversarial Robustness Testing Pattern** — PGD/FGSM testing (MDS-06/07) validates that detection models resist adversarial evasion. This pattern may be useful for organizations that need to validate their own AI security tooling against adversarial attacks.
 
-6. **Data Poisoning Detection Pattern** — Multi-layer pipeline (L1/L2/L3) for inference-time data poisoning detection (DSP-21). This approach may help organizations that need to detect poisoning attempts without inspecting training datasets.
+6. **Data Poisoning Detection Pattern** — Multi-layer pipeline (L1/L2 + withdrawn L3, 2026-11-23) for inference-time data poisoning detection (DSP-21). This approach may help organizations that need to detect poisoning attempts without inspecting training datasets.
 
 7. **Prompt Differentiation Pattern** — Defense-in-depth pipeline distinguishes legitimate from adversarial prompts (AIS-15). This pattern may be useful for organizations that need to differentiate between benign and malicious AI inputs.
 

@@ -144,13 +144,17 @@ curl -s "https://rekor.sigstore.dev/api/v1/log/entries?logIndex=${REKOR_INDEX}" 
 
 | Key | Algorithm | Status | Used for |
 |---|---|---|---|
-| Ed25519 signing keypair (`keys/lens-signing-{private,public}.pem`) | Ed25519 | Active since v0.1.0 | Signs the bundled ML model (`*.bundle`) within each release ZIP |
+| Ed25519 signing keypair (`keys/lens-signing-{private,public}.pem`) | Ed25519 | Active since v0.1.0 | Signs the bundled ML model (`*.bundle`) within each release ZIP (historical — neural ML was withdrawn 2026-11-23; see [ML-WITHDRAWN.md](ML-WITHDRAWN.md)) |
 | GitHub Actions OIDC (Fulcio) | RSA-PSS / ECDSA | Active since v0.2.2 | Signs the SLSA Build Level 2 provenance attestation |
 | Out-of-band release signing key (planned 2027) | Sigstore keyless | Not yet implemented | Would provide defense-in-depth if GitHub Actions itself is compromised |
 
 The Ed25519 keypair is **not** used for provenance signing. It's used for
 the ML bundle signature inside the ZIP, which is verified at extension
 install time.
+
+> **Note (2026-11-23):** Neural ML detection was withdrawn across AegisGate
+> products and the former ML model bundle is no longer shipped; this key's
+> role signing that bundle is historical. See [ML-WITHDRAWN.md](ML-WITHDRAWN.md).
 
 ---
 

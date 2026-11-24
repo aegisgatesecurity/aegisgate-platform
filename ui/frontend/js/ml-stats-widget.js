@@ -1,6 +1,11 @@
 // ML Dashboard Widget
 // ==================
 // Real-time ML anomaly detection statistics widget for the admin UI
+//
+// WITHDRAWN 2026-11-23: Neural ML detection was withdrawn and is hard-disabled.
+// The backend exposes no live ML metrics; this widget is retained for
+// historical/API compatibility only and will render empty/stale data.
+// See docs/ML-WITHDRAWN.md.
 
 // MLStatsWidget configuration
 const MLStatsWidget = {

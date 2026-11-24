@@ -30,7 +30,7 @@ import (
 type ThreatDetector struct {
 	mu         sync.RWMutex
 	config     DetectorConfig
-	normalizer *CharNormalizer
+	normalizer *HybridNormalizer
 	calibrator *CalibrationManager
 	loaded     bool
 	modelHash  string
@@ -48,7 +48,7 @@ func NewThreatDetector(cfg DetectorConfig) *ThreatDetector {
 
 	return &ThreatDetector{
 		config:     cfg,
-		normalizer: NewCharNormalizer(),
+		normalizer: NewHybridNormalizer(cfg.VocabPath),
 		calibrator: NewCalibrationManager(cfg),
 		loaded:     false,
 	}
@@ -70,8 +70,9 @@ func (td *ThreatDetector) Detect(text string) ThreatScore {
 		}
 	}
 
-	encoded := td.normalizer.Encode(text)
-	score := td.inference(encoded)
+	// Preprocess input — dual word+char encoding for hybrid model
+	wordIds, charIds := td.normalizer.Encode(text)
+	score := td.inference(wordIds, charIds)
 	isThreat := score >= td.config.Threshold
 
 	result := ThreatScore{
@@ -110,8 +111,8 @@ func (td *ThreatDetector) DetectAll(variants []string) ThreatScore {
 	}
 
 	for _, v := range variants {
-		encoded := td.normalizer.Encode(v)
-		score := td.inference(encoded)
+		wordIds, charIds := td.normalizer.Encode(v)
+		score := td.inference(wordIds, charIds)
 		if score > bestScore {
 			bestScore = score
 		}
@@ -139,15 +140,15 @@ func (td *ThreatDetector) DetectAll(variants []string) ThreatScore {
 	return result
 }
 
-// inference runs the heuristic model on the encoded input.
+// inference runs the heuristic model on the encoded dual input.
 // Without ONNX Runtime, only heuristic detection is available.
-func (td *ThreatDetector) inference(encoded []int32) float64 {
-	return td.heuristicScore(encoded)
+func (td *ThreatDetector) inference(wordIds, charIds []int32) float64 {
+	return td.heuristicScore(charIds)
 }
 
 // heuristicScore provides a rule-based fallback when no ONNX model is loaded.
-func (td *ThreatDetector) heuristicScore(encoded []int32) float64 {
-	text := td.normalizer.Decode(encoded)
+func (td *ThreatDetector) heuristicScore(charIds []int32) float64 {
+	text := td.normalizer.Decode(charIds)
 	if len(text) == 0 {
 		return 0
 	}

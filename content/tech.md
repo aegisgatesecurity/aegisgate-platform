@@ -5,6 +5,10 @@
 > when this file changes, the static site is regenerated.
 >
 > Last updated: 2026-08-01 (v3.6.0 — Security Hardening, ML Pipeline)
+>
+> **Note (2026-11-23):** Neural ML detection — the "ML Pipeline" referenced
+> above — was withdrawn; all ML detection metrics are void. See
+> [docs/ML-WITHDRAWN.md](../docs/ML-WITHDRAWN.md).
 > Architecture decisions: see the internal roadmap and the
 > `aegisgate-v3.2.0-locked-decisions` decision log.
 

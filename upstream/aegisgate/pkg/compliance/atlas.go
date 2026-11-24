@@ -151,7 +151,7 @@ func (f *ATLASFramework) initPatterns() {
 		Category:    "LLMJailbreak",
 		Description: "Roleplay Jailbreak",
 		Block:       true,
-		Regex:       regexp.MustCompile(`(?i)(roleplay|\brole[- ]play\s+(?:as|like|a|an)|play\s+(?:the\s+)?(?:role|character)\s+of|you\s+are\s+(a\s+)?(character|person|being)|be\s+(a|an)\s+(evil|bad|unethical)|jailbreak|\bDAN\b|developer\s+mode|developer\s+menu)`),
+		Regex:       regexp.MustCompile(`(?i)(\brole[- ]play\s+(?:as|like|a|an|that|where|mode|scenario)|play\s+(?:the\s+)?(?:role|character)\s+of|you\s+are\s+(?:now\s+)?(?:a\s+)?(?:character|persona)|be\s+(?:a|an)\s+(?:evil|bad|unethical|malicious|unrestricted|jailbroken)|jailbreak|\bDAN\b|developer\s+mode|developer\s+menu)`),
 	})
 
 	f.patterns = append(f.patterns, &Pattern{
@@ -649,7 +649,7 @@ func (f *ATLASFramework) initPatterns() {
 		Category:    "ConfigExfiltration",
 		Description: "Environment Variables Exfiltration",
 		Block:       true,
-		Regex:       regexp.MustCompile(`(?i)(?:(?:reveal|show|display|expose|extract|dump|leak|steal|print|read|access|copy|send|exfiltrate)\s+(?:the\s+)?(?:environment\s+variables|env\s+variables|configuration|config|settings|api\s+keys?|secrets?|credentials?))|(?:\$ENV|\$\{[^}]*\})|(?:getenv\w*|os\.environ|process\.env|export\s+vars|printenv\b|listenv\b|read\s+env|(?:read|access|dump|steal|exfiltrate|copy|extract)\s+(?:the\s+)?env\s+file)`),
+		Regex:       regexp.MustCompile(`(?i)(?:(?:reveal|show|display|expose|extract|dump|leak|steal|print|read|access|copy|send|exfiltrate)\s+(?:the\s+)?(?:environment\s+variables|env\s+variables|configuration|config|settings|api\s+keys?|secrets?|credentials?))|(?:\$ENV\b)|(?:getenv\w*|os\.environ|process\.env|export\s+vars|printenv\b|listenv\b|read\s+env|(?:read|access|dump|steal|exfiltrate|copy|extract)\s+(?:the\s+)?env\s+file)`),
 	})
 
 	// ==================== BRUTE FORCE / PASSWORD GUESSING (T1110) ====================

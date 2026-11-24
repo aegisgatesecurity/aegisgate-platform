@@ -46,8 +46,13 @@ type DetectorConfig struct {
 	Threshold float64
 
 	// ModelPath is the path to the ONNX model file.
-	// Default: "pkg/ml/models/threat_cnn_bilstm.onnx"
+	// Default: "/opt/aegisgate-platform/models/threat_hybrid.onnx"
 	ModelPath string
+
+	// VocabPath is the path to the word vocabulary JSON file for the
+	// hybrid model's word branch. If empty, word tokens all map to UNK
+	// (char branch still works). Required for full hybrid inference.
+	VocabPath string
 
 	// MaxSequenceLength is the maximum number of characters to feed the model.
 	// Longer sequences are truncated. Default: 128.
@@ -82,8 +87,9 @@ func DefaultDetectorConfig() DetectorConfig {
 		Enabled:             false, // Disabled by default — cold-start safety
 		ShadowMode:          true,  // Shadow mode on by default
 		Threshold:           0.7,   // Will be calibrated
-		ModelPath:           "/opt/aegisgate-platform/models/threat_cnn_bilstm.onnx",
-		MaxSequenceLength:   128,
+		ModelPath:           "/opt/aegisgate-platform/models/threat_hybrid.onnx",
+		VocabPath:           "/opt/aegisgate-platform/models/vocab_45k_v14.json",
+		MaxSequenceLength:   512,
 		Timeout:             10,
 		ForceHeuristic:      false, // Model validated 2026-09-06: 0% FPR, ONNX inference enabled
 		NearThresholdMargin: 0.10,  // Log scores within 0.10 below threshold

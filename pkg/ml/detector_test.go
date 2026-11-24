@@ -479,9 +479,11 @@ func TestComputeFileHash_NonexistentFile(t *testing.T) {
 	}
 }
 
-func TestLoadModel_IntegrityCheck(t *testing.T) {
-	// Create a temp file with content that does NOT match ExpectedModelHash.
-	// LoadModel should reject it with an integrity check failure.
+func TestLoadModel_Withdrawn(t *testing.T) {
+	// WITHDRAWN 2026-11-23: LoadModel refuses to load any model, regardless of
+	// integrity. The previous lineage failed corpus label audit; the integrity
+	// check below is unreachable until a re-baselined model ships. This test
+	// pins the withdrawal behavior so it cannot silently regress.
 	tmpDir := t.TempDir()
 	tmpFile := filepath.Join(tmpDir, "tampered-model.onnx")
 
@@ -500,9 +502,9 @@ func TestLoadModel_IntegrityCheck(t *testing.T) {
 
 	err := td.LoadModel(tmpFile)
 	if err == nil {
-		t.Error("LoadModel should fail integrity check for tampered model")
+		t.Fatal("LoadModel should refuse to load while ML detection is withdrawn")
 	}
-	if err != nil && !strings.Contains(err.Error(), "integrity check failed") {
-		t.Errorf("LoadModel should fail with integrity check error, got: %v", err)
+	if !strings.Contains(err.Error(), "withdrawn") {
+		t.Errorf("LoadModel should fail with the withdrawal error, got: %v", err)
 	}
 }

@@ -47,6 +47,14 @@ func NewCalibrationManager(cfg DetectorConfig) *CalibrationManager {
 	}
 }
 
+// SetLogPath sets the path where shadow predictions are flushed to disk.
+// Thread-safe. Call before the first FlushShadowLog to avoid losing entries.
+func (cm *CalibrationManager) SetLogPath(path string) {
+	cm.mu.Lock()
+	defer cm.mu.Unlock()
+	cm.logPath = path
+}
+
 // IsAboveThreshold checks if a score exceeds the calibrated threshold.
 // Thread-safe.
 func (cm *CalibrationManager) IsAboveThreshold(score float64) bool {

@@ -129,17 +129,27 @@ func (td *ThreatDetector) loadModelONNX(path string) error {
 		return fmt.Errorf("create output tensor: %w", err)
 	}
 
+	// Deterministic session options: single-threaded, sequential execution
+	// to eliminate non-deterministic floating-point summation in parallel ops
+	sessionOpts, err := newDeterministicSessionOptions()
+	if err != nil {
+		_ = inputTensor.Destroy()
+		_ = outputTensor.Destroy()
+		return fmt.Errorf("create deterministic session options: %w", err)
+	}
+
 	session, err := onnxruntime.NewAdvancedSession(
 		path,
 		[]string{"input"},
 		[]string{"threat_score"},
 		[]onnxruntime.Value{inputTensor},
 		[]onnxruntime.Value{outputTensor},
-		nil,
+		sessionOpts,
 	)
 	if err != nil {
 		_ = inputTensor.Destroy()
 		_ = outputTensor.Destroy()
+		_ = sessionOpts.Destroy()
 		return fmt.Errorf("create ONNX session: %w", err)
 	}
 

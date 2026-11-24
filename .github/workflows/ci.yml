@@ -135,9 +135,10 @@ jobs:
 
       - name: Run unit tests
         # CGO_ENABLED=0 excludes //go:build cgo test files (ML/ONNX tests)
-        # that require the onnxruntime shared library. ML detection is
-        # validated separately by ml-detection-gate.yml which installs
-        # onnxruntime. This prevents silent ML test failures in regular CI.
+        # that require the onnxruntime shared library. NOTE (2026-11-23):
+        # neural ML detection is WITHDRAWN and hard-disabled; ml-detection-gate.yml
+        # is now a withdrawn stub that exits 0. No ML validation currently runs.
+        # See docs/ML-WITHDRAWN.md.
         env:
           CGO_ENABLED: 0
         run: |
@@ -247,10 +248,10 @@ jobs:
             # unit-tested without external infrastructure. Exempted; this is
             # test infrastructure, not production code.
             "github.com/aegisgatesecurity/aegisgate-platform/pkg/testdb"
-            # pkg/ml: 89.2% in CI. ML efficacy tests require the ONNX model
-            # file (gitignored, not in CI). CI runs with heuristic fallback,
-            # skipping ONNX-specific code paths. ML detection is validated
-            # separately by ml-detection-gate.yml which installs onnxruntime.
+            # pkg/ml: 89.2% in CI (historical coverage figure). ML efficacy tests require the
+            # ONNX model file (gitignored, not in CI). CI runs with heuristic fallback,
+            # skipping ONNX-specific code paths. Neural ML detection was WITHDRAWN
+            # 2026-11-23; ml-detection-gate.yml is a withdrawn stub. See docs/ML-WITHDRAWN.md
             "github.com/aegisgatesecurity/aegisgate-platform/pkg/ml"
           )
           # Packages checked from integration-results.txt (they have

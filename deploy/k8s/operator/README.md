@@ -121,9 +121,9 @@ spec:
 | `spec.proxyPort` | integer | `8080` | Proxy server port |
 | `spec.mcpPort` | integer | `8081` | MCP (Model Context Protocol) server port |
 | `spec.dashboardPort` | integer | `8443` | Dashboard HTTPS port |
-| `spec.mlEnabled` | boolean | `false` | Enable ML-based anomaly detection |
-| `spec.mlShadowMode` | boolean | `true` | Run ML in shadow mode (log, don't block) |
-| `spec.mlThreshold` | number | `0.85` | ML anomaly detection threshold (0.0–1.0) |
+| `spec.mlEnabled` | boolean | `false` | Enable ML-based anomaly detection (**WITHDRAWN 2026-11-23**: neural ML hard-disabled; no effect — see docs/ML-WITHDRAWN.md) |
+| `spec.mlShadowMode` | boolean | `true` | Run ML in shadow mode (log, don't block) (**WITHDRAWN 2026-11-23**: no effect) |
+| `spec.mlThreshold` | number | `0.85` | ML anomaly detection threshold (0.0–1.0) (**WITHDRAWN 2026-11-23**: no effect) |
 | `spec.resources.requests.cpu` | string | — | CPU request (e.g., `"500m"`) |
 | `spec.resources.requests.memory` | string | — | Memory request (e.g., `"512Mi"`) |
 | `spec.resources.limits.cpu` | string | — | CPU limit (e.g., `"2000m"`) |
