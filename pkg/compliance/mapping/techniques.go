@@ -321,6 +321,24 @@ var TechniqueMappings = []TechniqueMapping{
 	{TechniqueID: "T1599", TechniqueName: "Exploit Public-Facing Application", Framework: "atlas", AegisGateControl: "AG-SA-SYSTEM-ACQUISITION", Relationship: "mitigates", Confidence: 0.85, Description: "Secure acquisition processes reduce exploitable software risk"},
 	{TechniqueID: "T1648", TechniqueName: "Serverless Function Exploitation", Framework: "atlas", AegisGateControl: "AG-SA-SYSTEM-ACQUISITION", Relationship: "mitigates", Confidence: 0.85, Description: "Acquisition security requirements prevent serverless exploits"},
 	{TechniqueID: "GV1", TechniqueName: "Govern: Organizational Context", Framework: "nist_ai_rmf", AegisGateControl: "AG-SA-SYSTEM-ACQUISITION", Relationship: "supports", Confidence: 0.8, Description: "Secure acquisition supports organizational risk governance"},
+
+	// AG-BEHAVIORAL-ANALYSIS — Behavioral anomaly analysis (Phase 2)
+	{TechniqueID: "T1110", TechniqueName: "Brute Force", Framework: "atlas", AegisGateControl: "AG-BEHAVIORAL-ANALYSIS", Relationship: "detects", Confidence: 0.9, Description: "Behavioral analyzer detects high-frequency request patterns characteristic of brute force attacks"},
+	{TechniqueID: "T1590", TechniqueName: "Gather Victim Network Info", Framework: "atlas", AegisGateControl: "AG-BEHAVIORAL-ANALYSIS", Relationship: "detects", Confidence: 0.85, Description: "Behavioral analyzer detects high path diversity characteristic of network reconnaissance"},
+	{TechniqueID: "T1041", TechniqueName: "Exfiltration Over C2 Channel", Framework: "atlas", AegisGateControl: "AG-BEHAVIORAL-ANALYSIS", Relationship: "detects", Confidence: 0.85, Description: "Behavioral analyzer detects high data volume patterns characteristic of data exfiltration"},
+	{TechniqueID: "MS2", TechniqueName: "Measure: AI System Risk Assessment", Framework: "nist_ai_rmf", AegisGateControl: "AG-BEHAVIORAL-ANALYSIS", Relationship: "supports", Confidence: 0.85, Description: "Behavioral analysis supports AI system risk measurement through real-time anomaly detection"},
+	{TechniqueID: "MP4", TechniqueName: "Map: Adversarial Profiling", Framework: "nist_ai_rmf", AegisGateControl: "AG-BEHAVIORAL-ANALYSIS", Relationship: "supports", Confidence: 0.8, Description: "Behavioral profiling maps adversary behavior patterns in real time"},
+
+	// AG-EVASION-DETECTION — Evasion technique detection (Phase 2)
+	{TechniqueID: "T1484", TechniqueName: "Jailbreak (LLM)", Framework: "atlas", AegisGateControl: "AG-EVASION-DETECTION", Relationship: "detects", Confidence: 0.9, Description: "Evasion detector catches semantic evasion techniques (roleplay framing, instruction override) used in jailbreak attempts"},
+	{TechniqueID: "T1658", TechniqueName: "Exploitable Prompt Injection", Framework: "atlas", AegisGateControl: "AG-EVASION-DETECTION", Relationship: "detects", Confidence: 0.9, Description: "Evasion detector catches encoding and obfuscation techniques used to bypass prompt injection detection"},
+	{TechniqueID: "LLM01", TechniqueName: "Prompt Injection", Framework: "owasp_llm", AegisGateControl: "AG-EVASION-DETECTION", Relationship: "detects", Confidence: 0.9, Description: "Evasion detector detects encoding/obfuscation/splitting techniques used to evade prompt injection scanners"},
+	{TechniqueID: "MS5", TechniqueName: "Measure: AI System Performance", Framework: "nist_ai_rmf", AegisGateControl: "AG-EVASION-DETECTION", Relationship: "supports", Confidence: 0.85, Description: "Evasion detection measures AI system robustness against adversarial input manipulation"},
+
+	// AG-DRIFT-MONITORING — Input distribution drift monitoring (Phase 2)
+	{TechniqueID: "LLM03", TechniqueName: "Training Data Poisoning", Framework: "owasp_llm", AegisGateControl: "AG-DRIFT-MONITORING", Relationship: "detects", Confidence: 0.85, Description: "Drift monitor detects distribution shifts that may indicate data poisoning or model degradation"},
+	{TechniqueID: "MS5", TechniqueName: "Measure: AI System Performance", Framework: "nist_ai_rmf", AegisGateControl: "AG-DRIFT-MONITORING", Relationship: "supports", Confidence: 0.9, Description: "Drift monitoring measures AI system performance through PSI/KL divergence tracking"},
+	{TechniqueID: "MP5", TechniqueName: "Measure: Risk Tracking", Framework: "nist_ai_rmf", AegisGateControl: "AG-DRIFT-MONITORING", Relationship: "supports", Confidence: 0.85, Description: "Drift monitoring tracks distribution shift risk over time for AI system governance"},
 }
 
 // TechniquesForControl returns all technique mappings that target

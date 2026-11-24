@@ -2282,6 +2282,76 @@ var Mapping = map[string]AegisGateControl{
 			{Framework: "nerc_cip", ControlID: "NERC-CIP-SS-01", Title: "System Security Architecture"},
 		},
 	},
+
+	// ================================================================
+	// Behavioral Detection Layer family (Phase 2 — v5.2.4)
+	// Pure Go components, no training data, outside ML withdrawal scope.
+	// These map the live behavioral detections to compliance controls
+	// that require "anomaly detection", "continuous monitoring", or
+	// "intrusion detection" — closing the gap where framework controls
+	// were previously satisfied by keyword presence alone.
+	// ================================================================
+	"AG-BEHAVIORAL-ANALYSIS": {
+		ID:          "AG-BEHAVIORAL-ANALYSIS",
+		Name:        "Behavioral Anomaly Analysis — Request Patterns",
+		Description: "Per-client behavioral analysis detecting request frequency anomalies, path diversity (scraping/probing), and data volume exfiltration patterns in real time",
+		Category:    "Behavioral Detection",
+		ExternalControls: []ExternalControlRef{
+			{Framework: "soc2", ControlID: "CC7.2", Title: "Monitoring Activities — anomalous user behavior"},
+			{Framework: "iso27001", ControlID: "A.8.16", Title: "Monitoring activities — anomalous behaviour and inappropriate user activity"},
+			{Framework: "fedramp", ControlID: "FedRAMP-SI-4", Title: "Information System Monitoring — unauthorized activity detection"},
+			{Framework: "fedramp", ControlID: "FedRAMP-SI-4(2)", Title: "Automated monitoring alerts"},
+			{Framework: "pci", ControlID: "11.10", Title: "Intrusion Detection — detect attacks in real time"},
+			{Framework: "nist_ai_rmf", ControlID: "MANAGE 2.4", Title: "Mechanisms are in place to address AI risks"},
+			{Framework: "nist_csf", ControlID: "DE.AE-05", Title: "Anomalous activity detection"},
+			{Framework: "nist_csf", ControlID: "DE.CM-01", Title: "Network is monitored to detect cybersecurity events"},
+			{Framework: "eu_ai_act", ControlID: "EUAIAct-Art12-001", Title: "Automatic Logging — behavioral anomalies logged automatically"},
+			{Framework: "iso_42001", ControlID: "9.1", Title: "Monitoring, measurement, analysis and evaluation"},
+			{Framework: "cjis", ControlID: "CJIS-IR-03", Title: "Incident Monitoring"},
+			{Framework: "hitrust", ControlID: "HITRUST-IR-04", Title: "Incident Monitoring"},
+		},
+	},
+
+	"AG-EVASION-DETECTION": {
+		ID:          "AG-EVASION-DETECTION",
+		Name:        "Evasion Technique Detection — Encoding, Obfuscation, Semantic",
+		Description: "Real-time detection of 15 evasion techniques across 5 categories (encoding, splitting, obfuscation, semantic) that bypass standard regex pattern matching",
+		Category:    "Behavioral Detection",
+		ExternalControls: []ExternalControlRef{
+			{Framework: "soc2", ControlID: "CC7.2", Title: "Monitoring Activities — evasion attempt detection"},
+			{Framework: "iso27001", ControlID: "A.8.16", Title: "Monitoring activities — inappropriate user activity"},
+			{Framework: "fedramp", ControlID: "FedRAMP-SI-4", Title: "Information System Monitoring — attack indicator detection"},
+			{Framework: "pci", ControlID: "11.10", Title: "Intrusion Detection — detect evasion techniques"},
+			{Framework: "nist_ai_rmf", ControlID: "MANAGE 2.4", Title: "Mechanisms are in place to address AI risks"},
+			{Framework: "nist_ai_rmf", ControlID: "MEASURE 2.5", Title: "AI system performance is monitored"},
+			{Framework: "nist_csf", ControlID: "DE.AE-02", Title: "Detected events analyzed to understand attack methods"},
+			{Framework: "nist_csf", ControlID: "DE.AE-06", Title: "Threat detection"},
+			{Framework: "owasp_llm", ControlID: "LLM01", Title: "Prompt Injection — evasion as injection technique"},
+			{Framework: "atlas", ControlID: "AML.T0051", Title: "LLM Prompt Injection"},
+			{Framework: "eu_ai_act", ControlID: "EUAIAct-Art15-002", Title: "Robustness Testing — evasion resistance"},
+			{Framework: "eu_ai_act", ControlID: "EUAIAct-Art15-003", Title: "Cybersecurity Testing — evasion detection"},
+		},
+	},
+
+	"AG-DRIFT-MONITORING": {
+		ID:          "AG-DRIFT-MONITORING",
+		Name:        "Input Distribution Drift Monitoring — PSI/KL Divergence",
+		Description: "Population Stability Index and KL divergence monitoring across input feature dimensions (input length, finding count) to detect distribution shift that may indicate model degradation or data poisoning",
+		Category:    "Behavioral Detection",
+		ExternalControls: []ExternalControlRef{
+			{Framework: "soc2", ControlID: "CC7.2", Title: "Monitoring Activities — continuous input distribution monitoring"},
+			{Framework: "iso27001", ControlID: "A.8.16", Title: "Monitoring activities — anomalous behaviour detection"},
+			{Framework: "fedramp", ControlID: "FedRAMP-SI-4", Title: "Information System Monitoring — distribution shift detection"},
+			{Framework: "nist_ai_rmf", ControlID: "MEASURE 2.5", Title: "AI system performance is monitored — drift as performance indicator"},
+			{Framework: "nist_ai_rmf", ControlID: "MANAGE 2.4", Title: "Mechanisms are in place to address AI risks"},
+			{Framework: "nist_csf", ControlID: "DE.AE-05", Title: "Anomalous activity detection — distribution anomalies"},
+			{Framework: "nist_csf", ControlID: "DE.AE-03", Title: "Event analysis — drift event analysis"},
+			{Framework: "eu_ai_act", ControlID: "EUAIAct-Art12-001", Title: "Automatic Logging — drift checks logged automatically"},
+			{Framework: "eu_ai_act", ControlID: "EUAIAct-Art15-001", Title: "Accuracy Level Appropriate — drift affects model accuracy"},
+			{Framework: "eu_ai_act", ControlID: "EUAIAct-Art15-007", Title: "Data Poisoning Mitigation — drift may indicate poisoning"},
+			{Framework: "iso_42001", ControlID: "9.1", Title: "Monitoring, measurement, analysis and evaluation"},
+		},
+	},
 }
 
 // FrameworkName maps the framework key to a human-readable name.
