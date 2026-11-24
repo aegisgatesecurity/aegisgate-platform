@@ -8,7 +8,8 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/testify v1.12.1
-	github.com/yalue/onnxruntime_go v1.36.0
+	// github.com/yalue/onnxruntime_go v1.36.0 — REMOVED 2026-11-24
+	// Upstream repo pulled; neural ML WITHDRAWN. See platform go.mod for details.
 	golang.org/x/crypto v0.58.0
 	golang.org/x/net v0.62.0
 	golang.org/x/oauth2 v0.37.0
