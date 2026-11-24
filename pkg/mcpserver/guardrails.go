@@ -25,6 +25,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/egress"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/logging"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/metrics"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/tier"
@@ -143,6 +144,9 @@ type GuardrailMiddleware struct {
 	// Tool boundary scanning (Guard 7+8: canary/secret detection in tool args and outputs)
 	toolBoundaryScanner *ToolBoundaryScanner
 
+	// Egress destination policy (Guard 9: block exfil endpoints + content patterns)
+	egressChecker *egress.EgressChecker
+
 	// Metrics
 	totalRequests   int64
 	blockedRequests int64
@@ -244,6 +248,12 @@ func (g *GuardrailMiddleware) ValidateSessionCommand(cmd string) error {
 // canary/secret detection in tool args and outputs (Guard 7+8).
 func (g *GuardrailMiddleware) SetToolBoundaryScanner(tbs *ToolBoundaryScanner) {
 	g.toolBoundaryScanner = tbs
+}
+
+// SetEgressChecker configures the egress destination policy checker
+// for blocking exfil endpoints and detecting exfil patterns (Guard 9).
+func (g *GuardrailMiddleware) SetEgressChecker(ec *egress.EgressChecker) {
+	g.egressChecker = ec
 }
 
 // OnSessionDestroy is called when an MCP session ends.
@@ -755,6 +765,45 @@ func (g *GuardrailMiddleware) GuardrailHandler(inner *mcp.RequestHandler) func(c
 					return guardrailErrorResponse(req.ID, "tool_boundary_scan_denied", err.Error())
 				}
 			}
+
+			// --- Guard 9: Egress destination policy ---
+			// Check outbound URLs in tool args against the egress deny list
+			// and scan content for exfil patterns (base64 blobs, DNS exfil).
+			if g.egressChecker != nil && req.Params != nil {
+				var egressParams map[string]interface{}
+				if err := parseJSONParams(req.Params, &egressParams); err == nil {
+					stringVals := extractStringValues(egressParams)
+					for _, sv := range stringVals {
+						if strings.HasPrefix(sv, "http://") || strings.HasPrefix(sv, "https://") {
+							egressResult := g.egressChecker.CheckDestination(sv)
+							if egressResult.Blocked {
+								atomic.AddInt64(&g.blockedRequests, 1)
+								if g.config.LogViolations {
+									g.logger.Warn("Tool call blocked by egress policy",
+										"session_id", sessionID,
+										"tool", toolName,
+										"destination", egressResult.Destination,
+										"reason", egressResult.Reason,
+										"flags", egressResult.Flags)
+								}
+								return guardrailErrorResponse(req.ID, "egress_policy_denied", egressResult.Reason)
+							}
+						}
+						contentResult := g.egressChecker.CheckContent(sv)
+						if contentResult.Blocked {
+							atomic.AddInt64(&g.blockedRequests, 1)
+							if g.config.LogViolations {
+								g.logger.Warn("Tool call blocked by egress content pattern",
+									"session_id", sessionID,
+									"tool", toolName,
+									"reason", contentResult.Reason,
+									"flags", contentResult.Flags)
+							}
+							return guardrailErrorResponse(req.ID, "egress_pattern_denied", contentResult.Reason)
+						}
+					}
+				}
+			}
 		}
 
 		// --- Guard 3: Execution timeout ---
@@ -835,6 +884,9 @@ type GuardrailStats struct {
 	StdioValidationOn   bool   `json:"stdio_validation_enabled"`
 	StdioTotalValidated int64  `json:"stdio_total_validated"`
 	StdioBlocked        int64  `json:"stdio_blocked"`
+	EgressEnabled       bool   `json:"egress_enabled"`
+	EgressTotalChecked  int64  `json:"egress_total_checked"`
+	EgressTotalBlocked  int64  `json:"egress_total_blocked"`
 }
 
 // Stats returns a snapshot of the current guardrail state
@@ -873,6 +925,9 @@ func (g *GuardrailMiddleware) Stats() GuardrailStats {
 		StdioValidationOn:   g.stdioValidator != nil && g.stdioValidator.IsEnabled(),
 		StdioTotalValidated: g.stdioValidatorStats("total"),
 		StdioBlocked:        g.stdioValidatorStats("blocked"),
+		EgressEnabled:       g.egressChecker != nil,
+		EgressTotalChecked:  g.egressCheckerStats("total"),
+		EgressTotalBlocked:  g.egressCheckerStats("blocked"),
 	}
 }
 
@@ -899,6 +954,23 @@ func (g *GuardrailMiddleware) stdioValidatorStats(field string) int64 {
 		return stats.TotalValidations
 	case "blocked":
 		return stats.BlockedValidations
+	default:
+		return 0
+	}
+}
+
+// egressCheckerStats returns egress policy stats.
+// field is "total" or "blocked".
+func (g *GuardrailMiddleware) egressCheckerStats(field string) int64 {
+	if g.egressChecker == nil {
+		return 0
+	}
+	stats := g.egressChecker.Stats()
+	switch field {
+	case "total":
+		return stats.TotalChecked
+	case "blocked":
+		return stats.TotalBlocked
 	default:
 		return 0
 	}
