@@ -1900,6 +1900,17 @@ func main() {
 		log.Printf("[CVE] CVE HTTP API enabled at /api/v1/cve/{publish,verify} (publish is Enterprise-only)")
 	}
 
+	// Drift Monitor HTTP endpoint — exposes PSI/KL divergence drift
+	// results at /api/v1/ml/drift on the dashboard mux (admin port).
+	// Pure statistical monitoring, no training data (outside ML withdrawal).
+	// Requires auth. Baselines must be set via API for meaningful results.
+	if dm := proxyServer.GetDriftMonitor(); dm != nil {
+		dashMux.Handle("/api/v1/ml/drift", authMiddleware.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
+			dm.ServeHTTP(w, r)
+		}))
+		log.Printf("[DRIFT] Drift monitor API enabled at /api/v1/ml/drift (auth required)")
+	}
+
 	// Reporting HTTP endpoint (v3.5.0+ TODO-501).
 	// PDF generation is FREE (no tier gate). v0.1
 	// ships the ad-hoc PDF endpoint only;

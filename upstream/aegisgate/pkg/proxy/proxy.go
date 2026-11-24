@@ -221,6 +221,22 @@ type Proxy struct {
 	// v4.5.0: Cleanup channel for P2/P4 periodic maintenance goroutine.
 	v450CleanupDone chan struct{}
 
+	// Behavioral analysis — request frequency, path diversity, data volume
+	// anomalies. Pure statistical, no training data (outside ML withdrawal).
+	// Non-blocking: logs anomalies, does not block traffic.
+	behavioralAnalyzer *ml.BehavioralAnalyzer
+
+	// Evasion detection — detects encoding/splitting/obfuscation/semantic
+	// evasion techniques. Pure regex, no training data (outside ML withdrawal).
+	// Non-blocking: logs detections, does not block traffic.
+	evasionDetector *platformml.EvasionDetector
+
+	// Drift monitoring — PSI and KL divergence for input distribution shift.
+	// Pure statistical, no training data (outside ML withdrawal).
+	// Background goroutine logs significant/major drift alerts.
+	driftMonitor     *platformml.DriftMonitor
+	driftMonitorDone chan struct{}
+
 	// v4.5.1+ Phase 1: IOC→Detection feedback loop.
 	// When set, the proxy checks each detection fingerprint against
 	// the federated IOC store for peer corroboration. If peer
@@ -415,6 +431,29 @@ func New(opts *Options) *Proxy {
 			"total_patterns", platformscanner.TotalDetectorPatterns(),
 		)
 	}
+
+	// Behavioral analysis — request frequency, path diversity, data volume.
+	// Pure statistical, no training data. Non-blocking (alert-only).
+	// Wired when EnableBehavioralAnalysis option is set (tier-gated).
+	if opts.EnableBehavioralAnalysis {
+		p.behavioralAnalyzer = ml.NewBehavioralAnalyzer()
+		slog.Info("Behavioral analysis enabled (alert-only)")
+	}
+
+	// Evasion detection — detects encoding/splitting/obfuscation/semantic
+	// evasion techniques. Pure regex, no training data. Non-blocking.
+	// Always on: lightweight regex, zero false-positive risk (alert-only).
+	p.evasionDetector = platformml.NewEvasionDetector()
+	slog.Info("Evasion detector enabled (alert-only)")
+
+	// Drift monitoring — PSI and KL divergence for input distribution shift.
+	// Pure statistical, no training data. Non-blocking (alert-only).
+	// Background goroutine periodically checks drift and logs warnings.
+	// Baselines must be set via API for meaningful drift detection.
+	p.driftMonitor = platformml.NewDriftMonitor(platformml.DefaultDriftMonitorConfig())
+	p.driftMonitorDone = make(chan struct{})
+	go p.runDriftMonitor()
+	slog.Info("Drift monitor enabled (background, alert-only)")
 
 	// Initialize cleanup channel for P2/P4 maintenance
 	p.v450CleanupDone = make(chan struct{})
@@ -632,6 +671,22 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	// Behavioral analysis — non-blocking anomaly detection.
+	// Tracks per-client request frequency, path diversity, and data volume.
+	// Pure statistical, no training data (outside ML withdrawal scope).
+	if p.behavioralAnalyzer != nil {
+		clientID := req.RemoteAddr
+		result := p.behavioralAnalyzer.AnalyzeRequest(clientID, req.Method, req.URL.Path, req.ContentLength)
+		if result.IsAnomaly {
+			slog.Warn("Behavioral anomaly detected",
+				"client", req.RemoteAddr,
+				"type", result.AnomalyType,
+				"score", result.Score,
+				"description", result.Description,
+			)
+		}
+	}
+
 	// ML Anomaly Detection - v0.41.0
 	if p.mlMiddleware != nil {
 		result := p.mlMiddleware.analyzeRequest(req)
@@ -809,6 +864,24 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					}
 				}
 
+				// Evasion detection — detects encoding/splitting/obfuscation/semantic
+				// evasion techniques that may bypass regex patterns. Non-blocking.
+				// Pure regex, no training data (outside ML withdrawal scope).
+				if p.evasionDetector != nil {
+					evasionResult := p.evasionDetector.Detect(scanContent)
+					if evasionResult.Detected {
+						for _, m := range evasionResult.MatchedPatterns {
+							slog.Warn("Evasion technique detected",
+								"client", req.RemoteAddr,
+								"path", req.URL.Path,
+								"pattern", m.Name,
+								"category", m.Category,
+								"severity", m.Severity,
+							)
+						}
+					}
+				}
+
 				// Check for MITRE ATLAS threats
 				if p.complianceManager != nil {
 					atlasFindings = p.checkAtlasCompliance(scanContent)
@@ -916,6 +989,13 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					shouldBlockDetector:  detectorBlocked,
 					detectorPatternNames: detectorPatternNames,
 				})
+			}
+
+			// Drift monitoring — observe input features for distribution shift.
+			// Pure statistical, no training data. Non-blocking.
+			if p.driftMonitor != nil {
+				p.driftMonitor.Observe("input_length", float64(len(scanContent)))
+				p.driftMonitor.Observe("finding_count", float64(len(requestFindings)+len(atlasFindings)))
 			}
 
 			// Neural Network Threat Detector (Char CNN-BiLSTM)
@@ -1781,6 +1861,12 @@ func (p *Proxy) GetMLMiddleware() *MLMiddleware {
 	return p.mlMiddleware
 }
 
+// GetDriftMonitor returns the drift monitor for HTTP endpoint mounting.
+// Returns nil if drift monitoring was not initialized.
+func (p *Proxy) GetDriftMonitor() *platformml.DriftMonitor {
+	return p.driftMonitor
+}
+
 // Start starts the hardened proxy server
 func (p *Proxy) Start() error {
 	p.server = &http.Server{
@@ -1822,11 +1908,44 @@ func (p *Proxy) Stop(ctx context.Context) error {
 		close(p.v450CleanupDone)
 	}
 
+	// Stop drift monitor background goroutine
+	if p.driftMonitorDone != nil {
+		close(p.driftMonitorDone)
+	}
+
 	if p.server != nil {
 		slog.Info("Shutting down proxy server...")
 		return p.server.Shutdown(ctx)
 	}
 	return nil
+}
+
+// runDriftMonitor periodically checks for data drift and logs warnings.
+// Runs as a background goroutine started in New(), stopped in Stop().
+// Drift is informational only — no traffic blocking.
+func (p *Proxy) runDriftMonitor() {
+	ticker := time.NewTicker(time.Hour) // matches DefaultDriftMonitorConfig.CheckInterval
+	defer ticker.Stop()
+	for {
+		select {
+		case <-p.driftMonitorDone:
+			return
+		case <-ticker.C:
+			results := p.driftMonitor.CheckDrift()
+			for _, r := range results {
+				if r.Level == platformml.DriftSignificant || r.Level == platformml.DriftMajor {
+					slog.Warn("Data drift detected",
+						"feature", r.Feature,
+						"psi", fmt.Sprintf("%.4f", r.PSI),
+						"kl_divergence", fmt.Sprintf("%.4f", r.KLDivergence),
+						"level", string(r.Level),
+						"baseline_n", r.BaselineN,
+						"current_n", r.CurrentN,
+					)
+				}
+			}
+		}
+	}
 }
 
 // GetHealth returns health status
@@ -1900,6 +2019,26 @@ func (p *Proxy) GetStats() map[string]interface{} {
 
 	if p.multiTurn != nil {
 		stats["multiturn"] = p.multiTurn.GetStats()
+	}
+
+	// Behavioral analysis stats
+	if p.behavioralAnalyzer != nil {
+		stats["behavioral"] = p.behavioralAnalyzer.GetStats()
+	}
+
+	// Evasion detection stats
+	if p.evasionDetector != nil {
+		evStats := p.evasionDetector.GetStats()
+		stats["evasion"] = map[string]interface{}{
+			"total_scans": evStats.TotalScans,
+			"detections":  evStats.Detections,
+			"by_category": evStats.ByCategory,
+		}
+	}
+
+	// Drift monitoring stats (last 10 drift checks)
+	if p.driftMonitor != nil {
+		stats["drift"] = p.driftMonitor.GetHistory(10)
 	}
 
 	return stats
