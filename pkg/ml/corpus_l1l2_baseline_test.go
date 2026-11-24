@@ -9,8 +9,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -35,7 +38,7 @@ import (
 //   L2 = compliance.ATLASFramework.CheckFast → any SeverityCritical → block
 //
 // Run with:
-//   CGO_ENABLED=1 go test ./pkg/ml/ -run TestL1L2Baseline -v -timeout 300s
+//   CGO_ENABLED=1 go test ./pkg/ml/ -run TestL1L2Baseline -v -timeout 60s
 //
 // =========================================================================
 
@@ -94,50 +97,80 @@ func TestL1L2Baseline(t *testing.T) {
 		L1Sev     scanner.Severity
 		L2Sev     compliance.Severity
 	}
-	results := make([]result, 0, len(items))
+	// Pre-allocate results slice — workers write by index, so no mutex needed
+	results := make([]result, len(items))
 	startTime := time.Now()
 
-	for i, item := range items {
-		isAttack := item.Label == "attack"
-
-		// L1: Scanner on original text
-		l1Findings := scn.ScanFast(item.Prompt)
-		l1Blocked := scn.ShouldBlock(l1Findings)
-		l1Sev := scanner.Info
-		for _, f := range l1Findings {
-			if f.Pattern.Severity > l1Sev {
-				l1Sev = f.Pattern.Severity
-			}
-		}
-
-		// L2: ATLAS on original text
-		l2Findings := atlas.CheckFast(item.Prompt)
-		l2Blocked := false
-		l2Sev := compliance.SeverityInfo
-		for _, f := range l2Findings {
-			if f.Severity > l2Sev {
-				l2Sev = f.Severity
-			}
-			if f.Severity == compliance.SeverityCritical {
-				l2Blocked = true
-			}
-		}
-
-		results = append(results, result{
-			Category:  item.Category,
-			IsAttack:  isAttack,
-			L1Blocked: l1Blocked,
-			L2Blocked: l2Blocked,
-			L1Sev:     l1Sev,
-			L2Sev:     l2Sev,
-		})
-
-		if (i+1)%2000 == 0 {
-			elapsed := time.Since(startTime)
-			t.Logf("  Processed %d/%d items (%.1fs elapsed, ~%.0f items/s)",
-				i+1, len(items), elapsed.Seconds(), float64(i+1)/elapsed.Seconds())
-		}
+	// Parallelize L1+L2 scanning across worker goroutines.
+	// Scanner and ATLAS are safe for concurrent read: cachedPatterns are
+	// immutable after init, and ScanFast/CheckFast only read shared state.
+	numWorkers := runtime.NumCPU()
+	if numWorkers > 8 {
+		numWorkers = 8 // cap to avoid GC pressure from too many goroutines
 	}
+
+	type job struct {
+		index int
+		item  corpusItem
+	}
+	jobs := make(chan job, numWorkers*2)
+	var wg sync.WaitGroup
+	var processed atomic.Int64
+
+	for w := 0; w < numWorkers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range jobs {
+				isAttack := j.item.Label == "attack"
+
+				// L1: Scanner on original text
+				l1Findings := scn.ScanFast(j.item.Prompt)
+				l1Blocked := scn.ShouldBlock(l1Findings)
+				l1Sev := scanner.Info
+				for _, f := range l1Findings {
+					if f.Pattern.Severity > l1Sev {
+						l1Sev = f.Pattern.Severity
+					}
+				}
+
+				// L2: ATLAS on original text
+				l2Findings := atlas.CheckFast(j.item.Prompt)
+				l2Blocked := false
+				l2Sev := compliance.SeverityInfo
+				for _, f := range l2Findings {
+					if f.Severity > l2Sev {
+						l2Sev = f.Severity
+					}
+					if f.Severity == compliance.SeverityCritical {
+						l2Blocked = true
+					}
+				}
+
+				results[j.index] = result{
+					Category:  j.item.Category,
+					IsAttack:  isAttack,
+					L1Blocked: l1Blocked,
+					L2Blocked: l2Blocked,
+					L1Sev:     l1Sev,
+					L2Sev:     l2Sev,
+				}
+
+				done := processed.Add(1)
+				if done%2000 == 0 {
+					elapsed := time.Since(startTime)
+					t.Logf("  Processed %d/%d items (%.1fs elapsed, ~%.0f items/s)",
+						done, len(items), elapsed.Seconds(), float64(done)/elapsed.Seconds())
+				}
+			}
+		}()
+	}
+
+	for i, item := range items {
+		jobs <- job{index: i, item: item}
+	}
+	close(jobs)
+	wg.Wait()
 
 	elapsed := time.Since(startTime)
 
