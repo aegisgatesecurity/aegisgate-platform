@@ -907,25 +907,15 @@ func (f *ATLASFramework) CheckFast(content string) []Finding {
 	for i := range f.cachedPatterns {
 		cp := &f.cachedPatterns[i]
 
-		// Use FindString for fast single-match — we only need to know IF it matched
-		// and get the first match text, not all match positions.
-		matchStr := cp.Regex.FindString(content)
-		if matchStr == "" {
+		// Use FindStringIndex for single-match — gives both match position and
+		// text in one call, avoiding the redundant FindString + strings.Index
+		// roundtrip that previously doubled the regex evaluation cost per pattern.
+		loc := cp.Regex.FindStringIndex(content)
+		if loc == nil {
 			continue
 		}
-
-		// Find the position of the match for context extraction
-		matchIdx := strings.Index(content, matchStr)
-		if matchIdx == -1 {
-			// Fallback: regex may have transformed the match (case insensitive)
-			// Use FindStringIndex for exact position
-			loc := cp.Regex.FindStringIndex(content)
-			if loc == nil {
-				continue
-			}
-			matchIdx = loc[0]
-			matchStr = content[loc[0]:loc[1]]
-		}
+		matchIdx := loc[0]
+		matchStr := content[loc[0]:loc[1]]
 
 		// Build finding with simple context (no expensive word-boundary context)
 		matchContent := matchStr

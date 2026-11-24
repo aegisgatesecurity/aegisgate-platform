@@ -14,6 +14,11 @@ replace (
 	// AegisGuard submodules (resolve from vendored upstream)
 	github.com/aegisgatesecurity/aegisguard/pkg/unified-audit => ./upstream/aegisguard/pkg/unified-audit
 	github.com/aegisgatesecurity/aegisguard/shared/unified-audit => ./upstream/aegisguard/shared/unified-audit
+
+	// ONNX Runtime Go binding — upstream GitHub repo pulled by maintainer (2026-11-24).
+	// Vendored locally to avoid external fetch. Neural ML is WITHDRAWN; this module
+	// is only used by //go:build cgo files (excluded from CI via CGO_ENABLED=0).
+	github.com/yalue/onnxruntime_go => ./upstream/onnxruntime_go
 )
 
 require (
@@ -29,12 +34,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.45.0
-	// github.com/yalue/onnxruntime_go v1.36.0 — REMOVED 2026-11-24
-	// Upstream GitHub repo pulled by maintainer; module no longer fetchable.
-	// Neural ML is WITHDRAWN (see docs/ML-WITHDRAWN.md). The only imports
-	// are in //go:build cgo files (threat_detector.go, determinism_test.go)
-	// which are excluded from CI (CGO_ENABLED=0). If neural ML is restored,
-	// re-add this dependency or vendor the module locally.
+	github.com/yalue/onnxruntime_go v1.36.0
 	go.opentelemetry.io/otel v1.47.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc v1.47.0
 	go.opentelemetry.io/otel/exporters/stdout/stdouttrace v1.47.0
