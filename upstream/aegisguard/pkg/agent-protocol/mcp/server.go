@@ -42,8 +42,8 @@ type Server struct {
 // ServerConfig holds server configuration
 type ServerConfig struct {
 	Address      string
-	Handler      *RequestHandler
-	HandleFunc   HandlerFunc // optional: overrides Handler.HandleRequest
+	Handler      *RequestHandler `json:"-"`
+	HandleFunc   HandlerFunc     `json:"-"` // optional: overrides Handler.HandleRequest
 	ReadTimeout  time.Duration
 	WriteTimeout time.Duration
 	IdleTimeout  time.Duration

@@ -13,7 +13,9 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
+	"sync"
 )
 
 // RequestHandler handles MCP protocol requests
@@ -22,6 +24,37 @@ type RequestHandler struct {
 	AuditLogger AuditLoggerImpl
 	SessionMgr  SessionManager
 	Registry    *ToolRegistry
+
+	// ResourceReg manages MCP resources (resources/list, resources/read,
+	// resources/subscribe). MCP Spec 2025-06-18.
+	ResourceReg *ResourceRegistry
+
+	// PromptReg manages MCP prompts (prompts/list, prompts/get).
+	// MCP Spec 2025-06-18.
+	PromptReg *PromptRegistry
+
+	// NotifyCallback is called when the server needs to push a
+	// broadcast notification to connected clients (e.g. tools/list_changed).
+	// If nil, notifications are silently dropped.
+	NotifyCallback NotificationCallback
+
+	// SessionNotifyCallback delivers a notification to ONE session. It is
+	// used for session-scoped notifications such as
+	// notifications/resources/updated, which must not be broadcast: a
+	// subscription in one session says nothing about any other session.
+	// The transport sets this; if nil, such notifications fall back to the
+	// broadcast callback.
+	SessionNotifyCallback SessionNotifyCallback
+
+	// ElicitationCallback is called when a tool handler needs to request
+	// information from the client via elicitation/create. If nil,
+	// ElicitInput returns an error.
+	ElicitationCallback ElicitationCallback
+
+	// Subscriptions tracks which sessions are subscribed to which
+	// resource URIs. Key: session ID → set of URIs.
+	subscriptions map[string]map[string]bool
+	subMu         sync.RWMutex
 }
 
 // AuditLoggerImpl is the interface for audit logging
@@ -32,10 +65,13 @@ type AuditLoggerImpl interface {
 // NewRequestHandler creates a new request handler
 func NewRequestHandler(authorizer ToolAuthorizer, auditLogger AuditLoggerImpl, sessionMgr SessionManager) *RequestHandler {
 	return &RequestHandler{
-		Authorizer:  authorizer,
-		AuditLogger: auditLogger,
-		SessionMgr:  sessionMgr,
-		Registry:    NewToolRegistry(),
+		Authorizer:    authorizer,
+		AuditLogger:   auditLogger,
+		SessionMgr:    sessionMgr,
+		Registry:      NewToolRegistry(),
+		ResourceReg:   NewResourceRegistry(),
+		PromptReg:     NewPromptRegistry(),
+		subscriptions: make(map[string]map[string]bool),
 	}
 }
 
@@ -52,8 +88,18 @@ func (h *RequestHandler) HandleRequest(conn *Connection, req *JSONRPCRequest) *J
 		return h.handleCallTool(ctx, conn, req)
 	case "resources/list", "resource/list":
 		return h.handleListResources(ctx, req)
+	case "resources/read", "resource/read":
+		return h.handleReadResource(ctx, req)
+	case "resources/templates/list", "resource/templates/list":
+		return h.handleListResourceTemplates(req)
+	case "resources/subscribe", "resource/subscribe":
+		return h.handleSubscribe(conn, req)
+	case "resources/unsubscribe", "resource/unsubscribe":
+		return h.handleUnsubscribe(conn, req)
 	case "prompts/list", "prompt/list":
 		return h.handleListPrompts(ctx, req)
+	case "prompts/get", "prompt/get":
+		return h.handleGetPrompt(ctx, req)
 	case "ping":
 		return h.handlePing(req)
 	default:
@@ -152,15 +198,200 @@ func (h *RequestHandler) handleCallTool(ctx context.Context, conn *Connection, r
 }
 
 func (h *RequestHandler) handleListResources(ctx context.Context, req *JSONRPCRequest) *JSONRPCResponse {
-	return h.handleSuccess(req.ID, ListResourcesResult{})
+	resources := h.ResourceReg.List()
+	return h.handleSuccess(req.ID, ListResourcesResult{Resources: resources})
 }
 
-func (h *RequestHandler) handleListPrompts(ctx context.Context, req *JSONRPCRequest) *JSONRPCResponse {
-	return h.handleSuccess(req.ID, ListPromptsResult{})
+func (h *RequestHandler) handleReadResource(ctx context.Context, req *JSONRPCRequest) *JSONRPCResponse {
+	var params struct {
+		URI string `json:"uri"`
+	}
+	if req.Params != nil {
+		if err := json.Unmarshal(req.Params, &params); err != nil {
+			return h.handleError(req.ID, ErrorInvalidParams, "invalid params: "+err.Error())
+		}
+	}
+	if params.URI == "" {
+		return h.handleError(req.ID, ErrorInvalidParams, "uri is required")
+	}
+	content, err := h.ResourceReg.Read(ctx, params.URI)
+	if err != nil {
+		return h.handleError(req.ID, ErrorInvalidParams, err.Error())
+	}
+	return h.handleSuccess(req.ID, ReadResourceResult{Contents: []ResourceContent{*content}})
+}
+
+func (h *RequestHandler) handleListResourceTemplates(req *JSONRPCRequest) *JSONRPCResponse {
+	templates := h.ResourceReg.ListTemplates()
+	return h.handleSuccess(req.ID, ListResourceTemplatesResult{
+		ResourceTemplates: templates,
+	})
+}
+
+func (h *RequestHandler) handleSubscribe(conn *Connection, req *JSONRPCRequest) *JSONRPCResponse {
+	var params struct {
+		URI string `json:"uri"`
+	}
+	if err := json.Unmarshal(req.Params, &params); err != nil {
+		return h.handleError(req.ID, ErrorInvalidParams, "invalid params: "+err.Error())
+	}
+	if params.URI == "" {
+		return h.handleError(req.ID, ErrorInvalidParams, "uri is required")
+	}
+	// Verify the resource exists without executing its reader.
+	if !h.ResourceReg.Exists(params.URI) {
+		return h.handleError(req.ID, ErrorInvalidParams, "resource not found: "+params.URI)
+	}
+	sessionKey := sessionIDFromConn(conn)
+	h.subMu.Lock()
+	if h.subscriptions[sessionKey] == nil {
+		h.subscriptions[sessionKey] = make(map[string]bool)
+	}
+	h.subscriptions[sessionKey][params.URI] = true
+	h.subMu.Unlock()
+	return h.handleSuccess(req.ID, map[string]interface{}{"subscribed": true})
+}
+
+func (h *RequestHandler) handleUnsubscribe(conn *Connection, req *JSONRPCRequest) *JSONRPCResponse {
+	var params struct {
+		URI string `json:"uri"`
+	}
+	if err := json.Unmarshal(req.Params, &params); err != nil {
+		return h.handleError(req.ID, ErrorInvalidParams, "invalid params: "+err.Error())
+	}
+	if params.URI == "" {
+		return h.handleError(req.ID, ErrorInvalidParams, "uri is required")
+	}
+	sessionKey := sessionIDFromConn(conn)
+	h.subMu.Lock()
+	if uris, ok := h.subscriptions[sessionKey]; ok {
+		delete(uris, params.URI)
+		if len(uris) == 0 {
+			delete(h.subscriptions, sessionKey)
+		}
+	}
+	h.subMu.Unlock()
+	return h.handleSuccess(req.ID, map[string]interface{}{"unsubscribed": true})
+}
+
+// sessionIDFromConn returns the connection's session ID, or a stable
+// anonymous key when the connection carries no session. Subscriptions are
+// per-session; a hardcoded shared key would make one client's subscribe
+// visible to, and cancellable by, every other client.
+func sessionIDFromConn(conn *Connection) string {
+	if conn != nil && conn.Session != nil && conn.Session.ID != "" {
+		return conn.Session.ID
+	}
+	return "anonymous"
+}
+
+// Subscribers returns the session IDs subscribed to the given URI.
+func (h *RequestHandler) Subscribers(uri string) []string {
+	h.subMu.RLock()
+	defer h.subMu.RUnlock()
+	var sessions []string
+	for sessionKey, uris := range h.subscriptions {
+		if uris[uri] {
+			sessions = append(sessions, sessionKey)
+		}
+	}
+	return sessions
+}
+
+// NotifyResourceUpdated sends notifications/resources/updated to the
+// sessions subscribed to the given URI. Delivery is scoped per session
+// when the transport supports it; otherwise it degrades to a broadcast.
+func (h *RequestHandler) NotifyResourceUpdated(uri string) {
+	params := map[string]interface{}{"uri": uri}
+	const method = "notifications/resources/updated"
+
+	subscribers := h.Subscribers(uri)
+	if len(subscribers) == 0 {
+		return
+	}
+
+	if h.SessionNotifyCallback != nil {
+		for _, sessionID := range subscribers {
+			h.SessionNotifyCallback(sessionID, method, params)
+		}
+		return
+	}
+
+	// No per-session delivery available: fall back to broadcast rather than
+	// dropping the notification.
+	slog.Debug("per-session notify unavailable, broadcasting", "method", method, "uri", uri)
+	h.sendNotification(method, params)
+}
+
+// NotifySession delivers a notification to a single session when the
+// transport supports per-session delivery, falling back to broadcast.
+func (h *RequestHandler) NotifySession(sessionID, method string, params interface{}) {
+	if h.SessionNotifyCallback != nil && sessionID != "" {
+		h.SessionNotifyCallback(sessionID, method, params)
+		return
+	}
+	h.sendNotification(method, params)
+}
+
+// NotifyListChanged sends a notifications/*/list_changed notification
+// to connected clients.
+func (h *RequestHandler) NotifyListChanged(resourceType string) {
+	method := fmt.Sprintf("notifications/%s/list_changed", resourceType)
+	h.sendNotification(method, nil)
+}
+
+// sendNotification delivers a notification via the NotifyCallback if set.
+// Returns true if the notification was delivered.
+func (h *RequestHandler) sendNotification(method string, params interface{}) bool {
+	if h.NotifyCallback != nil {
+		h.NotifyCallback(method, params)
+		return true
+	}
+	slog.Debug("notification dropped (no callback)", "method", method)
+	return false
+}
+
+// ElicitInput sends an elicitation/create request to the client to request
+// information from the user. Returns the user's response or an error if no
+// elicitation callback is wired or the client declines/cancels.
+func (h *RequestHandler) ElicitInput(params *ElicitationParams) (*ElicitationResult, error) {
+	if h.ElicitationCallback == nil {
+		return nil, fmt.Errorf("elicitation not available: no callback wired")
+	}
+	return h.ElicitationCallback(params)
 }
 
 func (h *RequestHandler) handlePing(req *JSONRPCRequest) *JSONRPCResponse {
 	return h.handleSuccess(req.ID, nil)
+}
+
+// ============================================================
+// MCP Spec: Prompts
+// ============================================================
+
+func (h *RequestHandler) handleListPrompts(ctx context.Context, req *JSONRPCRequest) *JSONRPCResponse {
+	prompts := h.PromptReg.List()
+	return h.handleSuccess(req.ID, ListPromptsResult{Prompts: prompts})
+}
+
+func (h *RequestHandler) handleGetPrompt(ctx context.Context, req *JSONRPCRequest) *JSONRPCResponse {
+	var params struct {
+		Name      string            `json:"name"`
+		Arguments map[string]string `json:"arguments"`
+	}
+	if req.Params != nil {
+		if err := json.Unmarshal(req.Params, &params); err != nil {
+			return h.handleError(req.ID, ErrorInvalidParams, "invalid params: "+err.Error())
+		}
+	}
+	if params.Name == "" {
+		return h.handleError(req.ID, ErrorInvalidParams, "name is required")
+	}
+	result, err := h.PromptReg.Get(ctx, params.Name, params.Arguments)
+	if err != nil {
+		return h.handleError(req.ID, ErrorInvalidParams, err.Error())
+	}
+	return h.handleSuccess(req.ID, result)
 }
 
 func (h *RequestHandler) handleSuccess(id interface{}, result interface{}) *JSONRPCResponse {

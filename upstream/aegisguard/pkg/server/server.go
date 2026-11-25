@@ -33,6 +33,13 @@ type ServerConfig struct {
 
 type policyConfig struct {
 	MaxPriority int `json:"max_priority"`
+
+	// EnableCommonRules opts in to loading policyengine.CommonRules() at
+	// startup. Default false: CommonRules() default-denies tools literally
+	// named shell/bash/exec/cmd/rm/unlink/file_delete, which are common names
+	// in third-party tooling — loading them implicitly would silently break
+	// legitimate integrations. (Same rationale as mcpserver H9.)
+	EnableCommonRules bool `json:"enable_common_rules"`
 }
 
 type auditConfig struct {
@@ -123,10 +130,14 @@ func NewServer(config *ServerConfig) (*Server, error) {
 		Reason:  "AegisGuard server initializing",
 	})
 
-	// Initialize policy engine - add common rules
+	// Initialize policy engine - add common rules only when opted in.
+	// CommonRules() default-denies shell/bash/exec/cmd/rm/unlink/file_delete;
+	// loading them implicitly breaks legitimate third-party tools (H9).
 	policyEngine := policyengine.NewEngine()
-	for _, rule := range policyengine.CommonRules() {
-		policyEngine.AddRule(rule)
+	if config.Policy.EnableCommonRules {
+		for _, rule := range policyengine.CommonRules() {
+			policyEngine.AddRule(rule)
+		}
 	}
 	s.policyEngine = policyEngine
 	s.auditLogger.LogAction(ctx, &audit.Action{
