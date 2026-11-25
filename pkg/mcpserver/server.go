@@ -58,6 +58,7 @@ type EmbeddedServer struct {
 	handler        *mcp.RequestHandler
 	handlerFunc    mcp.HandlerFunc           // set by SetGuardrails, used by Start()
 	connSessionMgr *ConnectionSessionManager // wired by SetConnectionSessionManager
+	policyEngine   *policy.Engine            // fine-grained policy rules
 	logger         *slog.Logger
 	ctx            context.Context
 	cancel         context.CancelFunc
@@ -84,31 +85,183 @@ func NewEmbeddedServer(cfg *Config) *EmbeddedServer {
 	sessionMgr := contextisolator.NewSessionManager()
 	policyEngine := policy.NewEngine()
 
-	// Add common policy rules
-	for _, rule := range policy.CommonRules() {
-		policyEngine.AddRule(rule)
-	}
+	// Deliberately NO default policy rules. policy.CommonRules() denies any
+	// tool literally named shell/bash/exec/cmd/rm/unlink/file_delete, which
+	// are common names in third-party MCP servers — loading them implicitly
+	// would silently break legitimate customer tooling. Callers opt in with
+	// EnableCommonPolicies() or add their own rules.
 
 	// Create adapters that implement MCP handler interfaces
 	authzAdapter := &authorizerAdapter{authz: authz}
 	auditAdapter := &auditLoggerAdapter{logger: auditLogger}
 	sessionAdapter := &sessionManagerAdapter{mgr: sessionMgr}
 
+	// Wrap the role-based authorizer with the policy engine for
+	// fine-grained rules (time windows, param patterns, risk modifiers).
+	policyAuthz := NewPolicyAuthorizer(policyEngine, authzAdapter)
+
 	// Create the MCP request handler
-	handler := mcp.NewRequestHandler(authzAdapter, auditAdapter, sessionAdapter)
+	handler := mcp.NewRequestHandler(policyAuthz, auditAdapter, sessionAdapter)
 
 	return &EmbeddedServer{
-		config:  cfg,
-		handler: handler,
-		logger:  slog.Default(),
-		ctx:     ctx,
-		cancel:  cancel,
+		config:       cfg,
+		handler:      handler,
+		policyEngine: policyEngine,
+		logger:       slog.Default(),
+		ctx:          ctx,
+		cancel:       cancel,
 	}
 }
 
 // Handler returns the MCP request handler for tool registration
 func (es *EmbeddedServer) Handler() *mcp.RequestHandler {
 	return es.handler
+}
+
+// PolicyEngine returns the policy engine for direct rule manipulation.
+// Callers can add custom rules, policies, enable/disable rules, etc.
+func (es *EmbeddedServer) PolicyEngine() *policy.Engine {
+	return es.policyEngine
+}
+
+// AddPolicyRule adds a security policy rule to the engine.
+func (es *EmbeddedServer) AddPolicyRule(rule policy.Rule) {
+	es.policyEngine.AddRule(rule)
+}
+
+// AddPolicy adds a named policy (collection of rules) to the engine.
+func (es *EmbeddedServer) AddPolicy(p policy.Policy) {
+	es.policyEngine.AddPolicy(p)
+}
+
+// EnableCommonPolicies loads policy.CommonRules() into the engine.
+//
+// This is OPT-IN and is not applied by default. Those rules deny any tool
+// named shell, bash, exec, cmd, rm, unlink or file_delete — names that are
+// common in third-party MCP servers — so enabling them will reject
+// legitimate tool calls unless the deployment really does reserve those
+// names for dangerous operations.
+func (es *EmbeddedServer) EnableCommonPolicies() {
+	rules := policy.CommonRules()
+	for _, rule := range rules {
+		es.policyEngine.AddRule(rule)
+	}
+	es.logger.Warn("common policy rules enabled — tools named shell/bash/exec/cmd/rm/unlink/file_delete will be denied",
+		"rules", len(rules))
+}
+
+// RegisterResource registers an MCP resource with a handler function.
+// Resources are server-side data that clients can read via resources/read.
+// MCP Spec 2025-06-18.
+func (es *EmbeddedServer) RegisterResource(uri, name, description, mimeType string, handler mcp.ResourceHandlerFunc) error {
+	return es.handler.ResourceReg.Register(uri, name, description, mimeType, handler)
+}
+
+// RegisterPrompt registers an MCP prompt template with a handler function.
+// Prompts are server-side templates that clients can invoke via prompts/get.
+// MCP Spec 2025-06-18.
+func (es *EmbeddedServer) RegisterPrompt(name, description string, args []mcp.PromptArgument, handler mcp.PromptHandlerFunc) error {
+	return es.handler.PromptReg.Register(name, description, args, handler)
+}
+
+// RegisterResourceTemplate registers a URI template for parameterized resources.
+func (es *EmbeddedServer) RegisterResourceTemplate(uriTemplate, name, description, mimeType string) error {
+	return es.handler.ResourceReg.RegisterTemplate(uriTemplate, name, description, mimeType)
+}
+
+// NotifyToolsListChanged sends a notifications/tools/list_changed to
+// connected clients.
+func (es *EmbeddedServer) NotifyToolsListChanged() {
+	es.handler.NotifyListChanged("tools")
+}
+
+// NotifyResourcesListChanged sends a notifications/resources/list_changed.
+func (es *EmbeddedServer) NotifyResourcesListChanged() {
+	es.handler.NotifyListChanged("resources")
+}
+
+// NotifyPromptsListChanged sends a notifications/prompts/list_changed.
+func (es *EmbeddedServer) NotifyPromptsListChanged() {
+	es.handler.NotifyListChanged("prompts")
+}
+
+// NotifyResourceUpdated sends a notifications/resources/updated to all
+// sessions subscribed to the given URI.
+func (es *EmbeddedServer) NotifyResourceUpdated(uri string) {
+	es.handler.NotifyResourceUpdated(uri)
+}
+
+// SetNotifyCallback sets the notification delivery callback. The transport
+// layer calls this to wire server-initiated notifications to active
+// connections.
+func (es *EmbeddedServer) SetNotifyCallback(cb mcp.NotificationCallback) {
+	es.handler.NotifyCallback = cb
+}
+
+// SetSessionNotifyCallback sets the per-session notification delivery
+// callback. When set, session-scoped notifications (resources/updated) are
+// routed only to the subscribed session instead of being broadcast.
+func (es *EmbeddedServer) SetSessionNotifyCallback(cb mcp.SessionNotifyCallback) {
+	es.handler.SessionNotifyCallback = cb
+}
+
+// SetElicitationCallback sets the elicitation callback. The transport layer
+// calls this to wire elicitation/create requests to the client connection.
+func (es *EmbeddedServer) SetElicitationCallback(cb mcp.ElicitationCallback) {
+	es.handler.ElicitationCallback = cb
+}
+
+// ElicitInput sends an elicitation/create request to the client, asking the
+// user for input. Returns the user's response or an error if elicitation
+// is not available or the client declines.
+func (es *EmbeddedServer) ElicitInput(message string, requestedSchema map[string]interface{}) (*mcp.ElicitationResult, error) {
+	return es.handler.ElicitInput(&mcp.ElicitationParams{
+		Message:         message,
+		RequestedSchema: requestedSchema,
+	})
+}
+
+// ResourceCount returns the number of registered resources.
+func (es *EmbeddedServer) ResourceCount() int {
+	return es.handler.ResourceReg.Count()
+}
+
+// PromptCount returns the number of registered prompts.
+func (es *EmbeddedServer) PromptCount() int {
+	return es.handler.PromptReg.Count()
+}
+
+// StartStreamableHTTP starts the embedded MCP server using the Streamable
+// HTTP transport (MCP Spec 2025-06-18) instead of the default TCP transport.
+// The handler chain (guardrails, response scanning, policy engine) is the
+// same — only the transport differs. Call after SetGuardrails() if guardrails
+// are needed. Returns the transport for notification callback wiring.
+func (es *EmbeddedServer) StartStreamableHTTP() (*StreamableHTTPTransport, error) {
+	handlerFunc := es.handlerFunc
+	if handlerFunc == nil {
+		// No guardrails wired — use the raw handler
+		handlerFunc = func(conn *mcp.Connection, req *mcp.JSONRPCRequest) *mcp.JSONRPCResponse {
+			return es.handler.HandleRequest(conn, req)
+		}
+	}
+
+	transport := NewStreamableHTTPTransport(es.config.Address, handlerFunc)
+
+	// Wire notification callback so server-initiated notifications
+	// (list_changed, resources/updated) are delivered to active SSE
+	// connections via the transport's broadcast mechanism.
+	es.SetNotifyCallback(transport.BroadcastNotification)
+	// Session-scoped notifications (resources/updated) are routed to the
+	// subscribing session only; broadcast would leak resource URIs across
+	// tenants sharing one MCP endpoint.
+	es.SetSessionNotifyCallback(transport.SendToSession)
+
+	if err := transport.Start(es.ctx); err != nil {
+		return nil, fmt.Errorf("failed to start streamable HTTP transport: %w", err)
+	}
+
+	es.logger.Info("Embedded MCP server listening (Streamable HTTP)", "address", es.config.Address, "endpoint", "/mcp")
+	return transport, nil
 }
 
 // Start begins listening for MCP connections
