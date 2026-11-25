@@ -65,7 +65,13 @@ type MetaItem struct {
 	L2Findings []L2Feature `json:"l2_findings"`
 }
 
+// NOTE: legacy offline feature-extraction job against the withdrawn ML stack
+// (see docs/ML-WITHDRAWN.md); multi-minute by design. Skipped unless
+// AEGISGATE_RUN_WITHDRAWN_BENCH=1.
 func TestMetaClassifier_ExtractFeatures(t *testing.T) {
+	if os.Getenv("AEGISGATE_RUN_WITHDRAWN_BENCH") != "1" {
+		t.Skip("withdrawn-stack offline job; set AEGISGATE_RUN_WITHDRAWN_BENCH=1 to run (~minutes)")
+	}
 	corpusPath := findCorpusPath(t)
 	modelPath := findHybridModelPath(t)
 	vocabPath := findHybridVocabPath(t)

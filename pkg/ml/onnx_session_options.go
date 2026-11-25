@@ -10,6 +10,7 @@ import (
 
 	onnxruntime "github.com/yalue/onnxruntime_go"
 )
+
 // newDeterministicSessionOptions creates ONNX Runtime session options
 // configured for deterministic inference. This eliminates the
 // non-deterministic scoring issue where the same input produces

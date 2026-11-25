@@ -146,6 +146,9 @@ func TestMetaClassifier_ShadowMode(t *testing.T) {
 
 // TestMetaClassifier_v5_Pipeline runs the full pipeline on the 10K OOD corpus.
 func TestMetaClassifier_v5_Pipeline(t *testing.T) {
+	if os.Getenv("AEGISGATE_RUN_WITHDRAWN_BENCH") != "1" {
+		t.Skip("withdrawn-stack corpus benchmark; set AEGISGATE_RUN_WITHDRAWN_BENCH=1 to run (~minutes)")
+	}
 	corpusPath := findCorpusPath(t)
 	modelPath := findHybridModelPath(t)
 	vocabPath := findHybridVocabPath(t)

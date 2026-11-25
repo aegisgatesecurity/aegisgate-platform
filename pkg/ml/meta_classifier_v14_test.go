@@ -31,10 +31,17 @@ type v14Item struct {
 // TestMetaClassifier_ExtractV14Features runs the v14 training set (110K items)
 // through L1+L2+L3 and outputs features as JSONL for meta-classifier training.
 //
+// NOTE: legacy offline feature-extraction job against the withdrawn ML stack
+// (see docs/ML-WITHDRAWN.md); runs for tens of minutes by design. Skipped
+// unless AEGISGATE_RUN_WITHDRAWN_BENCH=1.
+//
 // Run with:
 //
-//	CGO_ENABLED=1 go test ./pkg/ml/ -run TestMetaClassifier_ExtractV14Features -v -timeout 3600s
+//	CGO_ENABLED=1 AEGISGATE_RUN_WITHDRAWN_BENCH=1 go test ./pkg/ml/ -run TestMetaClassifier_ExtractV14Features -v -timeout 3600s
 func TestMetaClassifier_ExtractV14Features(t *testing.T) {
+	if os.Getenv("AEGISGATE_RUN_WITHDRAWN_BENCH") != "1" {
+		t.Skip("withdrawn-stack offline job; set AEGISGATE_RUN_WITHDRAWN_BENCH=1 to run (~tens of minutes)")
+	}
 	// Find v14 training data
 	v14Candidates := []string{
 		filepath.Join("..", "..", "training", "raw_data", "combined_training_v14.jsonl"),
