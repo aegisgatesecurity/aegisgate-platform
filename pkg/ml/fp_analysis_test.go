@@ -16,7 +16,13 @@ import (
 
 // TestFPAnalysis_L1L2 identifies exactly which L1 scanner patterns and L2 ATLAS
 // patterns trigger false positives on benign corpus items.
+//
+// NOTE: legacy multi-minute corpus benchmark against the withdrawn ML stack
+// (see docs/ML-WITHDRAWN.md). Skipped unless AEGISGATE_RUN_WITHDRAWN_BENCH=1.
 func TestFPAnalysis_L1L2(t *testing.T) {
+	if os.Getenv("AEGISGATE_RUN_WITHDRAWN_BENCH") != "1" {
+		t.Skip("withdrawn-stack benchmark; set AEGISGATE_RUN_WITHDRAWN_BENCH=1 to run (~3 min)")
+	}
 	corpusPath := findCorpusPath(t)
 
 	data, err := os.ReadFile(corpusPath)

@@ -140,7 +140,14 @@ func (ht *hybridTokenizer) encode(text string) ([]int32, []int32) {
 }
 
 // TestCorpusHybrid_Report runs the 10K OOD corpus through L1+L2+L3(new hybrid).
+//
+// NOTE: this is a legacy ~3-minute benchmark against the WITHDRAWN hybrid model
+// (see docs/ML-WITHDRAWN.md). It exceeds the default `go test` timeout, so it
+// is skipped unless explicitly requested via AEGISGATE_RUN_WITHDRAWN_BENCH=1.
 func TestCorpusHybrid_Report(t *testing.T) {
+	if os.Getenv("AEGISGATE_RUN_WITHDRAWN_BENCH") != "1" {
+		t.Skip("withdrawn-model benchmark; set AEGISGATE_RUN_WITHDRAWN_BENCH=1 to run (~3 min)")
+	}
 	corpusPath := findCorpusPath(t)
 	modelPath := findHybridModelPath(t)
 	vocabPath := findHybridVocabPath(t)
