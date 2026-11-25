@@ -59,6 +59,22 @@ type ResponseGuardConfig struct {
 
 	// SecretPatterns custom secret patterns (nil = use defaults)
 	SecretPatterns []string
+
+	// RedactEnabled enables position-based redaction of PII and secrets
+	// in responses that are allowed through (not blocked). When enabled,
+	// sensitive data is replaced with a placeholder instead of either
+	// blocking the entire response or letting the data through unredacted.
+	// Ported from standalone aegisgate-mcp ContentScanner.Redact().
+	RedactEnabled bool
+
+	// RedactPII controls whether PII findings are redacted
+	RedactPII bool
+
+	// RedactSecrets controls whether secret/credential findings are redacted
+	RedactSecrets bool
+
+	// RedactPlaceholder is the replacement text for redacted content
+	RedactPlaceholder string
 }
 
 // DefaultResponseGuardConfig returns the default configuration
@@ -77,6 +93,13 @@ func DefaultResponseGuardConfig() *ResponseGuardConfig {
 		Tier:                      "community",
 		PIIPatterns:               nil,
 		SecretPatterns:            nil,
+		// Redaction is ON by default: the product claim is that sensitive
+		// data does not leave through a guarded response. Non-strict mode
+		// redacts rather than passing data through; strict mode blocks.
+		RedactEnabled:     true,
+		RedactPII:         true,
+		RedactSecrets:     true,
+		RedactPlaceholder: "[REDACTED]",
 	}
 }
 

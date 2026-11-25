@@ -35,9 +35,9 @@ import (
 type EnforcementAction int
 
 const (
-	EnforcementBlock EnforcementAction = iota // block the tool call/output
-	EnforcementRedact                         // redact the detected content
-	EnforcementWarn                           // log a warning but allow
+	EnforcementBlock  EnforcementAction = iota // block the tool call/output
+	EnforcementRedact                          // redact the detected content
+	EnforcementWarn                            // log a warning but allow
 )
 
 // ToolBoundaryScanner scans tool args (pre-execution) and outputs
@@ -48,16 +48,16 @@ type ToolBoundaryScanner struct {
 	logger         *slog.Logger
 
 	// Enforcement thresholds
-	canaryAction   EnforcementAction // always block for canaries
-	secretAction   EnforcementAction // block for Critical, redact for High, warn for Medium
-	enabled        bool
+	canaryAction EnforcementAction // always block for canaries
+	secretAction EnforcementAction // block for Critical, redact for High, warn for Medium
+	enabled      bool
 
 	// Metrics
-	totalScanned   int64
-	argsBlocked    int64
-	outputBlocked  int64
+	totalScanned    int64
+	argsBlocked     int64
+	outputBlocked   int64
 	canariesTripped int64
-	secretsFound   int64
+	secretsFound    int64
 }
 
 // ToolBoundaryScanConfig holds configuration for the tool boundary scanner.
@@ -204,23 +204,23 @@ func (t *ToolBoundaryScanner) ScanToolOutput(toolName string, output string) (st
 
 // ToolBoundaryStats holds metrics for the tool boundary scanner.
 type ToolBoundaryStats struct {
-	Enabled        bool   `json:"enabled"`
-	TotalScanned   int64  `json:"total_scanned"`
-	ArgsBlocked    int64  `json:"args_blocked"`
-	OutputBlocked  int64  `json:"output_blocked"`
+	Enabled         bool  `json:"enabled"`
+	TotalScanned    int64 `json:"total_scanned"`
+	ArgsBlocked     int64 `json:"args_blocked"`
+	OutputBlocked   int64 `json:"output_blocked"`
 	CanariesTripped int64 `json:"canaries_tripped"`
-	SecretsFound   int64  `json:"secrets_found"`
+	SecretsFound    int64 `json:"secrets_found"`
 }
 
 // Stats returns a snapshot of the scanner's metrics.
 func (t *ToolBoundaryScanner) Stats() ToolBoundaryStats {
 	return ToolBoundaryStats{
-		Enabled:        t.enabled,
-		TotalScanned:   atomic.LoadInt64(&t.totalScanned),
-		ArgsBlocked:    atomic.LoadInt64(&t.argsBlocked),
-		OutputBlocked:  atomic.LoadInt64(&t.outputBlocked),
+		Enabled:         t.enabled,
+		TotalScanned:    atomic.LoadInt64(&t.totalScanned),
+		ArgsBlocked:     atomic.LoadInt64(&t.argsBlocked),
+		OutputBlocked:   atomic.LoadInt64(&t.outputBlocked),
 		CanariesTripped: atomic.LoadInt64(&t.canariesTripped),
-		SecretsFound:   atomic.LoadInt64(&t.secretsFound),
+		SecretsFound:    atomic.LoadInt64(&t.secretsFound),
 	}
 }
 

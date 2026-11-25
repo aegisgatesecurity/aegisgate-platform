@@ -258,7 +258,7 @@ for f in $FILES; do
         # gitleaks config contains example patterns as allowlist entries
         .gitleaks.toml) continue ;;
         # Platform test files use example GitHub tokens
-        pkg/acp/acp_blocking_test.go|pkg/anomaly/anomaly_test.go|pkg/evaluator/sxc_corpus.go|pkg/lensbackend/privacy_boundary_test.go|pkg/ml/data_leakage_efficacy_test.go|upstream/aegisgate/pkg/scanner/scanner_benchmark_test.go) continue ;;
+        pkg/acp/acp_blocking_test.go|pkg/anomaly/anomaly_test.go|pkg/evaluator/sxc_corpus.go|pkg/lensbackend/privacy_boundary_test.go|pkg/ml/data_leakage_efficacy_test.go|pkg/response/redaction_test.go|upstream/aegisgate/pkg/scanner/scanner_benchmark_test.go) continue ;;
     esac
     CONTENT=$(get_content "$f") || continue
     # AWS access keys (exclude the well-known example key)

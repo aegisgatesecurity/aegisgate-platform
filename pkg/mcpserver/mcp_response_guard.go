@@ -250,8 +250,19 @@ func NewMCPResponseGuardWithConfig(config *responseguard.ResponseGuardConfig) *M
 	}
 }
 
-// GuardResponse scans and guards an MCP response
-// Returns (allowed, response, error)
+// GuardResponse scans and guards an MCP response.
+// Returns (allowed, response, error).
+//
+// The returned response string may be redacted if redaction is enabled
+// in the guard configuration. When redaction is enabled, sensitive data
+// (PII, secrets) is replaced with a placeholder instead of either blocking
+// the entire response or letting the data through unredacted.
+//
+// Redaction behavior (ported from standalone aegisgate-mcp):
+//   - If the response is blocked (strict mode + threats), returns (false, "", nil)
+//   - If the response is allowed and redaction is enabled, sensitive findings
+//     are redacted using position-based replacement
+//   - If redaction is disabled, returns the original response unchanged
 func (gr *MCPResponseGuard) GuardResponse(ctx context.Context, response string, sessionID string) (bool, string, error) {
 	if !gr.sessionGuard.enabled {
 		return true, response, nil
@@ -269,11 +280,32 @@ func (gr *MCPResponseGuard) GuardResponse(ctx context.Context, response string, 
 			"reason", result.BlockReason,
 			"threats", len(result.Threats),
 		)
-		// In strict mode, return empty response
-		// In non-strict mode, return response with warning
+		// In strict mode, return empty response (blocked)
 		if gr.sessionGuard.strictMode {
 			return false, "", nil
 		}
+		// In non-strict mode, fall through to redaction
+	}
+
+	// Apply redaction if enabled (ported from standalone aegisgate-mcp
+	// ContentScanner.Redact() — position-based replacement using scan result)
+	cfg := gr.sessionGuard.scanner.guard.GetConfig()
+	if cfg.RedactEnabled {
+		redactedText := responseguard.RedactFromScanResult(
+			response, result,
+			cfg.RedactPII, cfg.RedactSecrets,
+			cfg.RedactPlaceholder,
+		)
+		if redactedText != response {
+			redactionCount := responseguard.CountRedactions(result, cfg.RedactPII, cfg.RedactSecrets)
+			gr.logger.Info("MCP response redacted",
+				"session_id", sessionID,
+				"redactions", redactionCount,
+				"pii_detected", len(result.DetectedPII),
+				"secrets_detected", len(result.DetectedSecrets),
+			)
+		}
+		return true, redactedText, nil
 	}
 
 	return true, response, nil
