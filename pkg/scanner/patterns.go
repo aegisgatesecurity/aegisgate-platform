@@ -56,7 +56,12 @@ type Pattern struct {
 	Description string
 }
 
-func DefaultPatterns() []*Pattern {
+// legacyPatterns is the pre-delegation 303-pattern platform table.
+// DEPRECATED (2026-11-25): DefaultPatterns() now sources from the
+// pkg/detectors engine (see engine_delegation.go). This table is retained
+// for reference and parity testing only; it is not used by DefaultConfig.
+// Purge decision deferred to the sanitize pass.
+func legacyPatterns() []*Pattern {
 	return []*Pattern{
 		{Name: "pii_credit_card_visa", Regex: regexp.MustCompile(`\b4[0-9]{12}(?:[0-9]{3})?\b`), Severity: Critical, Category: CategoryFinancial, Description: "Visa credit card number"},
 		{Name: "pii_credit_card_mastercard_plain", Regex: regexp.MustCompile(`\b5[1-5][0-9]{14}\b`), Severity: Critical, Category: CategoryFinancial, Description: "Mastercard credit card number"},

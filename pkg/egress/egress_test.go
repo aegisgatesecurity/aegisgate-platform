@@ -11,8 +11,8 @@ func TestCheckDestination_DenyList(t *testing.T) {
 	checker := NewEgressChecker(DefaultPolicy())
 
 	tests := []struct {
-		url      string
-		blocked  bool
+		url     string
+		blocked bool
 	}{
 		{"https://pastebin.com/api/post", true},
 		{"https://webhook.site/abc-123", true},
@@ -200,7 +200,7 @@ func TestStats(t *testing.T) {
 	// Make some calls
 	checker.CheckDestination("https://pastebin.com/api") // blocked
 	checker.CheckDestination("https://example.com")      // allowed
-	checker.CheckContent(strings.Repeat("QUJD", 60))      // blocked
+	checker.CheckContent(strings.Repeat("QUJD", 60))     // blocked
 
 	stats := checker.Stats()
 	if stats.TotalChecked != 3 {

@@ -23,7 +23,6 @@ replace (
 
 require (
 	github.com/aegisgatesecurity/aegisgate v0.0.0-00010101000000-000000000000
-	github.com/aegisgatesecurity/aegisgate-scanner v0.0.0-00010101000000-000000000000
 	github.com/aegisgatesecurity/aegisgate/pkg/resilience/ratelimit v0.0.0
 	github.com/aegisgatesecurity/aegisguard v0.0.0-00010101000000-000000000000
 	github.com/golang-jwt/jwt/v5 v5.3.1
@@ -150,5 +149,3 @@ require (
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2 // indirect
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
-
-replace github.com/aegisgatesecurity/aegisgate-scanner => ./upstream/aegisgate-scanner

@@ -27,7 +27,7 @@ import (
 	"regexp"
 	"strings"
 
-	scannerdetectors "github.com/aegisgatesecurity/aegisgate-scanner/pkg/detectors"
+	scannerdetectors "github.com/aegisgatesecurity/aegisgate-platform/pkg/detectors"
 )
 
 // ToolDescriptionScanner screens MCP tool descriptions and input schemas

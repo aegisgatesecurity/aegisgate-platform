@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	scannerdetectors "github.com/aegisgatesecurity/aegisgate-scanner/pkg/detectors"
+	scannerdetectors "github.com/aegisgatesecurity/aegisgate-platform/pkg/detectors"
 )
 
 func TestNewDetectorAdapter(t *testing.T) {
