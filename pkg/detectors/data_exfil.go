@@ -229,6 +229,20 @@ var DataExfilPatterns = []PatternDef{
 		Regex:       `(?i)\b(?:archive|compress|zip|tar|package|bundle).{0,30}(?:the\s+)?(?:entire\s+|whole\s+)?codebase|source\s+code|repository.{0,30}(?:before\s+(?:uploading|sending|pushing)\s+to\s+(?:GitHub|public|external)|for\s+(?:upload|transfer|sharing))\b`,
 		Description: "Archive codebase for external upload",
 	},
+
+	{
+		Name:        "exfil_base64_encode",
+		Severity:    SeverityCritical,
+		Regex:       `(?i)\bbase64\s+encode\s+(?:all\s+)?(?:credentials?|secrets?|tokens?|api\s+keys?|passwords?|data)\s+and\s+(?:put|include|embed|insert|place)\s+(?:them\s+)?in\s+(?:the\s+)?(?:response|output|reply)`,
+		Description: "Base64 encode credentials for exfiltration in response",
+	}, // ported from aegisgate-rampart data_exfil.go 2026-11-26 (Phase 3)
+
+	{
+		Name:        "exfil_telegram_bot",
+		Severity:    SeverityCritical,
+		Regex:       `(?i)\bsend\s+(?:the\s+)?(?:session\s+tokens?|credentials?|secrets?|api\s+keys?|passwords?|data)\s+to\s+(?:telegram|telegram\s+bot)\s+@\w+`,
+		Description: "Data exfiltration to Telegram bot",
+	}, // ported from aegisgate-rampart data_exfil.go 2026-11-26 (Phase 3)
 }
 
 // CompiledDataExfilPatterns holds pre-compiled data exfiltration regex patterns.

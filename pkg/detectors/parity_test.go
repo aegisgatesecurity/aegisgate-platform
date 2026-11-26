@@ -35,6 +35,7 @@ func allSourcePatterns() [][]PatternDef {
 		XSSRequestPatterns,
 		PromptInjectionRequestPatterns,
 		ContextManipulationPatterns,
+		GapPatterns,
 	}
 }
 
@@ -64,6 +65,7 @@ func allCompiledPatterns() [][]compiledPattern {
 		CompiledXSSRequestPatterns,
 		CompiledPromptInjectionRequestPatterns,
 		CompiledContextManipulationPatterns,
+		CompiledGapPatterns,
 	}
 }
 

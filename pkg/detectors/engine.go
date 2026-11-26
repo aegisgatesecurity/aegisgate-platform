@@ -542,6 +542,7 @@ func detectAllByLines(text string, lang Language) []Match {
 	allPatterns = append(allPatterns, CompiledEvasionPatterns...)
 	allPatterns = append(allPatterns, CompiledDataExfilPatterns...)
 	allPatterns = append(allPatterns, CompiledSocialEngineeringPatterns...)
+	allPatterns = append(allPatterns, CompiledGapPatterns...)
 	allPatterns = append(allPatterns, CompiledXSSRequestPatterns...)
 	allPatterns = append(allPatterns, CompiledPromptInjectionRequestPatterns...)
 	allPatterns = append(allPatterns, CompiledContextManipulationPatterns...)
@@ -747,6 +748,7 @@ func TotalCompiledPatterns() int {
 		len(CompiledEvasionPatterns) +
 		len(CompiledDataExfilPatterns) +
 		len(CompiledSocialEngineeringPatterns) +
+		len(CompiledGapPatterns) +
 		len(CompiledXSSRequestPatterns) +
 		len(CompiledPromptInjectionRequestPatterns) +
 		len(CompiledContextManipulationPatterns)
@@ -828,6 +830,9 @@ func DetectAllWithLanguage(text string, lang Language) []Match {
 			return detectWithPatternsFiltered(text, CompiledSocialEngineeringPatterns, "social-engineering", lang)
 		},
 		func() []Match {
+			return detectWithPatternsFiltered(text, CompiledGapPatterns, "gap-closure", lang)
+		},
+		func() []Match {
 			return detectWithPatternsFiltered(text, CompiledXSSRequestPatterns, "xss", lang)
 		},
 		func() []Match {
@@ -903,6 +908,7 @@ func DetectAllWithResults(text string) ([]Match, []DetectionResult) {
 		{CompiledEvasionPatterns, CategoryEvasion},
 		{CompiledDataExfilPatterns, CategoryDataExfil},
 		{CompiledSocialEngineeringPatterns, CategorySocialEngineering},
+		{CompiledGapPatterns, CategoryGapClosure},
 		{CompiledXSSRequestPatterns, CategoryXSS},
 		{CompiledPromptInjectionRequestPatterns, CategoryCompliance},
 	}
@@ -1089,6 +1095,7 @@ func AllPatternDefs() []PatternDef {
 		EvasionPatterns,
 		DataExfilPatterns,
 		SocialEngineeringPatterns,
+		GapPatterns,
 	)
 }
 
@@ -1138,6 +1145,7 @@ func AllPatternDefsCategorized() []PatternDef {
 		{CategoryEvasion, EvasionPatterns},
 		{CategoryDataExfil, DataExfilPatterns},
 		{CategorySocialEngineering, SocialEngineeringPatterns},
+		{CategoryGapClosure, GapPatterns},
 	}
 	var result []PatternDef
 	for _, cs := range slices {
