@@ -225,6 +225,9 @@ CLI Subcommands (run "aegisgate <subcommand> --help" for details):
   report <generate>            Compliance reports (v3.4.0+ TODO-602)
   soc <timeline|list>          SOC incident timeline (v3.4.0+ TODO-502)
 
+  scan [path]                    Artifact/directory security scan (secrets, PII, injection) (v5.3)
+  scan-history                   Git commit history secret scan (v5.3)
+
   config <validate|show|profiles>  Config validation and inspection (v4.2.0+)
 
   setup                       Interactive setup wizard (v4.2.0+)
@@ -1882,6 +1885,13 @@ func main() {
 		wireAIBOMHandlers(dashMux, authMiddleware, iocW.KeyRing)
 		log.Printf("[AIBOM] AIBOM HTTP API enabled at /api/v1/aibom/{generate,verify}")
 	}
+
+	// Artifact Scan HTTP API (Phase 1D wiring, v5.3): exposes the
+	// consolidated scanner over the platform API. The content endpoint
+	// is always on; the server-filesystem endpoint is opt-in via
+	// AEGISGATE_SCAN_FS_ENABLED (see scan_http.go).
+	wireScanHandlers(dashMux, authMiddleware)
+	log.Printf("[SCAN] Artifact scan HTTP API enabled at /api/v1/scan/{artifact,directory} (fs scan: %v)", scanFSEnabled())
 
 	// A2A Intent Signing HTTP endpoint (v3.7.0+ TODO-303).
 	// Mounted on the dashboard mux (admin port) so the
