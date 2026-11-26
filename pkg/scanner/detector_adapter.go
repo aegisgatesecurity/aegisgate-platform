@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // AegisGate Security Platform — Scanner Detector Adapter
 //
-// Wraps the vendored aegisgate-scanner/pkg/detectors engine (516 patterns
-// across 21 categories) for integration into the proxy scan pipeline.
+// Wraps the Platform's pkg/detectors engine (526 patterns across 21
+// categories) for integration into the proxy scan pipeline.
 // This closes the detection parity gap with Rampart by adding coverage
 // for categories not present in the upstream scanner (283 patterns) or
 // ATLAS compliance (66 patterns):
@@ -17,7 +17,7 @@ import (
 	"log/slog"
 	"strings"
 
-	scannerdetectors "github.com/aegisgatesecurity/aegisgate-scanner/pkg/detectors"
+	scannerdetectors "github.com/aegisgatesecurity/aegisgate-platform/pkg/detectors"
 )
 
 // DetectorAdapter wraps the vendored scanner detectors for proxy integration.

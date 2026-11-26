@@ -56,11 +56,11 @@ type Canary struct {
 
 // CanaryAlert is raised when a canary token is detected in content.
 type CanaryAlert struct {
-	CanaryID  string    // which canary was triggered
+	CanaryID  string     // which canary was triggered
 	Type      CanaryType // what kind of secret
-	Source    string    // where the detection occurred (tool name, response, egress)
-	Content   string    // redacted snippet showing context (canary token redacted)
-	Timestamp time.Time // when the alert was raised
+	Source    string     // where the detection occurred (tool name, response, egress)
+	Content   string     // redacted snippet showing context (canary token redacted)
+	Timestamp time.Time  // when the alert was raised
 }
 
 // Registry tracks all planted canaries and provides O(1) detection by token.

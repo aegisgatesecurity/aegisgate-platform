@@ -118,7 +118,7 @@ func GeneratePrivateKey(label string) (*Canary, error) {
 	// chars, so the 32-char token embeds naturally. We place it at the start of
 	// line 2 (after exactly 64 chars) so it's not split across line boundaries.
 	prefix := strings.Repeat("QkF", 21) + "Q" // exactly 64 chars
-	suffix := strings.Repeat("Tt", 16)         // plausible base64 suffix
+	suffix := strings.Repeat("Tt", 16)        // plausible base64 suffix
 	fakeBody := prefix + token + suffix
 	// Split into 64-char lines like real PEM
 	var lines []string
@@ -202,5 +202,3 @@ func GenerateGenericToken(label string, template string) (*Canary, error) {
 		CreatedAt: time.Now(),
 	}, nil
 }
-
-

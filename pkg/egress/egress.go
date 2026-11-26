@@ -32,10 +32,10 @@ import (
 // EgressPolicy defines what destinations and patterns are blocked.
 type EgressPolicy struct {
 	mu         sync.RWMutex
-	denyList   map[string]bool   // hostname → blocked
-	allowList  map[string]bool   // hostname → explicitly allowed (overrides deny)
-	blockRawIP bool              // block raw IP addresses (no DNS)
-	blockOnion bool              // block .onion domains
+	denyList   map[string]bool // hostname → blocked
+	allowList  map[string]bool // hostname → explicitly allowed (overrides deny)
+	blockRawIP bool            // block raw IP addresses (no DNS)
+	blockOnion bool            // block .onion domains
 	// Content pattern thresholds
 	maxBase64BlobLen int // max allowed base64 blob length before flagging
 	maxSubdomainLen  int // max single subdomain label length (DNS exfil indicator)

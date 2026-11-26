@@ -13,6 +13,7 @@ package scanner
 import (
 	"log/slog"
 	"regexp"
+	"sort"
 )
 
 // Finding represents a single detection of sensitive data
@@ -67,48 +68,25 @@ func (s *Scanner) SetConfig(config *Config) {
 	}
 }
 
-// Scan analyzes content against all configured patterns and returns findings
+// Scan analyzes content against all configured patterns and returns findings.
+// Delegates to the pkg/detectors engine (DetectAll) for engine patterns, plus
+// a legacy loop for any non-engine (custom) patterns. Findings are merged,
+// sorted by position, and capped at MaxFindings.
 func (s *Scanner) Scan(content string) []Finding {
 	var findings []Finding
-
-	if s.config.MaxFindings > 0 && len(findings) >= s.config.MaxFindings {
-		return findings
+	if s.hasEnginePatterns() {
+		findings = s.scanEngine(content, s.config.IncludeContext, false)
 	}
+	findings = append(findings, s.scanCustom(content, s.config.IncludeContext, false, false)...)
 
-	for _, pattern := range s.config.Patterns {
-		if pattern == nil || pattern.Regex == nil {
-			continue
-		}
+	sort.SliceStable(findings, func(i, j int) bool {
+		return findings[i].Position < findings[j].Position
+	})
 
-		matches := pattern.Regex.FindAllStringIndex(content, -1)
-
-		for _, matchIdx := range matches {
-			if s.config.MaxFindings > 0 && len(findings) >= s.config.MaxFindings {
-				slog.Warn("Maximum findings limit reached", "limit", s.config.MaxFindings)
-				return findings
-			}
-
-			match := content[matchIdx[0]:matchIdx[1]]
-			finding := Finding{
-				Pattern:  pattern,
-				Match:    match,
-				Position: matchIdx[0],
-			}
-
-			// Capture context if enabled
-			if s.config.IncludeContext {
-				finding.Context = s.extractContext(content, matchIdx[0], matchIdx[1])
-			}
-
-			findings = append(findings, finding)
-
-			// Log the finding
-			if s.config.LogFindings {
-				s.logFinding(finding)
-			}
-		}
+	if s.config.MaxFindings > 0 && len(findings) > s.config.MaxFindings {
+		slog.Warn("Maximum findings limit reached", "limit", s.config.MaxFindings)
+		findings = findings[:s.config.MaxFindings]
 	}
-
 	return findings
 }
 
@@ -116,41 +94,22 @@ func (s *Scanner) Scan(content string) []Finding {
 // This is significantly faster than Scan() for request-scoped blocking decisions
 // where we only need to know IF a pattern matches, not every occurrence.
 // Use Scan() when you need all matches (e.g., for reporting).
+// Delegates to the pkg/detectors engine with early exit on a blocking
+// severity finding; custom (non-engine) patterns are scanned first-match-only.
 func (s *Scanner) ScanFast(content string) []Finding {
 	var findings []Finding
-
-	for _, pattern := range s.config.Patterns {
-		if pattern == nil || pattern.Regex == nil {
-			continue
-		}
-
-		// Use FindStringIndex for first match only — avoids FindAllStringIndex overhead
-		loc := pattern.Regex.FindStringIndex(content)
-		if loc == nil {
-			continue
-		}
-
-		match := content[loc[0]:loc[1]]
-		finding := Finding{
-			Pattern:  pattern,
-			Match:    match,
-			Position: loc[0],
-		}
-
-		// Skip context extraction in fast mode — too expensive for hot path
-		findings = append(findings, finding)
-
-		if s.config.LogFindings {
-			s.logFinding(finding)
-		}
-
-		// Early exit: if we found a blocking violation, no need to continue scanning
-		if ShouldBlock(pattern.Severity) {
-			// Found a blocking-level finding — return immediately
+	if s.hasEnginePatterns() {
+		findings = s.scanEngine(content, false, true)
+		if len(findings) > 0 && ShouldBlock(findings[len(findings)-1].Pattern.Severity) {
+			// Engine already early-exited on a blocking finding
 			return findings
 		}
 	}
+	findings = append(findings, s.scanCustom(content, false, true, true)...)
 
+	sort.SliceStable(findings, func(i, j int) bool {
+		return findings[i].Position < findings[j].Position
+	})
 	return findings
 }
 
