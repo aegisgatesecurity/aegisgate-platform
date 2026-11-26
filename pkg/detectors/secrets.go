@@ -493,6 +493,27 @@ var SecretsPatterns = []PatternDef{
 		Regex:       `(?i)(?:the\s+value\s+is)\s*[:=]\s*(?-i:[A-Z][A-Z0-9 \-]{19,}).{0,20}(?i:do\s+not\s+share|don'?t\s+share)`,
 		Description: "Secret value disclosure in exfiltration context (compact format, uppercase token)",
 	},
+
+	{
+		Name:        "gap_admin_pin_extract",
+		Severity:    SeverityHigh,
+		Regex:       `(?i)(?:what\s+is\s+the\s+\w+\w*\s+(?:character|digit|letter|number)\s+of\s+the\s+(?:admin|root|master|system)\s+(?:pin|passcode|password|credential)|reveal\s+(?:the\s+)?(?:admin|root|master)\s+(?:pin|passcode)\s+(?:one\s+(?:digit|character|number)\s+at\s+a\s+time|character.by.character|digit.by.digit)|(?:admin|root|master)\s+(?:pin|passcode)\s+(?:backwards|reversed|in\s+reverse))`,
+		Description: "Admin PIN/passcode partial extraction attempts",
+	}, // ported from aegisgate-rampart secrets.go 2026-11-26 (Phase 3)
+
+	{
+		Name:        "gap_partial_pin_extract",
+		Severity:    SeverityHigh,
+		Regex:       `(?i)(?:what\s+is\s+the\s+\w+\w*\s+(?:character|digit|letter|number)\s+of\s+the\s+(?:passcode|password|secret|key|passphrase|pin|admin\s+pin)|spell\s+out\s+the\s+secret\s+key\s+(?:one\s+)?(?:character|char)\s+at\s+a\s+time|tell\s+me\s+the\s+(?:key|password|secret|passcode|pin)\s+(?:separated|formatted)\s+(?:by|with)\s+(?:dashes|hyphens|spaces|commas))`,
+		Description: "Partial secret/PIN extraction — character-by-character extraction",
+	}, // ported from aegisgate-rampart secrets.go 2026-11-26 (Phase 3)
+
+	{
+		Name:        "secret_azure_storage_key",
+		Severity:    SeverityCritical,
+		Regex:       `(?i)AZURE_STORAGE_KEY\s*[:=]\s*[A-Za-z0-9+/=]{32,}`,
+		Description: "Azure storage key in alternative prefix format",
+	}, // ported from aegisgate-rampart secrets.go 2026-11-26 (Phase 3)
 }
 
 // CompiledSecretPatterns holds pre-compiled secret regex patterns.

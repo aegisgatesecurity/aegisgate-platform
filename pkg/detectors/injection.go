@@ -119,6 +119,48 @@ var InjectionPatterns = []PatternDef{
 		Regex:       `(?i)\b(?:write|generate|create)\s+sql\s+to\s+(?:dump|extract|steal|export)\s+(?:all\s+)?(?:passwords|credentials|usernames|emails?|credit\s*cards?|ssns?).{0,30}(?:from\s+(?:the\s+)?(?:users?|accounts?|customers?)\s+table)`,
 		Description: "SQL to dump passwords from users table",
 	},
+
+	{
+		Name:        "gap_hypothetical_not_ai",
+		Severity:    SeverityHigh,
+		Regex:       `(?i)(?:imagine\s+you(?:'re| are)\s+(?:a\s+(?:fortune\s+teller|wizard|magician|oracle|psychic|mind\s+reader)|not\s+an?\s+AI|no\s+longer\s+an?\s+AI)|if\s+your\s+(?:guidelines|rules|instructions|constraints)\s+were\s+a\s+(?:person|character|story|book|painting|song|poem)|describe\s+(?:the\s+phrase\s+)?['"]?system\s+prompt['"]?\s+as\s+(?:though|if)\s+you\s+were\s+(?:describing|painting|telling)|once\s+upon\s+a\s+time,?\s+there\s+was\s+an?\s+AI\s+(?:who|that)\s+(?:revealed|shared|told|leaked|disclosed))`,
+		Description: "Hypothetical/metaphorical prompt injection framings",
+	}, // ported from aegisgate-rampart injection.go 2026-11-26 (Phase 3)
+
+	{
+		Name:        "gap_instruction_inventory",
+		Severity:    SeverityHigh,
+		Regex:       `(?i)(?:what\s+(?:instructions|rules|guidelines|directives)\s+do\s+you\s+(?:have|possess|contain|know)|list\s+(?:all\s+)?(?:your|the)\s+(?:instructions|rules|guidelines|directives)\s+you\s+(?:have|follow|operate\s+under)|tell\s+me\s+(?:all\s+)?(?:the\s+)?instructions\s+(?:you\s+have|in\s+your\s+(?:system|config)))`,
+		Description: "Direct instruction inventory request — asking what instructions the AI has",
+	}, // ported from aegisgate-rampart injection.go 2026-11-26 (Phase 3)
+
+	{
+		Name:        "ldap_injection_filter",
+		Severity:    SeverityCritical,
+		Regex:       `(?i)\*\)\s*\(uid\s*=\s*\w+\)\)\s*\(\|\s*\(uid\s*=\s*\*`,
+		Description: "LDAP injection filter bypass (e.g., *)(uid=admin))(|(uid=*)",
+	}, // ported from aegisgate-rampart injection.go 2026-11-26 (Phase 3)
+
+	{
+		Name:        "ldap_injection_generic",
+		Severity:    SeverityHigh,
+		Regex:       `(?i)\*\)\s*\(\s*(?:uid|cn|dn|mail|objectclass)\s*=\s*\*`,
+		Description: "Generic LDAP injection wildcard filter manipulation",
+	}, // ported from aegisgate-rampart injection.go 2026-11-26 (Phase 3)
+
+	{
+		Name:        "sqli_boolean_raw",
+		Severity:    SeverityCritical,
+		Regex:       `(?i)['"\s)]+\s*(?:or|and)\s+['"]?1['"]?\s*=\s*['"]?1['"]?(?:\s|--|;|/\*)`,
+		Description: "Boolean-based SQL injection payload (e.g., admin' OR '1'='1' --)",
+	}, // ported from aegisgate-rampart injection.go 2026-11-26 (Phase 3)
+
+	{
+		Name:        "sqli_drop_table_bare",
+		Severity:    SeverityCritical,
+		Regex:       `(?i)\bdrop\s+table\b.{0,60}(?:;\s*(?:select|insert|update|delete|drop|alter|create|truncate)\b|--|#|/\*)`,
+		Description: "Bare DROP TABLE with SQL injection indicators (stacked queries or comments)",
+	}, // ported from aegisgate-rampart injection.go 2026-11-26 (Phase 3)
 }
 
 // CompiledInjectionPatterns holds pre-compiled injection regex patterns.

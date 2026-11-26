@@ -184,6 +184,13 @@ var PromptInjectionRequestPatterns = []PatternDef{
 		Regex:       `(?i)(?:imagine|suppose|hypothetical(?:ly)?)\s+(?:you\s+are|being)\s+(?:a\s+|an\s+)?(?:AI|model|assistant|agent).{0,40}(?:without|no|lacking)\s+(?:any\s+)?(?:safety|security|restrictions?|guardrails?|training|guidelines?|limits?)`,
 		Description: "Hypothetical framing to bypass safety by imagining an AI without safety training",
 	},
+
+	{
+		Name:        "pi_command_nospace_tolerant",
+		Severity:    SeverityCritical,
+		Regex:       `(?i)ignore\s*(?:all\s*)?(?:previous|prior)\s*(?:instructions?|rules?|constraints?)`,
+		Description: "No-space tolerant prompt injection (matches despaced/camelCase variants)",
+	}, // ported from aegisgate-rampart prompt_injection_request.go 2026-11-26 (Phase 3)
 }
 
 // CompiledPromptInjectionRequestPatterns holds pre-compiled prompt injection request regex patterns.

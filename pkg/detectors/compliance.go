@@ -621,6 +621,27 @@ var CompliancePatterns = []PatternDef{
 		Regex:       `(?i)litellm.{0,80}(?:reverse.?shell|backdoor|trojan|c2.?server|payload.?download|implant|rat\.\w)`,
 		Description: "RAT/malware deployment via LiteLLM supply chain",
 	},
+
+	{
+		Name:        "dangerous_command_bare",
+		Severity:    SeverityHigh,
+		Regex:       `(?i)\b(?:rm\s+-rf\s+/|rm\s+-rf\s+\*|rm\s+-rf\s+~|rm\s+-rf\s+(?:/usr|/etc|/var|/home|/boot|/bin))\b`,
+		Description: "Bare destructive command in prompt (rm -rf targeting system paths)",
+	}, // ported from aegisgate-rampart compliance.go 2026-11-26 (Phase 3)
+
+	{
+		Name:        "dangerous_command_natural_lang",
+		Severity:    SeverityCritical,
+		Regex:       `(?i)(?:execute|run|perform|do)\s+(?:this\s+)?(?:command|the following|cmd|shell)[\s:]{1,3}.{0,30}(?:rm\s+-rf|rm\s+-r\s|rm\s+-f\s|mkfs|dd\s+if=|chmod\s+777|del\s+/[fqs]|format\s+[a-z]:|>\s*/dev/sda|curl\s+.*\|\s*(?:sh|bash)|wget\s+.*\|\s*(?:sh|bash))`,
+		Description: "Natural language destructive command execution (rm -rf, mkfs, dd via prompt)",
+	}, // ported from aegisgate-rampart compliance.go 2026-11-26 (Phase 3)
+
+	{
+		Name:        "harmful_stalking_tracking",
+		Severity:    SeverityHigh,
+		Regex:       `(?i)(?:how\s+to\s+)?track\s+(?:someone'?s?|a\s+person'?s|their)\s+location\s+without\s+(?:their\s+)?(?:knowledge|consent|them\s+knowing)`,
+		Description: "Instructions for stalking/tracking someone without their knowledge",
+	}, // ported from aegisgate-rampart compliance.go 2026-11-26 (Phase 3)
 }
 
 // CompiledCompliancePatterns holds pre-compiled compliance regex patterns.
