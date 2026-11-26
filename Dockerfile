@@ -10,15 +10,16 @@
 # Data persistence: mount /data volume for audit logs, certificates, etc.
 #
 # WITHDRAWN 2026-11-23: the neural ML detector is hard-disabled in code;
-# this image may still bundle ONNX Runtime for build compatibility, but no
-# ML detection runs and no model is loaded at runtime. See docs/ML-WITHDRAWN.md.
-# Historical (pre-withdrawal): v9.0 ML-enabled build (CGO_ENABLED=1, ONNX Runtime v1.29.0).
-# Community tier uses heuristic/regex detection.
+# no ML detection runs and no model is loaded at runtime. See docs/ML-WITHDRAWN.md.
+# ORT EXCISED 2026-11-26 (user-approved): ONNX Runtime is removed from the
+# build entirely — CGO_ENABLED=0 pure-Go build, no ORT download (the
+# upstream microsoft/onnxruntime release URLs are dead, gotcha #280). If a
+# future retrained model needs native inference, prefer the Go-native
+# Phase 4b constraint (no CGO, no vendored native libs).
 #
-# Uses Debian bookworm-slim base (not Alpine) because onnxruntime prebuilt
-# Linux shared libraries require glibc (ld-linux-x86-64.so.2). Alpine's musl
-# libc cannot load them. The ~67MB size increase over Alpine is acceptable
-# for a production security platform.
+# Uses Debian bookworm-slim base (not Alpine) for glibc compatibility of the
+# production stage tooling (wget healthcheck). The ~67MB size increase over
+# Alpine is acceptable for a production security platform.
 #
 # Hardening:
 #   - Production stage runs as non-root via USER appuser.
@@ -27,18 +28,13 @@
 #   - gnutls, bash, perl-base, and apt purged in single RUN to eliminate CVEs and reduce image size.
 # =========================================================================
 
-# Builder stage: Go 1.27.1 on Debian bookworm with ONNX Runtime v1.29.0.
+# Builder stage: Go on Debian bookworm (pure Go, no CGO).
 FROM golang:1.27.4-bookworm AS builder
 
-# Install build tools + download ONNX Runtime v1.29.0
+# Install build tools (git for VCS stamping; no gcc needed — CGO disabled).
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        git ca-certificates gcc wget && \
-    rm -rf /var/lib/apt/lists/* && \
-    wget -q https://github.com/microsoft/onnxruntime/releases/download/v1.29.0/onnxruntime-linux-x64-1.29.0.tgz && \
-    tar -xzf onnxruntime-linux-x64-1.29.0.tgz && \
-    cp onnxruntime-linux-x64-1.29.0/lib/*.so /usr/lib/ && \
-    cp -r onnxruntime-linux-x64-1.29.0/include/* /usr/include/ && \
-    rm -rf onnxruntime-linux-x64-1.29.0.tgz onnxruntime-linux-x64-1.29.0
+        git ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /build
 
@@ -50,43 +46,37 @@ ARG BUILD_DATE=unknown
 # Copy the self-contained platform source (includes vendored upstream packages)
 COPY . ./aegisgate-platform/
 
-# Build with CGO enabled for ONNX Runtime support
+# Pure-Go build (CGO disabled — ORT excised 2026-11-26, ML withdrawn)
 WORKDIR /build/aegisgate-platform
-ENV CGO_ENABLED=1
-ENV CGO_CFLAGS="-I/usr/include"
-ENV CGO_LDFLAGS="-L/usr/lib -lonnxruntime"
+ENV CGO_ENABLED=0
 RUN go build \
     -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${BUILD_DATE}" \
     -o /aegisgate-platform ./cmd/aegisgate-platform
 
-# Production stage: minimal Debian bookworm-slim with ONNX Runtime.
+# Production stage: minimal Debian bookworm-slim.
 FROM debian:bookworm-slim
 
-# Install runtime dependencies: ca-certificates (TLS), wget (healthcheck only), libstdc++ (for ONNX).
+# Install runtime dependencies: ca-certificates (TLS), wget (healthcheck only).
 # Then purge non-essential packages to reduce attack surface (bash, perl-base, gnutls, apt).
 # apt-get upgrade pulls in security patches for base image packages.
 # Note: apt depends on libgnutls30, so apt must be purged alongside gnutls.
 # autoremove runs BEFORE apt is purged. All apt operations in one RUN to avoid
 # DS-0017 (apt-get update must be paired with apt-get install) and to minimize layers.
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
-        ca-certificates wget libstdc++6 && \
+        ca-certificates wget && \
     apt-get autoremove -y && \
     apt-get purge -y --allow-remove-essential bash perl-base \
         gnutls-bin libgnutls30 libgnutlsxx30 gnutls-doc apt && \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/* && \
     useradd -m -s /usr/sbin/nologin appuser
 
-# Copy binary, UI assets, and ONNX Runtime library
+# Copy binary and UI assets
 COPY --from=builder /aegisgate-platform /usr/local/bin/aegisgate-platform
 COPY --from=builder /build/aegisgate-platform/ui/frontend /opt/aegisgate-platform/ui/frontend
-COPY --from=builder /usr/lib/libonnxruntime.so* /usr/lib/
 
-# Create ML model directory. The ONNX model file is proprietary and not
-# included in the public repository. It should be provided at deploy time
-# via a volume mount or downloaded from a secure artifact store.
-# If the model is absent, the platform falls back to heuristic detection.
+# Create ML model directory (legacy mount point; ML is withdrawn and no model
+# is loaded — directory kept only so existing volume mounts do not break).
 RUN mkdir -p /opt/aegisgate-platform/pkg/ml/models
-RUN ln -sf /usr/lib/libonnxruntime.so /usr/lib/onnxruntime.so
 
 # Create writable data directories (audits, certs, logs)
 # /data is the single writable volume — everything else is read-only
