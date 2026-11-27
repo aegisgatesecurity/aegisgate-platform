@@ -153,17 +153,21 @@ func classifyToolDataType(toolName string) string {
 // Returns a pointer to the last ChainResult that detected a chain pattern,
 // or nil if no chain was detected. The caller checks the result to decide
 // whether to block the request (when chain blocking is enabled).
-func (p *Proxy) recordToolCalls(sessionID string, body []byte, sac *shadowAlertContext) *platformtoolauth.ChainResult {
+func (p *Proxy) recordToolCalls(sessionID string, body []byte, sac *shadowAlertContext) (chainResult *platformtoolauth.ChainResult, toolCallCount, distinctTools int) {
 	if p.chainAnalyzer == nil {
-		return nil
+		return nil, 0, 0
 	}
 
 	calls := p.toolCallExtractor.extractToolCalls(body)
-	if len(calls) == 0 {
-		return nil
+	toolCallCount = len(calls)
+	seen := make(map[string]bool, len(calls))
+	for _, c := range calls {
+		seen[c.ToolName] = true
 	}
-
-	var chainResult *platformtoolauth.ChainResult
+	distinctTools = len(seen)
+	if len(calls) == 0 {
+		return nil, toolCallCount, distinctTools
+	}
 
 	for _, call := range calls {
 		riskLevel := p.toolCallExtractor.matrix.GetRiskLevel(call.ToolName)
@@ -208,7 +212,7 @@ func (p *Proxy) recordToolCalls(sessionID string, body []byte, sac *shadowAlertC
 		}
 	}
 
-	return chainResult
+	return chainResult, toolCallCount, distinctTools
 }
 
 // ---------------------------------------------------------------------------
