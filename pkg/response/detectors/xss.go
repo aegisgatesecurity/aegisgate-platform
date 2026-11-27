@@ -25,8 +25,10 @@ import (
 // upstream scanner. This slice contains only the supplemental
 // xss_polyglot pattern; the remaining 11 are in the scanner.
 //
-// Deprecated: Use scanner.DefaultPatterns() filtered by CategoryXSS
-// instead. This slice will be removed in a future release.
+// LIVE: this slice is the supplemental pattern source for the response
+// engine — CompiledXSSPatterns feeds the xss_polyglot pattern into
+// ScanCategories (engine.go). The other 11 XSS patterns live in the
+// upstream scanner under CategoryXSS. Do not remove.
 var XSSPatterns = []PatternDef{
 	{
 		Name:        "xss_polyglot",

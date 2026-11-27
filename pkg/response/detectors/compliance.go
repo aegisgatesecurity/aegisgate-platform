@@ -19,15 +19,15 @@ package detectors
 // compatibility. The actual 35 patterns now live in the upstream
 // scanner under CategoryCompliance.
 //
-// Deprecated: Use scanner.DefaultPatterns() filtered by
-// CategoryCompliance instead. This slice will be removed in a
-// future release.
+// Intentionally empty anchor: the 35 compliance patterns live in the
+// upstream scanner under CategoryCompliance; this symbol is kept for
+// import compatibility with tests that reference it.
 var CompliancePatterns = []PatternDef{}
 
 // CompiledCompliancePatterns is retained as nil for backward
 // compatibility. Patterns are compiled in the upstream scanner.
 //
-// Deprecated: Use the upstream scanner package directly.
+// Intentionally nil anchor: patterns are compiled in the upstream scanner.
 var CompiledCompliancePatterns []compiledPattern
 
 func init() {

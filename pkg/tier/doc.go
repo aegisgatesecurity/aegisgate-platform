@@ -10,8 +10,7 @@
 //   - MITRE ATLAS and NIST AI RMF are Community-tier features (non-negotiable)
 //   - Built-in CA, i18n, SBOM tracking are Community-tier features
 //   - Community gets unlimited proxy/MCP RPM (soft-throttle policy), 7-day log retention
-//   - RateLimit() is deprecated; use RateLimitProxy()/RateLimitMCP()
-//     (see plans/TECHNICAL-DEBT.md — removal target v3.7.0, Q1 2027)
+//   - RateLimit() was removed (v3.5.0+); use RateLimitProxy()/RateLimitMCP()
 //   - Starter tier was removed in v3.5.0 (footgun: customers could buy Starter
 //     but ParseTier would reject "starter", silently falling back
 //     to Community). Developer is now the first non-Community tier.
