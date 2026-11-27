@@ -1904,6 +1904,11 @@ func main() {
 	// blocks (bridged via the metrics security-block observer).
 	wireLensCorrelation(dashMux, authMiddleware, *targetURL)
 
+	// MCP audit query API (residual set): exposes the embedded MCP
+	// server's audit log with AuditFilter semantics. 503 when the
+	// embedded MCP server is off.
+	wireMCPAuditAPI(dashMux, authMiddleware, embeddedServer)
+
 	// Anonymized metrics (Phase 3 GAP R5): opt-in privacy-preserving
 	// telemetry; fed via the same observer registry. Air-gap default:
 	// empty endpoint = nothing is ever sent.
