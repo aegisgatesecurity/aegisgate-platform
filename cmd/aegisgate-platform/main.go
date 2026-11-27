@@ -1904,6 +1904,13 @@ func main() {
 	// blocks (bridged via the metrics security-block observer).
 	wireLensCorrelation(dashMux, authMiddleware, *targetURL)
 
+	// Anonymized metrics (Phase 3 GAP R5): opt-in privacy-preserving
+	// telemetry; fed via the same observer registry. Air-gap default:
+	// empty endpoint = nothing is ever sent.
+	if c := wireAnonymizedMetrics(); c != nil {
+		defer c.Close()
+	}
+
 	// A2A Intent Signing HTTP endpoint (v3.7.0+ TODO-303).
 	// Mounted on the dashboard mux (admin port) so the
 	// sign/verify verbs are reachable for operators but

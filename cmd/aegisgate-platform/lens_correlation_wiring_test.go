@@ -53,7 +53,7 @@ func TestLensObserverBridge_FeedsCorrelationWindow(t *testing.T) {
 	// detection lands in the correlation window.
 	receiver := lenscorrelation.NewSignalReceiver()
 	domainHash := lensDomainHash("api.test-upstream.example")
-	upstreammetrics.RegisterSecurityBlockObserver(nil) // reset
+	upstreammetrics.ClearSecurityBlockObservers() // test isolation
 	upstreammetrics.RegisterSecurityBlockObserver(func(reason string) {
 		receiver.RecordProxyDetection(lenscorrelation.ProxyDetection{
 			HashedDomain: domainHash,
@@ -64,7 +64,7 @@ func TestLensObserverBridge_FeedsCorrelationWindow(t *testing.T) {
 			Direction:    "request",
 		})
 	})
-	defer upstreammetrics.RegisterSecurityBlockObserver(nil)
+	defer upstreammetrics.ClearSecurityBlockObservers()
 	upstreammetrics.RecordSecurityBlock(upstreammetrics.ReasonSecrets)
 
 	if got := receiver.GetDetectionCount(); got != 1 {

@@ -1151,7 +1151,7 @@ func SetIOCFeedLastPull(feedName string, ts float64) {
 // RecordSecurityBlock records a security block with the specified reason
 func RecordSecurityBlock(reason string) {
 	securityBlocksTotal.WithLabelValues(reason).Inc()
-	notifySecurityBlockObserver(reason)
+	notifySecurityBlockObservers(reason)
 }
 
 // RecordMonitoredBlock records a would-be block observed while running in
@@ -1160,22 +1160,42 @@ func RecordMonitoredBlock(reason string) {
 	monitoredBlocksTotal.WithLabelValues(reason).Inc()
 }
 
-// securityBlockObserver, if set, is invoked on every enforced security
-// block (after the metric is recorded). Wired by cmd/aegisgate-platform
-// to feed the Lens correlation receiver (Phase 3 GAP R3). Observer must
-// not block; it runs inline on the request path.
-var securityBlockObserver func(reason string)
+// securityBlockObservers are invoked on every enforced security block
+// (after the metric is recorded). Wired by cmd/aegisgate-platform to feed
+// the Lens correlation receiver (Phase 3 GAP R3) and the anonymized
+// metrics collector (Phase 3 GAP R5). Observers must not block; they run
+// inline on the request path. Registration is expected at startup; the
+// registry is mutex-guarded anyway for safe test registration.
+var (
+	securityBlockObserversMu sync.Mutex
+	securityBlockObservers   []func(reason string)
+)
 
-// RegisterSecurityBlockObserver sets the security-block observer.
-// Pass nil to unregister. Not concurrency-safe with respect to
-// registration itself — set once at startup.
+// RegisterSecurityBlockObserver appends a security-block observer.
+// Pass functions at startup; use ClearSecurityBlockObservers in tests.
 func RegisterSecurityBlockObserver(fn func(reason string)) {
-	securityBlockObserver = fn
+	if fn == nil {
+		return
+	}
+	securityBlockObserversMu.Lock()
+	defer securityBlockObserversMu.Unlock()
+	securityBlockObservers = append(securityBlockObservers, fn)
 }
 
-// notifySecurityBlockObserver invokes the observer if registered.
-func notifySecurityBlockObserver(reason string) {
-	if securityBlockObserver != nil {
-		securityBlockObserver(reason)
+// ClearSecurityBlockObservers removes all observers (test isolation).
+func ClearSecurityBlockObservers() {
+	securityBlockObserversMu.Lock()
+	defer securityBlockObserversMu.Unlock()
+	securityBlockObservers = nil
+}
+
+// notifySecurityBlockObservers invokes all registered observers.
+func notifySecurityBlockObservers(reason string) {
+	securityBlockObserversMu.Lock()
+	observers := make([]func(reason string), len(securityBlockObservers))
+	copy(observers, securityBlockObservers)
+	securityBlockObserversMu.Unlock()
+	for _, fn := range observers {
+		fn(reason)
 	}
 }
