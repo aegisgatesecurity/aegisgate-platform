@@ -102,14 +102,6 @@ func makeE2EToolCallRequest(id int, toolName string, args map[string]interface{}
 	}
 }
 
-// extractErrorMessage gets the message string from a JSONRPCError.
-func extractErrorMessage(resp *mcp.JSONRPCResponse) string {
-	if resp == nil || resp.Error == nil {
-		return ""
-	}
-	return resp.Error.Message
-}
-
 // makeConn creates an MCP connection with a session for the guardrail handler.
 func makeConn(sessionID, agentID string) *mcp.Connection {
 	return &mcp.Connection{

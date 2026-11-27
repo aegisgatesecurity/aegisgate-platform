@@ -320,21 +320,6 @@ func filterByLanguage(patterns []compiledPattern, lang Language) []compiledPatte
 
 // filterMatchesByLanguage filters merged-regex matches to only include
 // those whose source pattern is language-appropriate.
-func filterMatchesByLanguage(matches []Match, mc *mergedCategory, allowed []compiledPattern) []Match {
-	allowedSet := make(map[string]bool, len(allowed))
-	for _, p := range allowed {
-		allowedSet[p.Name] = true
-	}
-
-	var filtered []Match
-	for _, m := range matches {
-		if allowedSet[m.Category] {
-			filtered = append(filtered, m)
-		}
-	}
-	return filtered
-}
-
 // ---------------------------------------------------------------------
 // Merged category cache
 // ---------------------------------------------------------------------

@@ -411,7 +411,6 @@ func TestPhase2CoreService_DisableModule(t *testing.T) {
 }
 
 type failingMetricsBackend struct {
-	mockMetricsBackend
 }
 
 func (m *failingMetricsBackend) GetHealth(_ context.Context) (*HealthInfo, error) {

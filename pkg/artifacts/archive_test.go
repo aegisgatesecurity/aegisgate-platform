@@ -80,34 +80,6 @@ func createTestTarGz(t *testing.T, path string, files map[string]string) {
 	gw.Close()
 }
 
-// createTestTarBz2 creates a .tar.bz2 archive at path with the given files.
-func createTestTarBz2(t *testing.T, path string, files map[string]string) {
-	t.Helper()
-	f, err := os.Create(path)
-	if err != nil {
-		t.Fatalf("create tar.bz2 file: %v", err)
-	}
-	defer f.Close()
-
-	// bzip2 in Go stdlib only has a reader, not a writer.
-	// We'll create the tar and manually compress with a simple approach.
-	// Actually, compress/bzip2 only provides a reader. We need to
-	// use an alternative approach for testing.
-	// Since we can't write bzip2 with stdlib, we'll create the tar
-	// and then use a pipe to compress it.
-	// Actually, Go stdlib doesn't have bzip2 writer. Let's skip
-	// creating a real bz2 and test extraction with a pre-made one.
-	// Instead, we'll test the extraction function by creating a
-	// tar stream and wrapping it with bzip2 manually.
-	//
-	// For the test, we'll create a tar file and compress it ourselves
-	// using a simple bzip2 implementation. Since we can't do that
-	// with stdlib, let's test with a minimal approach.
-	//
-	// We'll use exec to call bzip2 if available, otherwise skip.
-	t.Skip("bzip2 writer not available in Go stdlib; extraction tested via reader path")
-}
-
 // ---------------------------------------------------------------------
 // IsArchive / DetectArchiveType tests
 // ---------------------------------------------------------------------

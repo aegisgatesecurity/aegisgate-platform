@@ -33,21 +33,6 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/license"
 )
 
-// withCert injects mTLS state into a request (same package access).
-// Preserves the existing body (readSeekCloser) if already set.
-func withCert(r *http.Request, commonName string) *http.Request {
-	if commonName == "" {
-		return r
-	}
-	oldBody := r.Body
-	cert := &x509.Certificate{Subject: pkix.Name{CommonName: commonName}}
-	r.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{cert}}
-	if oldBody != nil {
-		r.Body = oldBody
-	}
-	return r
-}
-
 // readSeekCloser wraps a bytes.Buffer to allow multiple reads
 // (needed because IntegrityVerifier consumes the body on each request).
 type readSeekCloser struct {
@@ -108,13 +93,6 @@ func testEchoHandler(w http.ResponseWriter, r *http.Request) {
 		a2aErrorResponse(w, A2A_ERR_INTERNAL, "failed to write response", http.StatusInternalServerError)
 		return
 	}
-}
-
-// recordResponse captures status + body for assertions.
-func recordResponse(h http.Handler, r *http.Request) (*httptest.ResponseRecorder, *http.Request) {
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, r)
-	return w, r
 }
 
 // assertJSONField checks a JSON response field (call BEFORE assertCode).

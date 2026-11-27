@@ -22,7 +22,6 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -109,34 +108,13 @@ func runStatusSubcommand(licenseMgr *license.Manager, mode string, args []string
 // dashMux.HandleFunc calls); this handler is reserved for a v0.2
 // refactor that unifies all posture routes in one place.
 //
-//nolint:unused // reserved for v0.2
-func handlePostureAPI(licenseMgr *license.Manager, mode string) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		report, err := runPostureCheck(licenseMgr, mode)
-		if err != nil {
-			http.Error(w, "posture check failed: "+err.Error(), http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		data, err := posture.FormatJSON(report)
-		if err != nil {
-			http.Error(w, "json encoding failed: "+err.Error(), http.StatusInternalServerError)
-			return
-		}
-		writeBytes(w, data)
-	})
-}
-
 // runPostureCheck is a shared helper used by both the API handler
 // and the CLI subcommand. Centralizing it here keeps the timeout
 // and dependency wiring consistent across both surfaces. The
 // current main.go calls Checker.Check directly; this helper is
 // reserved for a v0.2 refactor that unifies the two entry points.
 //
+//nolint:unused // reserved for v0.2
 //nolint:unused // reserved for v0.2
 func runPostureCheck(licenseMgr *license.Manager, mode string) (*posture.Report, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

@@ -13,7 +13,7 @@
 //     pattern (custom patterns registered via AddPattern/CompilePattern or
 //     a custom Config.Patterns list). Findings are merged and sorted by
 //     position; engine matches are never duplicated.
-//   - The pre-delegation 303-pattern table survives as legacyPatterns()
+//   - The pre-delegation 303-pattern table was purged in the sanitize pass (2026-11-27); the engine is the single source.
 //     (deprecated, not used by DefaultConfig) per the withdrawal precedent:
 //     hard-disable, don't rip out. Purge decision deferred to the sanitize
 //     pass after parity tests prove coverage.

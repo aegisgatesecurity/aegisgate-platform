@@ -75,16 +75,6 @@ func containsArtifact(arts []Artifact, relPath string) bool {
 	return false
 }
 
-// containsSkipped checks if a skipped artifact with the given relative path exists.
-func containsSkipped(skipped []Artifact, relPath string) bool {
-	for _, a := range skipped {
-		if a.Path == relPath {
-			return true
-		}
-	}
-	return false
-}
-
 // findArtifact returns the artifact with the given relative path, or nil.
 func findArtifact(arts []Artifact, relPath string) *Artifact {
 	for i := range arts {

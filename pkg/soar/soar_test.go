@@ -16,29 +16,6 @@ import (
 	"time"
 )
 
-func newTestManager(endpoints map[Platform]string) (*Manager, map[Platform]*httptest.Server) {
-	servers := make(map[Platform]*httptest.Server)
-	configs := []PlatformConfig{}
-
-	for platform, _ := range endpoints {
-		// Placeholder; servers are set per-test
-		_ = platform
-	}
-
-	cfg := Config{
-		Global: GlobalConfig{
-			AppName:       "aegisgate-test",
-			Environment:   "test",
-			MaxRetries:    2,
-			RetryInterval: 10 * time.Millisecond,
-		},
-		Platforms: configs,
-	}
-
-	mgr := NewManager(cfg, nil)
-	return mgr, servers
-}
-
 func testIncident() *Incident {
 	return &Incident{
 		ID:              "INC-001",

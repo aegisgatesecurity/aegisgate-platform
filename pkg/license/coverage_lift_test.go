@@ -185,7 +185,6 @@ type mockPgCache struct {
 	mu     sync.Mutex
 	store  map[string]*ValidationResult
 	closed bool
-	getErr error
 	setErr error // if set, Set() returns this error
 }
 

@@ -8,51 +8,10 @@
 package compliance
 
 import (
-	"context"
 	"testing"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/tier"
-	"github.com/aegisgatesecurity/aegisgate/pkg/compliance/common"
 )
-
-// mockMCPFramework implements common.Framework for testing
-type mockMCPFramework struct {
-	id         string
-	name       string
-	enabled    bool
-	shouldFail bool
-	returnErr  error
-	returnFind []common.Finding
-}
-
-func (m *mockMCPFramework) GetName() string        { return m.name }
-func (m *mockMCPFramework) GetVersion() string     { return "1.0" }
-func (m *mockMCPFramework) GetDescription() string { return "test" }
-func (m *mockMCPFramework) Check(_ context.Context, _ common.CheckInput) (*common.CheckResult, error) {
-	if m.shouldFail {
-		return nil, m.returnErr
-	}
-	return &common.CheckResult{Findings: m.returnFind}, nil
-}
-func (m *mockMCPFramework) CheckRequest(_ context.Context, _ *common.HTTPRequest) ([]common.Finding, error) {
-	if m.shouldFail {
-		return nil, m.returnErr
-	}
-	return nil, nil
-}
-func (m *mockMCPFramework) CheckResponse(_ context.Context, _ *common.HTTPResponse) ([]common.Finding, error) {
-	if m.shouldFail {
-		return nil, m.returnErr
-	}
-	return nil, nil
-}
-func (m *mockMCPFramework) Configure(_ map[string]interface{}) error { return nil }
-func (m *mockMCPFramework) IsEnabled() bool                          { return m.enabled }
-func (m *mockMCPFramework) Enable()                                  { m.enabled = true }
-func (m *mockMCPFramework) Disable()                                 { m.enabled = false }
-func (m *mockMCPFramework) GetFrameworkID() string                   { return m.id }
-func (m *mockMCPFramework) GetPatternCount() int                     { return 0 }
-func (m *mockMCPFramework) GetSeverityLevels() []common.Severity     { return nil }
 
 // =========================================================================
 // MCPTierAwareCompliance Check Tests

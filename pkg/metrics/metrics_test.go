@@ -7,13 +7,6 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-// testRegistry creates a fresh isolated registry for each test.
-// This prevents metric registration conflicts between tests.
-func testRegistry() *Registry {
-	reg := NewRegistry()
-	return reg
-}
-
 // --------------------------------------------------------------------------
 // Metric name constants
 // --------------------------------------------------------------------------

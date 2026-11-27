@@ -9,11 +9,9 @@
 package compliance
 
 import (
-	"context"
 	"testing"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/tier"
-	"github.com/aegisgatesecurity/aegisgate/pkg/compliance/common"
 )
 
 func TestMCPTierAwareCompliance_Check_Cancelled(t *testing.T) {
@@ -244,29 +242,3 @@ func TestExportFindings_HTML(t *testing.T) {
 // ---------------------------------------------------------------------------
 // Mock framework
 // ---------------------------------------------------------------------------
-
-type coverageMockFW struct {
-	id      string
-	name    string
-	enabled bool
-}
-
-func (m *coverageMockFW) GetFrameworkID() string                        { return m.id }
-func (m *coverageMockFW) GetName() string                               { return m.name }
-func (m *coverageMockFW) GetDescription() string                        { return "coverage mock" }
-func (m *coverageMockFW) GetVersion() string                            { return "1.0" }
-func (m *coverageMockFW) IsEnabled() bool                               { return m.enabled }
-func (m *coverageMockFW) Enable()                                       { m.enabled = true }
-func (m *coverageMockFW) Disable()                                      { m.enabled = false }
-func (m *coverageMockFW) GetPatternCount() int                          { return 0 }
-func (m *coverageMockFW) GetSeverityLevels() []common.Severity          { return nil }
-func (m *coverageMockFW) Configure(config map[string]interface{}) error { return nil }
-func (m *coverageMockFW) Check(ctx context.Context, input common.CheckInput) (*common.CheckResult, error) {
-	return &common.CheckResult{Framework: m.id, Passed: true}, nil
-}
-func (m *coverageMockFW) CheckRequest(ctx context.Context, req *common.HTTPRequest) ([]common.Finding, error) {
-	return []common.Finding{}, nil
-}
-func (m *coverageMockFW) CheckResponse(ctx context.Context, resp *common.HTTPResponse) ([]common.Finding, error) {
-	return []common.Finding{}, nil
-}

@@ -18,7 +18,6 @@ package main
 //lint:file-ignore SA1019 U1000 -- D25 cleanup: elliptic deprecations + unused, deferred to Path B (Sprint 19+). See plans/TECHNICAL-DEBT.md.
 
 import (
-	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -367,11 +366,6 @@ func stripEvidenceSubcommand(argv []string) []string {
 // with a timeout). The current CLI path does not need it because builds
 // are fast (< 1s) and the flag library handles interruption.
 //
-//nolint:unused // reserved for v0.2
-func contextWithTimeout() (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), 30*time.Second)
-}
-
 // init wires the evidence subcommand detection hook. Runs BEFORE
 // main() and BEFORE flag.Parse() consumes the args. The subcommand
 // only needs the license manager (for the LicenseBlock snapshot);
@@ -379,6 +373,8 @@ func contextWithTimeout() (context.Context, context.CancelFunc) {
 //
 // This mirrors the pattern in posture_subcommand.go and is the
 // stdlib-flag idiom for subcommand parsing in a single-binary CLI.
+//
+//nolint:unused // reserved for v0.2
 func init() {
 	if isEvidenceSubcommand(os.Args[1:]) {
 		args := stripEvidenceSubcommand(os.Args[1:])

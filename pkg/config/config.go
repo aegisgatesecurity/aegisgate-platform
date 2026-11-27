@@ -159,9 +159,6 @@ func Default() *Config {
 // Loading
 // ---------------------------------------------------------------------
 
-// configFileName is the configuration file name.
-const configFileName = ".aegisgate.yml"
-
 // altConfigFileNames are alternative config file names checked in order.
 var altConfigFileNames = []string{
 	".aegisgate.yml",

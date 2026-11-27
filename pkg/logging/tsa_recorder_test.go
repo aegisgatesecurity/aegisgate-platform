@@ -42,12 +42,6 @@ func (m *mockSigner) Endpoints() []string {
 	return m.endpoints
 }
 
-func (m *mockSigner) getCalls() int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.calls
-}
-
 type mockTSAError struct {
 	msg string
 }

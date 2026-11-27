@@ -14,12 +14,7 @@ import (
 )
 
 // Role constants for testing
-var (
-	testRoleAdmin    = "admin"
-	testRoleOperator = "operator"
-	testRoleViewer   = "viewer"
-	testRoleService  = "service"
-)
+var ()
 
 // =============================================================================
 // Middleware Tests
