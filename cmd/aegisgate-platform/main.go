@@ -1024,6 +1024,7 @@ func main() {
 		MLHighConfidenceThreshold:      cfg.Security.MLHighConfidenceThreshold,
 		MLModelPath:                    cfg.Security.MLModelPath,
 		ChainBlockingEnabled:           cfg.Security.ChainBlockingEnabled,
+		EnforcementMode:                cfg.Security.EnforcementMode,
 		OnRateLimited: func(client string) {
 			metrics.RecordRateLimitHit(metrics.ServiceProxy, client)
 		},
@@ -1375,6 +1376,11 @@ func main() {
 		}
 		proxyReady <- nil
 		log.Printf("AegisGate proxy listening on :%d -> %s", *proxyPort, *targetURL)
+		em := cfg.Security.EnforcementMode
+		if em == "" {
+			em = "block"
+		}
+		log.Printf("[ENFORCEMENT] proxy enforcement mode: %s (monitor = shadow: scan + log would-be blocks, never block requests; set AEGISGATE_ENFORCEMENT_MODE or security.enforcement_mode)", em)
 		if err := proxyHTTPServer.Serve(proxyListener); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("AegisGate proxy server error: %v", err)
 		}
