@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/attestation"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/auditcrypto"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/correlation"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/incident"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
@@ -83,8 +84,9 @@ func DefaultConfig() Config {
 type Manager struct {
 	cfg              Config
 	platformTier     tier.Tier
-	storage          opsec.StorageBackend // file or postgres backend
-	fileStorage      *opsec.FileStorageBackend
+	storage          opsec.StorageBackend              // file, encrypted-file or postgres backend
+	fileStorage      *opsec.FileStorageBackend         // nil when encrypted or postgres
+	encryptedStorage *auditcrypto.EncryptedFileBackend // non-nil when at-rest encryption is on
 	pgStorage        *postgresStorageBackend
 	pgStore          *ioc.PostgresStore // nil for file-based persistence
 	auditLog         *opsec.ComplianceAuditLog
@@ -129,10 +131,37 @@ func New(platformTier tier.Tier, cfg Config) (*Manager, error) {
 		return nil, fmt.Errorf("failed to create audit directory %s: %w", cfg.AuditDir, err)
 	}
 
-	// Create the file storage backend (uses injection variable for testability)
-	storage, err := newFileStorageBackend(cfg.AuditDir, cfg.MaxFileSize)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create file storage backend: %w", err)
+	// Audit at-rest encryption (Phase 3 GAP R4): opt-in via
+	// AEGISGATE_AUDIT_ENCRYPTION_PASSPHRASE(_FILE). When enabled, the
+	// encrypted file backend replaces the plaintext one — the
+	// ComplianceAuditLog (hash chain, retention, compliance mapping)
+	// is unchanged; only the at-rest layer switches to ciphertext.
+	var storage opsec.StorageBackend
+	var encryptedBackend *auditcrypto.EncryptedFileBackend
+	var fileBackend *opsec.FileStorageBackend
+	if pass, perr := auditcrypto.LoadablePassphrase(); perr != nil {
+		return nil, fmt.Errorf("audit encryption: %w", perr)
+	} else if pass != "" {
+		eb, err := auditcrypto.NewEncryptedFileBackend(cfg.AuditDir, pass, cfg.MaxFileSize)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create encrypted file storage backend: %w", err)
+		}
+		// Re-load any previously persisted entries so restarts keep history.
+		if err := eb.Load(eb.LogPath(), pass); err != nil {
+			eb.Close()
+			return nil, fmt.Errorf("failed to load encrypted audit log: %w", err)
+		}
+		encryptedBackend = eb
+		storage = eb
+		log.Printf("Persistence: audit at-rest encryption ENABLED (xchacha20-poly1305, pbkdf2-600k)")
+	} else {
+		// Create the file storage backend (uses injection variable for testability)
+		plaintextBackend, err := newFileStorageBackend(cfg.AuditDir, cfg.MaxFileSize)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create file storage backend: %w", err)
+		}
+		storage = plaintextBackend
+		fileBackend = plaintextBackend
 	}
 
 	// Map tier retention days → opsec RetentionPeriod
@@ -147,12 +176,13 @@ func New(platformTier tier.Tier, cfg Config) (*Manager, error) {
 	})
 
 	return &Manager{
-		cfg:          cfg,
-		platformTier: platformTier,
-		storage:      storage,
-		fileStorage:  storage,
-		auditLog:     auditLog,
-		done:         make(chan struct{}),
+		cfg:              cfg,
+		platformTier:     platformTier,
+		storage:          storage,
+		fileStorage:      fileBackend,
+		encryptedStorage: encryptedBackend,
+		auditLog:         auditLog,
+		done:             make(chan struct{}),
 	}, nil
 }
 
@@ -287,6 +317,10 @@ func (m *Manager) Close() error {
 	} else if m.fileStorage != nil {
 		if err := closeStorage(m.fileStorage); err != nil {
 			return fmt.Errorf("failed to close storage backend: %w", err)
+		}
+	} else if m.encryptedStorage != nil {
+		if err := m.encryptedStorage.Close(); err != nil {
+			return fmt.Errorf("failed to close encrypted storage backend: %w", err)
 		}
 	}
 
