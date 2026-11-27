@@ -326,11 +326,6 @@ func (s *Scheduler) runAssessment() (*AssessmentResult, error) {
 		return nil, fmt.Errorf("scheduler: create runner: %w", err)
 	}
 
-	// Close ML detector if present.
-	if runner.mlDetector != nil {
-		defer runner.mlDetector.Close()
-	}
-
 	result, err := runner.Run()
 	if err != nil {
 		return nil, fmt.Errorf("scheduler: run assessment: %w", err)

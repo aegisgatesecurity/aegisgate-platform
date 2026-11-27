@@ -85,9 +85,6 @@ func (h *AssessmentHTTPHandler) handleRun(w http.ResponseWriter, r *http.Request
 		jsonError(w, fmt.Sprintf("create runner: %v", err), http.StatusInternalServerError)
 		return
 	}
-	if runner.mlDetector != nil {
-		defer runner.mlDetector.Close()
-	}
 
 	result, err := runner.Run()
 	if err != nil {

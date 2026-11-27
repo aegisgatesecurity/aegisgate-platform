@@ -2,7 +2,8 @@
 // AegisGate Platform — Posture Assessment Module
 // ML-Enabled Tests (requires CGO + ONNX model)
 
-//go:build cgo
+//go:build aegisgate_ml && cgo
+// +build aegisgate_ml,cgo
 
 package assessment
 

@@ -7,8 +7,6 @@
 // Supports:
 //   - Ignore paths (glob patterns)
 //   - File extension filters
-//   - Severity thresholds
-//   - ML toggle and threshold
 //   - Output format selection
 //   - Max file size
 //   - Max findings per file
@@ -57,13 +55,6 @@ type Config struct {
 	// Default: low (report all).
 	MinSeverity string `yaml:"min_severity"`
 
-	// EnableML controls whether ML threat detection is used.
-	EnableML bool `yaml:"enable_ml"`
-
-	// MLThreshold is the minimum ML score to report.
-	// If 0, uses the detector's calibrated default.
-	MLThreshold float64 `yaml:"ml_threshold"`
-
 	// MaxFindingsPerFile limits findings per file.
 	// 0 = unlimited.
 	MaxFindingsPerFile int `yaml:"max_findings_per_file"`
@@ -75,10 +66,6 @@ type Config struct {
 
 	// ColorOutput controls ANSI color in text output.
 	ColorOutput bool `yaml:"color_output"`
-
-	// ModelPath is the path to the ONNX model file.
-	// If empty, uses the default path.
-	ModelPath string `yaml:"model_path"`
 
 	// BaselinePath is the path to a baseline file for suppressing
 	// known/accepted findings. If empty, no baseline is used.
@@ -152,12 +139,9 @@ func Default() *Config {
 		MaxFileSize:        10 * 1024 * 1024, // 10 MB
 		FollowSymlinks:     false,
 		MinSeverity:        "low",
-		EnableML:           true,
-		MLThreshold:        0.50,
 		MaxFindingsPerFile: 0, // unlimited
 		OutputFormat:       "text",
 		ColorOutput:        true,
-		ModelPath:          "",
 		BaselinePath:       "",
 		CacheEnabled:       false,
 		CacheDir:           "",
@@ -270,11 +254,6 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("invalid output_format: %s (must be sarif, json, jsonl, text, html, pr-comment, github-actions, or sbom)", display)
 	}
 
-	// Validate ML threshold.
-	if c.MLThreshold < 0 || c.MLThreshold > 1 {
-		return fmt.Errorf("invalid ml_threshold: %f (must be between 0 and 1)", c.MLThreshold)
-	}
-
 	// Validate max file size.
 	if c.MaxFileSize < 0 {
 		return fmt.Errorf("invalid max_file_size: %d (must be >= 0)", c.MaxFileSize)
@@ -341,8 +320,6 @@ func (c *Config) ToWalkOptions(root string) platformartifacts.WalkOptions {
 // it has no options-carrying Scanner construct. Callers consume these
 // values when invoking the scanner directly.
 type ScanOptions struct {
-	EnableML           bool    // withdrawn: parsed but inert
-	MLThreshold        float64 // withdrawn: parsed but inert
 	MinSeverity        platformdetectors.Severity
 	MaxFindingsPerFile int
 	DisableRules       []string
@@ -352,8 +329,6 @@ type ScanOptions struct {
 // ToScanOptions converts the config to scanner options.
 func (c *Config) ToScanOptions() ScanOptions {
 	return ScanOptions{
-		EnableML:           c.EnableML,
-		MLThreshold:        c.MLThreshold,
 		MinSeverity:        parseSeverity(c.MinSeverity),
 		MaxFindingsPerFile: c.MaxFindingsPerFile,
 		DisableRules:       c.DisableRules,
@@ -538,14 +513,6 @@ func parseYAML(data []byte, cfg *Config) error {
 			cfg.FollowSymlinks = parseBool(value)
 		case "min_severity":
 			cfg.MinSeverity = value
-		case "enable_ml":
-			cfg.EnableML = parseBool(value)
-		case "ml_threshold":
-			n, err := parseFloat64(value)
-			if err != nil {
-				return fmt.Errorf("invalid ml_threshold value: %s", value)
-			}
-			cfg.MLThreshold = n
 		case "max_findings_per_file":
 			n, err := parseInt(value)
 			if err != nil {
@@ -556,8 +523,6 @@ func parseYAML(data []byte, cfg *Config) error {
 			cfg.OutputFormat = value
 		case "color_output":
 			cfg.ColorOutput = parseBool(value)
-		case "model_path":
-			cfg.ModelPath = value
 		case "baseline_path":
 			cfg.BaselinePath = value
 		case "cache_enabled":

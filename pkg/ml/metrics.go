@@ -19,6 +19,9 @@
 // Pattern matches pkg/compliance/api.go (raw net/http, ServeHTTP, JSON).
 // =========================================================================
 
+//go:build aegisgate_ml
+// +build aegisgate_ml
+
 package ml
 
 import (

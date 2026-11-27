@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//go:build cgo
-// +build cgo
+
+//go:build aegisgate_ml && cgo
+// +build aegisgate_ml,cgo
 
 package proxy
 

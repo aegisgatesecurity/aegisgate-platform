@@ -3,6 +3,9 @@
 // A/B Testing Module - Tests
 // =========================================================================
 
+//go:build aegisgate_ml
+// +build aegisgate_ml
+
 package ml_test
 
 import (

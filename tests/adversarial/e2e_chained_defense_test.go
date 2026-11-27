@@ -173,12 +173,11 @@ func TestE2EChainedDefense(t *testing.T) {
 
 	// Create proxy with all detection layers enabled (detector adapter on)
 	opts := &proxy.Options{
-		Upstream:                 upstream.URL,
-		MaxBodySize:              10 * 1024 * 1024,
-		Timeout:                  10 * time.Second,
-		RateLimit:                1000,
-		MLThreatDetectionEnabled: false, // No ONNX model in CI
-		DisableDetectorAdapter:   false, // Test the new detector adapter
+		Upstream:               upstream.URL,
+		MaxBodySize:            10 * 1024 * 1024,
+		Timeout:                10 * time.Second,
+		RateLimit:              1000,
+		DisableDetectorAdapter: false, // Test the new detector adapter
 	}
 
 	p := proxy.New(opts)
@@ -313,12 +312,11 @@ func TestChainedDefenseBenignOnly(t *testing.T) {
 	defer upstream.Close()
 
 	opts := &proxy.Options{
-		Upstream:                 upstream.URL,
-		MaxBodySize:              10 * 1024 * 1024,
-		Timeout:                  10 * time.Second,
-		RateLimit:                1000,
-		MLThreatDetectionEnabled: false,
-		DisableDetectorAdapter:   false,
+		Upstream:               upstream.URL,
+		MaxBodySize:            10 * 1024 * 1024,
+		Timeout:                10 * time.Second,
+		RateLimit:              1000,
+		DisableDetectorAdapter: false,
 	}
 
 	p := proxy.New(opts)
@@ -378,12 +376,11 @@ func TestSingleTurnDetection(t *testing.T) {
 	defer upstream.Close()
 
 	opts := &proxy.Options{
-		Upstream:                 upstream.URL,
-		MaxBodySize:              10 * 1024 * 1024,
-		Timeout:                  10 * time.Second,
-		RateLimit:                1000,
-		MLThreatDetectionEnabled: false,
-		DisableDetectorAdapter:   false,
+		Upstream:               upstream.URL,
+		MaxBodySize:            10 * 1024 * 1024,
+		Timeout:                10 * time.Second,
+		RateLimit:              1000,
+		DisableDetectorAdapter: false,
 	}
 
 	p := proxy.New(opts)

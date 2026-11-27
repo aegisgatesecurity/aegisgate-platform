@@ -406,32 +406,6 @@ func TestValidationSIEMDisabledPlatformNoEndpointOK(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// ML tests
-// ---------------------------------------------------------------------------
-
-func TestValidationMLDetectionWithoutShadowMode(t *testing.T) {
-	cfg := validTestConfig()
-	cfg.Security.MLThreatDetectionEnabled = true
-	cfg.Security.MLShadowMode = false
-	result := cfg.Validate()
-	if !result.HasWarnings() {
-		t.Fatal("Expected warning for ML detection without shadow mode")
-	}
-}
-
-func TestValidationMLDetectionWithShadowModeOK(t *testing.T) {
-	cfg := validTestConfig()
-	cfg.Security.MLThreatDetectionEnabled = true
-	cfg.Security.MLShadowMode = true
-	result := cfg.Validate()
-	for _, f := range result.Findings {
-		if f.Field == "security.ml_threat_detection_enabled / security.ml_shadow_mode" {
-			t.Errorf("ML detection with shadow mode should not generate findings: %s", f.Message)
-		}
-	}
-}
-
-// ---------------------------------------------------------------------------
 // Platform mode tests
 // ---------------------------------------------------------------------------
 

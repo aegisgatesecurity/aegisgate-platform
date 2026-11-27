@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-//go:build cgo
-// +build cgo
 
 // =========================================================================
 // AegisGate Platform - DeBERTa-v3-base ONNX Threat Detector
@@ -17,6 +15,9 @@
 // inference path based on which model was loaded.
 //
 // =========================================================================
+
+//go:build cgo && aegisgate_ml
+// +build cgo,aegisgate_ml
 
 package ml
 

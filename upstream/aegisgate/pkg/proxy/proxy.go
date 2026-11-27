@@ -24,7 +24,6 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -44,7 +43,6 @@ import (
 	platformaibom "github.com/aegisgatesecurity/aegisgate-platform/pkg/aibom"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/anomaly"
 	platformanomaly "github.com/aegisgatesecurity/aegisgate-platform/pkg/auth"
-	platformml "github.com/aegisgatesecurity/aegisgate-platform/pkg/ml"
 	platformtoolauth "github.com/aegisgatesecurity/aegisgate-platform/pkg/toolauth"
 )
 
@@ -69,50 +67,11 @@ type Options struct {
 	HTTP3           *HTTP3Config // HTTP/3 configuration
 	CircuitBreaker  *resilience.CircuitBreakerConfig
 
-	// ML Configuration - Integrated in v0.41.0
-	EnableMLDetection              bool
-	MLSensitivity                  string
-	MLBlockOnCriticalSeverity      bool
-	MLBlockOnHighSeverity          bool
-	MLMinScoreToBlock              float64
-	MLSampleRate                   int
-	MLExcludedPaths                []string
-	MLExcludedMethods              []string
 	EnablePromptInjectionDetection bool
 	PromptInjectionSensitivity     int
 	EnableContentAnalysis          bool
 	EnableBehavioralAnalysis       bool
 	OnRateLimited                  func(client string) // Callback when rate limit is hit
-
-	// ML Threat Detector (neural network) feature flags
-	// MLThreatDetectionEnabled: true by default after 7-day shadow validation
-	// (0% FPR, 99.57% TPR across 8.5M requests). When false, Detect() returns
-	// zero-score results.
-	MLThreatDetectionEnabled bool
-	// MLShadowMode: false by default (L3 blocks). In shadow mode, the detector
-	// logs predictions but never blocks traffic. P4/DIST2-5 remain alert-only
-	// regardless of this flag (controlled by BlockOnAlert=false).
-	MLShadowMode bool
-	// MLThreshold is the score above which content is classified as adversarial.
-	// Default: 0.5 (calibrated on retrained model with 0% FPR).
-	MLThreshold float64
-	// MLResponseThreshold is the minimum L3 score for response-side blocking.
-	// Higher than MLThreshold to reduce FPs on legitimate LLM responses that
-	// naturally contain security terminology. Default: 0.80.
-	MLResponseThreshold float64
-	// MLHighConfidenceThreshold is the L3 score at or above which a
-	// request-side block is issued WITHOUT L1/L2 corroboration (Tier 1 solo
-	// block). Scores below it block only when >= MLThreshold AND corroborated
-	// by Medium+ L1/L2 findings (Tier 2). Default: 0.95.
-	MLHighConfidenceThreshold float64
-	// MLModelPath is the path to the ONNX model file. If empty, uses default.
-	MLModelPath string
-	// MLVocabPath is the path to the byte-level BPE vocabulary (vocab.json)
-	// for the RoBERTa threat model's tokenizer. If empty, uses default.
-	MLVocabPath string
-	// MLMergesPath is the path to the BPE merge rules (merges.txt) for the
-	// RoBERTa threat model's tokenizer. If empty, uses default.
-	MLMergesPath string
 
 	// DisableDetectorAdapter controls the vendored scanner detector adapter
 	// (514 patterns across 21 categories). Default: enabled. Set to true to
@@ -179,7 +138,6 @@ type Proxy struct {
 	circuitBreaker *resilience.CircuitBreaker
 
 	// ML Anomaly Detection - v0.41.0
-	mlMiddleware *MLMiddleware
 
 	// Multi-turn Attack Detection - P3.6
 	multiTurn *MultiTurnMiddleware
@@ -199,7 +157,6 @@ type Proxy struct {
 	// L3 neural threat detector (platform ML package). Routes to the
 	// RoBERTa-base transformer when a RoBERTa model is loaded (v3), with
 	// the hash-pinned char-level CNN as legacy fallback.
-	threatDetector *platformml.ThreatDetector
 
 	// Response Guard — 7-layer response scanning (PII, secrets, XSS,
 	// compliance, token limits, toxicity, hallucination).
@@ -245,13 +202,10 @@ type Proxy struct {
 	// Evasion detection — detects encoding/splitting/obfuscation/semantic
 	// evasion techniques. Pure regex, no training data (outside ML withdrawal).
 	// Non-blocking: logs detections, does not block traffic.
-	evasionDetector *platformml.EvasionDetector
 
 	// Drift monitoring — PSI and KL divergence for input distribution shift.
 	// Pure statistical, no training data (outside ML withdrawal).
 	// Background goroutine logs significant/major drift alerts.
-	driftMonitor     *platformml.DriftMonitor
-	driftMonitorDone chan struct{}
 
 	// v4.5.1+ Phase 1: IOC→Detection feedback loop.
 	// When set, the proxy checks each detection fingerprint against
@@ -356,32 +310,6 @@ func New(opts *Options) *Proxy {
 		complianceManager: compManager,
 	}
 
-	// Initialize ML Middleware if enabled
-	if opts.EnableMLDetection {
-		mlConfig := &MLMiddlewareConfig{
-			Enabled:                 opts.EnableMLDetection,
-			Sensitivity:             opts.MLSensitivity,
-			BlockOnCriticalSeverity: opts.MLBlockOnCriticalSeverity,
-			BlockOnHighSeverity:     opts.MLBlockOnHighSeverity,
-			MinScoreToBlock:         opts.MLMinScoreToBlock,
-			SampleRate:              opts.MLSampleRate,
-			ExcludedPaths:           opts.MLExcludedPaths,
-			ExcludedMethods:         opts.MLExcludedMethods,
-			LogAllAnomalies:         true,
-		}
-
-		mlMiddleware, err := NewMLMiddleware(mlConfig)
-		if err != nil {
-			slog.Error("Failed to create ML middleware", "error", err)
-		} else {
-			p.mlMiddleware = mlMiddleware
-			slog.Info("ML anomaly detection enabled",
-				"sensitivity", opts.MLSensitivity,
-				"sample_rate", opts.MLSampleRate,
-			)
-		}
-	}
-
 	// Initialize multi-turn attack detection
 	p.multiTurn = NewMultiTurnMiddleware(DefaultMultiTurnMiddlewareConfig())
 
@@ -401,19 +329,6 @@ func New(opts *Options) *Proxy {
 	// L3 ML blocking enabled after 7-day shadow validation:
 	// 0% FPR, 99.57% TPR across 8.5M requests (50→10K VUs stress test).
 	// Uses the platform ML package: Detect()/DetectAll() route to the
-	// RoBERTa-base transformer (L3-A) when a RoBERTa model is loaded,
-	// falling back to DeBERTa and the char-level CNN as earlier variants.
-	tdCfg := platformml.DefaultDetectorConfig()
-	tdCfg.Enabled = p.options.MLThreatDetectionEnabled
-	tdCfg.ShadowMode = p.options.MLShadowMode
-	// Use configured threshold, default to 0.50 (Tier 2 corroboration level;
-	// the Tier 1 solo-block threshold 0.95 is fixed in the request handler)
-	if p.options.MLThreshold > 0 {
-		tdCfg.Threshold = p.options.MLThreshold
-	} else {
-		tdCfg.Threshold = 0.50
-	}
-	p.threatDetector = platformml.NewThreatDetector(tdCfg)
 
 	// Initialize Response Guard for response-side scanning.
 	// Adds PII, secret, XSS, compliance, token-limit, toxicity, and
@@ -461,21 +376,6 @@ func New(opts *Options) *Proxy {
 		slog.Info("Behavioral analysis enabled (alert-only)")
 	}
 
-	// Evasion detection — detects encoding/splitting/obfuscation/semantic
-	// evasion techniques. Pure regex, no training data. Non-blocking.
-	// Always on: lightweight regex, zero false-positive risk (alert-only).
-	p.evasionDetector = platformml.NewEvasionDetector()
-	slog.Info("Evasion detector enabled (alert-only)")
-
-	// Drift monitoring — PSI and KL divergence for input distribution shift.
-	// Pure statistical, no training data. Non-blocking (alert-only).
-	// Background goroutine periodically checks drift and logs warnings.
-	// Baselines must be set via API for meaningful drift detection.
-	p.driftMonitor = platformml.NewDriftMonitor(platformml.DefaultDriftMonitorConfig())
-	p.driftMonitorDone = make(chan struct{})
-	go p.runDriftMonitor()
-	slog.Info("Drift monitor enabled (background, alert-only)")
-
 	// Initialize cleanup channel for P2/P4 maintenance
 	p.v450CleanupDone = make(chan struct{})
 
@@ -486,66 +386,6 @@ func New(opts *Options) *Proxy {
 	// Primary: RoBERTa-base transformer (L3-A) with byte-level BPE tokenizer.
 	// Fallback: legacy hash-pinned char-level CNN (v22b) for deployments that
 	// have not yet shipped the RoBERTa artifacts. If both fail, heuristic-only.
-	// Priority: MLModelPath option > AEGISGATE_ML_MODEL_PATH env > default path
-	modelPath := p.options.MLModelPath
-	if modelPath == "" {
-		modelPath = os.Getenv("AEGISGATE_ML_MODEL_PATH")
-	}
-	if modelPath == "" {
-		modelPath = "/opt/aegisgate-platform/models/roberta_v3_threat.onnx"
-	}
-	// Byte-level BPE vocabulary for the RoBERTa tokenizer.
-	// Priority: MLVocabPath option > AEGISGATE_ML_VOCAB_PATH env > default path
-	vocabPath := p.options.MLVocabPath
-	if vocabPath == "" {
-		vocabPath = os.Getenv("AEGISGATE_ML_VOCAB_PATH")
-	}
-	if vocabPath == "" {
-		vocabPath = "/opt/aegisgate-platform/models/roberta_vocab.json"
-	}
-	// BPE merge rules for the RoBERTa tokenizer.
-	// Priority: MLMergesPath option > AEGISGATE_ML_MERGES_PATH env > default path
-	mergesPath := p.options.MLMergesPath
-	if mergesPath == "" {
-		mergesPath = os.Getenv("AEGISGATE_ML_MERGES_PATH")
-	}
-	if mergesPath == "" {
-		mergesPath = "/opt/aegisgate-platform/models/roberta_merges.txt"
-	}
-	if err := p.threatDetector.LoadModelRoBERTa(modelPath, vocabPath, mergesPath); err != nil {
-		// RoBERTa unavailable (missing artifacts or non-RoBERTa model file) —
-		// fall back to the hash-pinned legacy CNN model when the file matches.
-		if err2 := p.threatDetector.LoadModel(modelPath); err2 != nil {
-			slog.Warn("Failed to load threat models, using heuristic fallback",
-				"roberta_error", err,
-				"legacy_error", err2,
-				"path", modelPath,
-				"vocab", vocabPath,
-				"merges", mergesPath,
-			)
-		} else {
-			slog.Info("Legacy CNN threat model loaded (RoBERTa unavailable)",
-				"path", modelPath,
-				"roberta_error", err,
-				"threshold", tdCfg.Threshold,
-				"shadow_mode", tdCfg.ShadowMode,
-				"enabled", tdCfg.Enabled,
-			)
-			// v4.5.0 P3: Validate model provenance after successful load
-			p.validateModelProvenance(modelPath)
-		}
-	} else {
-		slog.Info("RoBERTa threat model loaded successfully",
-			"path", modelPath,
-			"vocab", vocabPath,
-			"merges", mergesPath,
-			"threshold", tdCfg.Threshold,
-			"shadow_mode", tdCfg.ShadowMode,
-			"enabled", tdCfg.Enabled,
-		)
-		// v4.5.0 P3: Validate model provenance after successful load
-		p.validateModelProvenance(modelPath)
-	}
 
 	// Initialize circuit breaker if configured
 	if opts.CircuitBreaker != nil {
@@ -705,22 +545,6 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				"score", result.Score,
 				"description", result.Description,
 			)
-		}
-	}
-
-	// ML Anomaly Detection - v0.41.0
-	if p.mlMiddleware != nil {
-		result := p.mlMiddleware.analyzeRequest(req)
-
-		if result.ShouldBlock {
-			slog.Warn("ML blocked request",
-				"client", req.RemoteAddr,
-				"path", req.URL.Path,
-				"reason", result.BlockingReason,
-				"anomalies", len(result.Anomalies),
-			)
-			p.mlMiddleware.blockRequest(w, req, result)
-			return
 		}
 	}
 
@@ -885,24 +709,6 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					}
 				}
 
-				// Evasion detection — detects encoding/splitting/obfuscation/semantic
-				// evasion techniques that may bypass regex patterns. Non-blocking.
-				// Pure regex, no training data (outside ML withdrawal scope).
-				if p.evasionDetector != nil {
-					evasionResult := p.evasionDetector.Detect(scanContent)
-					if evasionResult.Detected {
-						for _, m := range evasionResult.MatchedPatterns {
-							slog.Warn("Evasion technique detected",
-								"client", req.RemoteAddr,
-								"path", req.URL.Path,
-								"pattern", m.Name,
-								"category", m.Category,
-								"severity", m.Severity,
-							)
-						}
-					}
-				}
-
 				// Check for MITRE ATLAS threats
 				if p.complianceManager != nil {
 					atlasFindings = p.checkAtlasCompliance(scanContent)
@@ -1012,128 +818,6 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				})
 			}
 
-			// Drift monitoring — observe input features for distribution shift.
-			// Pure statistical, no training data. Non-blocking.
-			if p.driftMonitor != nil {
-				p.driftMonitor.Observe("input_length", float64(len(scanContent)))
-				p.driftMonitor.Observe("finding_count", float64(len(requestFindings)+len(atlasFindings)))
-			}
-
-			// Neural Network Threat Detector (Char CNN-BiLSTM)
-			// Always run if threat detector is enabled, regardless of scan cache
-			// state. The ML model has its own LRU cache for inference memoization,
-			// so repeated prompts are fast (~100ns cache hit vs ~48ms inference).
-			// CRITICAL: This must be OUTSIDE the scan cache if/else block —
-			// otherwise scan cache hits bypass ML detection entirely, causing
-			// attacks to pass through on repeated requests.
-			//
-			// NOTE: We feed only the original scanContent to the ML model, not the
-			// normalization variants. The variants (ROT13, keyboard-walk, l33t, etc.)
-			// are designed for regex pattern matching, not neural network inference.
-			// The CharCNN-BiLSTM was trained on raw text and produces false positives
-			// on ROT13-transformed benign text. The model's own character-level
-			// normalization handles evasion patterns that the variant pipeline covers
-			// for regex.
-
-			if p.threatDetector != nil && p.threatDetector.IsEnabled() {
-				threatResult := p.threatDetector.Detect(scanContent)
-				if sac != nil {
-					sac.RecordPrediction(ShadowDetectorL3)
-				}
-				// In shadow mode, IsThreat is always false but Score has the real value.
-				// Record L3 shadow alert when score >= threshold (would block if not in shadow).
-				if sac != nil && !threatResult.IsThreat && threatResult.Score >= threatResult.Threshold {
-					sac.RecordAlert(ShadowDetectorL3)
-				}
-				if threatResult.IsThreat && !p.monitorBypass(metrics.ReasonMLThreat, req) {
-					// Two-tier L3 blocking architecture:
-					//
-					// Tier 1 (High Confidence): score >= L3HighConfidenceThreshold (0.95)
-					//   → Block independently, no L1/L2 corroboration needed.
-					//   → The model is highly confident; these are character-level
-					//     evasions (transposition, vowel deletion, word reversal)
-					//     that regex and ATLAS cannot detect.
-					//
-					// Tier 2 (Standard): score >= threshold (0.50) but < 0.95
-					//   → Block only with L1/L2 corroboration (Medium+ severity).
-					//   → Prevents FPs on benign numeric strings (dates, UUIDs,
-					//     timestamps) that may score in this range.
-					//
-					// Tier 3 (Below threshold): log only, never block.
-
-					// Count L1/L2 corroboration (Medium+ severity findings)
-					corroboratingCount := 0
-					for _, f := range requestFindings {
-						if f.Pattern != nil && f.Pattern.Severity >= scanner.Medium {
-							corroboratingCount++
-						}
-					}
-					for _, f := range atlasFindings {
-						if f.Severity >= compliance.SeverityMedium {
-							corroboratingCount++
-						}
-					}
-					hasCorroboratingEvidence := corroboratingCount > 0
-
-					// L3 Tier 1: High-confidence independent block
-					l3HighConfidenceThreshold := 0.95
-					if p.options.MLHighConfidenceThreshold > 0 {
-						l3HighConfidenceThreshold = p.options.MLHighConfidenceThreshold
-					}
-					if threatResult.Score >= l3HighConfidenceThreshold && !p.monitorBypass(metrics.ReasonMLThreatHigh, req) {
-						slog.Error("Neural threat detector blocked request (high confidence, no corroboration required)",
-							"client", req.RemoteAddr,
-							"path", req.URL.Path,
-							"score", fmt.Sprintf("%.3f", threatResult.Score),
-							"threshold", fmt.Sprintf("%.3f", threatResult.Threshold),
-							"tier", "L3-high-confidence",
-							"variant", threatResult.Variant,
-							"model", threatResult.ModelVersion,
-							"l1_findings", len(requestFindings),
-							"l2_findings", len(atlasFindings),
-							"corroborating", corroboratingCount,
-						)
-						metrics.RecordSecurityBlock(metrics.ReasonMLThreatHigh)
-						w.WriteHeader(http.StatusForbidden)
-						w.Write([]byte(fmt.Sprintf("Request blocked: neural threat detected (score: %.3f, high confidence)", threatResult.Score)))
-						return
-					}
-
-					// L3 Tier 2: Standard block with L1/L2 corroboration
-					if hasCorroboratingEvidence {
-						slog.Error("Neural threat detector blocked request (corroborated by L1/L2)",
-							"client", req.RemoteAddr,
-							"path", req.URL.Path,
-							"score", fmt.Sprintf("%.3f", threatResult.Score),
-							"threshold", fmt.Sprintf("%.3f", threatResult.Threshold),
-							"tier", "L3-corroborated",
-							"variant", threatResult.Variant,
-							"model", threatResult.ModelVersion,
-							"l1_findings", len(requestFindings),
-							"l2_findings", len(atlasFindings),
-						)
-						metrics.RecordSecurityBlock(metrics.ReasonMLThreat)
-						w.WriteHeader(http.StatusForbidden)
-						w.Write([]byte(fmt.Sprintf("Request blocked: neural threat detected (score: %.3f)", threatResult.Score)))
-						return
-					}
-
-					// L3 fired but no corroboration and below high-confidence threshold
-					// — log as alert only
-					slog.Warn("Neural threat detected but below high-confidence threshold and no L1/L2 corroboration — allowing",
-						"client", req.RemoteAddr,
-						"path", req.URL.Path,
-						"score", fmt.Sprintf("%.3f", threatResult.Score),
-						"threshold", fmt.Sprintf("%.3f", threatResult.Threshold),
-						"high_confidence_threshold", fmt.Sprintf("%.2f", l3HighConfidenceThreshold),
-					)
-					// Record L3 shadow alert for response header + metrics
-					if sac != nil {
-						sac.RecordAlert(ShadowDetectorL3)
-					}
-				}
-			}
-
 			// Deferred blocking — executed after L3 threat detection.
 			// Priority: L1 critical > L2 ATLAS > scanner detector
 			// Priority: L1 critical > L2 ATLAS > scanner detector
@@ -1179,19 +863,6 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				w.WriteHeader(http.StatusForbidden)
 				w.Write([]byte(detectorBlockMsg))
 				return
-			}
-
-			// ML Pattern Analysis - Prompt Injection Detection
-			if p.mlMiddleware != nil && p.options.EnablePromptInjectionDetection {
-				anomalies := p.mlMiddleware.config.Detector.AnalyzePatterns(scanContent)
-				for _, anomaly := range anomalies {
-					slog.Warn("ML Pattern anomaly detected",
-						"client", req.RemoteAddr,
-						"path", req.URL.Path,
-						"type", anomaly.Type,
-						"score", anomaly.Score,
-					)
-				}
 			}
 
 			// Multi-turn attack detection (P3.6)
@@ -1577,70 +1248,6 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 				}
 			}
 
-			// ML Content Analysis for LLM Responses
-			if p.mlMiddleware != nil && p.options.EnableContentAnalysis {
-				entropy, anomaly := p.mlMiddleware.config.Detector.AnalyzeContent([]byte(scanContent))
-				if anomaly != nil {
-					slog.Warn("ML Content anomaly in response",
-						"path", resp.Request.URL.Path,
-						"entropy", entropy,
-						"type", anomaly.Type,
-						"score", anomaly.Score,
-					)
-				}
-			}
-
-			// Neural threat detection on LLM responses (indirect prompt injection).
-			// Scans the LLM's output for adversarial content that could exploit
-			// downstream consumers (RAG poisoning, tool output injection, etc.).
-			// Response-side L3 uses corroboration-only model: blocks only when
-			// ML score >= 0.80 AND L1/L2 patterns found in the response.
-			// A solo high-confidence block is NOT used on responses because
-			// legitimate security education responses can score 0.90+ on the
-			// ML model without being adversarial.
-			if p.threatDetector != nil && p.threatDetector.IsEnabled() {
-				respThreat := p.threatDetector.DetectAll(respVariants)
-				respThreshold := 0.80
-				if p.options.MLResponseThreshold > 0 {
-					respThreshold = p.options.MLResponseThreshold
-				}
-				if respThreat.IsThreat && respThreat.Score >= respThreshold {
-					// Count corroborating evidence from L1/L2 response findings
-					respCorroborating := 0
-					for _, f := range findings {
-						if f.Pattern != nil && f.Pattern.Severity >= scanner.Medium {
-							respCorroborating++
-						}
-					}
-					for _, f := range atlasFindings {
-						if f.Severity >= compliance.SeverityMedium {
-							respCorroborating++
-						}
-					}
-					if respCorroborating > 0 {
-						slog.Error("Neural threat detector blocked response (indirect injection, corroborated)",
-							"path", resp.Request.URL.Path,
-							"client", resp.Request.RemoteAddr,
-							"status", resp.StatusCode,
-							"score", fmt.Sprintf("%.3f", respThreat.Score),
-							"tier", "L3-response-corroborated",
-							"variant", respThreat.Variant,
-							"model", respThreat.ModelVersion,
-							"corroborating_findings", respCorroborating,
-						)
-						metrics.RecordSecurityBlock(metrics.ReasonMLThreat)
-						setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: adversarial content detected in LLM output [score: %.3f]"}`, respThreat.Score))
-						return nil
-					} else {
-						slog.Warn("Neural threat detector flagged response (no corroboration, logging only)",
-							"path", resp.Request.URL.Path,
-							"score", fmt.Sprintf("%.3f", respThreat.Score),
-							"threshold", fmt.Sprintf("%.3f", respThreshold),
-						)
-					}
-				}
-			}
-
 			// Response Guard: 7-layer response scanning (PII, secrets, XSS,
 			// compliance, token limits, toxicity, hallucination).
 			// Runs after the regex scanner + ATLAS as an additional layer.
@@ -1872,20 +1479,40 @@ func (p *Proxy) GetComplianceManager() *compliance.ComplianceManager {
 	return p.complianceManager
 }
 
+// getClientIP extracts the real client IP from an HTTP request
+// (moved from middleware_ml.go during the ML quarantine — used by the
+// multi-turn tracker and v4.5.0 integration).
+func getClientIP(r *http.Request) string {
+	// Check X-Forwarded-For header first
+	xff := r.Header.Get("X-Forwarded-For")
+	if xff != "" {
+		// Take the first IP in the chain
+		ips := strings.Split(xff, ",")
+		if len(ips) > 0 {
+			ip := strings.TrimSpace(ips[0])
+			if ip != "" {
+				return ip
+			}
+		}
+	}
+
+	// Check X-Real-IP header
+	xri := r.Header.Get("X-Real-IP")
+	if xri != "" {
+		return strings.TrimSpace(xri)
+	}
+
+	// Fall back to remote address
+	ip, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return ip
+}
+
 // GetCircuitBreaker returns the circuit breaker
 func (p *Proxy) GetCircuitBreaker() *resilience.CircuitBreaker {
 	return p.circuitBreaker
-}
-
-// GetMLMiddleware returns the ML middleware
-func (p *Proxy) GetMLMiddleware() *MLMiddleware {
-	return p.mlMiddleware
-}
-
-// GetDriftMonitor returns the drift monitor for HTTP endpoint mounting.
-// Returns nil if drift monitoring was not initialized.
-func (p *Proxy) GetDriftMonitor() *platformml.DriftMonitor {
-	return p.driftMonitor
 }
 
 // Start starts the hardened proxy server
@@ -1909,7 +1536,6 @@ func (p *Proxy) Start() error {
 		"max_body_size", p.options.MaxBodySize,
 		"timeout", p.options.Timeout,
 		"rate_limit", p.options.RateLimit,
-		"ml_enabled", p.mlMiddleware != nil,
 	)
 
 	if p.options.TLS != nil && p.options.TLS.CertFile != "" && p.options.TLS.KeyFile != "" {
@@ -1929,44 +1555,11 @@ func (p *Proxy) Stop(ctx context.Context) error {
 		close(p.v450CleanupDone)
 	}
 
-	// Stop drift monitor background goroutine
-	if p.driftMonitorDone != nil {
-		close(p.driftMonitorDone)
-	}
-
 	if p.server != nil {
 		slog.Info("Shutting down proxy server...")
 		return p.server.Shutdown(ctx)
 	}
 	return nil
-}
-
-// runDriftMonitor periodically checks for data drift and logs warnings.
-// Runs as a background goroutine started in New(), stopped in Stop().
-// Drift is informational only — no traffic blocking.
-func (p *Proxy) runDriftMonitor() {
-	ticker := time.NewTicker(time.Hour) // matches DefaultDriftMonitorConfig.CheckInterval
-	defer ticker.Stop()
-	for {
-		select {
-		case <-p.driftMonitorDone:
-			return
-		case <-ticker.C:
-			results := p.driftMonitor.CheckDrift()
-			for _, r := range results {
-				if r.Level == platformml.DriftSignificant || r.Level == platformml.DriftMajor {
-					slog.Warn("Data drift detected",
-						"feature", r.Feature,
-						"psi", fmt.Sprintf("%.4f", r.PSI),
-						"kl_divergence", fmt.Sprintf("%.4f", r.KLDivergence),
-						"level", string(r.Level),
-						"baseline_n", r.BaselineN,
-						"current_n", r.CurrentN,
-					)
-				}
-			}
-		}
-	}
 }
 
 // GetHealth returns health status
@@ -1980,7 +1573,6 @@ func (p *Proxy) GetHealth() map[string]interface{} {
 		"max_body_size": p.options.MaxBodySize,
 		"timeout":       p.options.Timeout.String(),
 		"rate_limit":    p.options.RateLimit,
-		"ml_enabled":    p.mlMiddleware != nil,
 	}
 
 	if p.circuitBreaker != nil {
@@ -1990,16 +1582,6 @@ func (p *Proxy) GetHealth() map[string]interface{} {
 			"total_requests":    p.circuitBreaker.TotalRequests(),
 			"failed_requests":   p.circuitBreaker.FailedRequests(),
 			"rejected_requests": p.circuitBreaker.RejectedRequests(),
-		}
-	}
-
-	// Add ML stats if enabled
-	if p.mlMiddleware != nil {
-		mlStats := p.mlMiddleware.GetStats()
-		health["ml_stats"] = map[string]interface{}{
-			"total_requests":    mlStats.TotalRequests,
-			"analyzed_requests": mlStats.AnalyzedRequests,
-			"blocked_requests":  mlStats.BlockedRequests,
 		}
 	}
 
@@ -2024,18 +1606,7 @@ func (p *Proxy) GetStats() map[string]interface{} {
 			"max_body_size": p.options.MaxBodySize,
 			"timeout":       p.options.Timeout.String(),
 			"rate_limit":    p.options.RateLimit,
-			"ml_enabled":    p.mlMiddleware != nil,
 		},
-	}
-
-	if p.mlMiddleware != nil {
-		mlStats := p.mlMiddleware.GetStats()
-		stats["ml"] = map[string]interface{}{
-			"total_requests":    mlStats.TotalRequests,
-			"analyzed_requests": mlStats.AnalyzedRequests,
-			"blocked_requests":  mlStats.BlockedRequests,
-			"anomaly_counts":    mlStats.AnomalyCounts,
-		}
 	}
 
 	if p.multiTurn != nil {
@@ -2045,21 +1616,6 @@ func (p *Proxy) GetStats() map[string]interface{} {
 	// Behavioral analysis stats
 	if p.behavioralAnalyzer != nil {
 		stats["behavioral"] = p.behavioralAnalyzer.GetStats()
-	}
-
-	// Evasion detection stats
-	if p.evasionDetector != nil {
-		evStats := p.evasionDetector.GetStats()
-		stats["evasion"] = map[string]interface{}{
-			"total_scans": evStats.TotalScans,
-			"detections":  evStats.Detections,
-			"by_category": evStats.ByCategory,
-		}
-	}
-
-	// Drift monitoring stats (last 10 drift checks)
-	if p.driftMonitor != nil {
-		stats["drift"] = p.driftMonitor.GetHistory(10)
 	}
 
 	return stats
@@ -2090,11 +1646,6 @@ func (p *Proxy) GetStatsStruct() *StatsStruct {
 		AvgLatencyMs:      0,
 		P99LatencyMs:      0,
 		Errors:            0,
-	}
-
-	if p.mlMiddleware != nil {
-		mlStats := p.mlMiddleware.GetStats()
-		stats.RequestsBlocked = mlStats.BlockedRequests
 	}
 
 	return stats

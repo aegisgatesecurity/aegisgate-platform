@@ -3,6 +3,9 @@
 // AegisGate Platform - ML Latency Optimization Tests
 // =========================================================================
 
+//go:build aegisgate_ml
+// +build aegisgate_ml
+
 package ml_test
 
 import (

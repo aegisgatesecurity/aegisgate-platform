@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+//go:build aegisgate_ml
+// +build aegisgate_ml
+
 // =========================================================================
 // =========================================================================
 //
@@ -37,33 +40,6 @@ import (
 var logger = slog.Default()
 
 // getClientIP extracts the client IP from the request, considering proxies
-func getClientIP(r *http.Request) string {
-	// Check X-Forwarded-For header first
-	xff := r.Header.Get("X-Forwarded-For")
-	if xff != "" {
-		// Take the first IP in the chain
-		ips := strings.Split(xff, ",")
-		if len(ips) > 0 {
-			ip := strings.TrimSpace(ips[0])
-			if ip != "" {
-				return ip
-			}
-		}
-	}
-
-	// Check X-Real-IP header
-	xri := r.Header.Get("X-Real-IP")
-	if xri != "" {
-		return strings.TrimSpace(xri)
-	}
-
-	// Fall back to remote address
-	ip, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return ip
-}
 
 // MLMiddlewareConfig holds configuration for ML anomaly detection middleware
 type MLMiddlewareConfig struct {

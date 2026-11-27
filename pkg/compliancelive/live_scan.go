@@ -93,7 +93,6 @@ func (s *Scanner) Scan(ctx context.Context) *LiveScanReport {
 	results = append(results, s.checkSSO())
 	results = append(results, s.checkMaintenanceWindows())
 	results = append(results, s.checkDataRetention())
-	results = append(results, s.checkMLDetection())
 
 	// Build summary
 	summary := map[string]int{
@@ -325,34 +324,6 @@ func (s *Scanner) checkDataRetention() LiveCheckResult {
 	}
 	r.Status = StatusPass
 	r.Message = fmt.Sprintf("Proxy logging configured at %s level", level)
-	return r
-}
-
-func (s *Scanner) checkMLDetection() LiveCheckResult {
-	r := LiveCheckResult{
-		ID:        "ml-001",
-		Name:      "ML Threat Detection",
-		Category:  "detection",
-		Control:   "SI-3",
-		Framework: "NIST-CSF",
-	}
-	if s.config == nil {
-		r.Status = StatusSkip
-		r.Message = "Config not available"
-		return r
-	}
-	if !s.config.Security.MLThreatDetectionEnabled {
-		r.Status = StatusWarning
-		r.Message = "ML threat detection is disabled"
-		r.Remediation = "Enable security.ml_threat_detection_enabled for advanced threat detection"
-		return r
-	}
-	mode := "active"
-	if s.config.Security.MLShadowMode {
-		mode = "shadow"
-	}
-	r.Status = StatusPass
-	r.Message = fmt.Sprintf("ML threat detection enabled (%s mode)", mode)
 	return r
 }
 
