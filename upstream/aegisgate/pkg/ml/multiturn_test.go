@@ -121,6 +121,12 @@ func TestSessionStore_ConcurrentAccess(t *testing.T) {
 	store := NewSessionStore(10000, 5*time.Minute)
 	var wg sync.WaitGroup
 
+	// Contract (race-detector clean 2026-11-27): GetOrCreate returns a
+	// SHARED pointer. Production mutates session state only under
+	// MultiTurnDetector.mu (multiturn.go Analyze); the store's own lock
+	// guards only the map. The test must respect the same contract:
+	// concurrent map operations + mutations under an external lock.
+	var mu sync.Mutex
 	for i := 0; i < 100; i++ {
 		wg.Add(1)
 		go func(id int) {
@@ -128,7 +134,9 @@ func TestSessionStore_ConcurrentAccess(t *testing.T) {
 			convID := string(rune('A' + id%26))
 			s := store.GetOrCreate(convID)
 			if s != nil {
+				mu.Lock()
 				s.CumulativeScore += 1.0
+				mu.Unlock()
 				store.Update(s)
 			}
 		}(i)

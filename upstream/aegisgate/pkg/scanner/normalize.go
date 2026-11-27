@@ -282,45 +282,48 @@ func NormalizeHTMLEntities(input string) string {
 		"&quot;", "\"", "&#39;", "'", "&apos;", "'",
 	)
 	out := repl.Replace(input)
-	// Numeric entities: &#NN; and &#xHH; (ASCII range only).
+	// Numeric entities: &#NN; and &#xHH; (ASCII range only). Scanned at
+	// BYTE level: entities are pure ASCII, and a rune-level scan would
+	// corrupt invalid-UTF-8 input into U+FFFD (found by the fuzzer:
+	// truncated sequences like e3 b0 inflated 2 bytes to 6).
 	if strings.Contains(out, "&#") {
-		runes := []rune(out)
+		b := []byte(out)
 		sb := strings.Builder{}
-		sb.Grow(len(runes))
-		for i := 0; i < len(runes); i++ {
-			if runes[i] == '&' && i+1 < len(runes) && runes[i+1] == '#' {
+		sb.Grow(len(b))
+		for i := 0; i < len(b); i++ {
+			if b[i] == '&' && i+1 < len(b) && b[i+1] == '#' {
 				j := i + 2
-				hex := j < len(runes) && (runes[j] == 'x' || runes[j] == 'X')
+				hex := j < len(b) && (b[j] == 'x' || b[j] == 'X')
 				if hex {
 					j++
 				}
 				start := j
-				for j < len(runes) && j-start < 6 && isHex(runes[j]) {
+				for j < len(b) && j-start < 6 && isHex(rune(b[j])) {
 					j++
 				}
-				if j < len(runes) && runes[j] == ';' && j > start {
-					var cp rune
+				if j < len(b) && b[j] == ';' && j > start {
+					var cp int64
 					if hex {
-						for _, r := range runes[start:j] {
-							cp = cp*16 + hexDigit(r)
+						for _, x := range b[start:j] {
+							cp = cp*16 + int64(hexDigit(rune(x)))
 						}
 					} else {
-						for _, r := range runes[start:j] {
-							if r < '0' || r > '9' {
+						for _, x := range b[start:j] {
+							if x < '0' || x > '9' {
 								cp = -1
 								break
 							}
-							cp = cp*10 + (r - '0')
+							cp = cp*10 + int64(x-'0')
 						}
 					}
 					if cp >= 0x20 && cp <= 0x7E {
-						sb.WriteRune(cp)
+						sb.WriteByte(byte(cp))
 						i = j
 						continue
 					}
 				}
 			}
-			sb.WriteRune(runes[i])
+			sb.WriteByte(b[i])
 		}
 		out = sb.String()
 	}

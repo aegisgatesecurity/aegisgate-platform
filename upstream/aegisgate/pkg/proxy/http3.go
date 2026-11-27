@@ -60,7 +60,11 @@ type HTTP3AwareProxy struct {
 	// HTTP/3 specific config
 	HTTP3Config *HTTP3Config
 
-	// HTTP/3 server (using standard http.Server with HTTP/3 TLS config)
+	// HTTP/3 server (using standard http.Server with HTTP/3 TLS config).
+	// Guarded by http3Mu: written by ServeHTTP3, cleared by StopHTTP3,
+	// read by GetHTTP3Server — these can run concurrently (found by
+	// the race detector 2026-11-27; previously unsynchronized).
+	http3Mu     sync.Mutex
 	http3Server *http.Server
 
 	// TLS config for HTTP/3
@@ -153,6 +157,7 @@ func (h3 *HTTP3AwareProxy) ServeHTTP3(ctx context.Context) error {
 	}
 
 	// Create HTTP server with HTTP/3 TLS configuration
+	h3.http3Mu.Lock()
 	h3.http3Server = &http.Server{
 		Addr:         fmt.Sprintf("%s:%d", h3.HTTP3Config.ListenAddr, h3.HTTP3Config.Port),
 		Handler:      h3,
@@ -163,6 +168,7 @@ func (h3 *HTTP3AwareProxy) ServeHTTP3(ctx context.Context) error {
 	}
 
 	slog.Info("Starting HTTP/3 server (over TLS)", "addr", h3.http3Server.Addr, "alpn", "h3,h3-29,h3-28")
+	h3.http3Mu.Unlock()
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -184,6 +190,8 @@ func (h3 *HTTP3AwareProxy) ServeHTTP3(ctx context.Context) error {
 
 // StopHTTP3 stops the HTTP/3 server
 func (h3 *HTTP3AwareProxy) StopHTTP3() {
+	h3.http3Mu.Lock()
+	defer h3.http3Mu.Unlock()
 	if h3.http3Server != nil {
 		slog.Info("Stopping HTTP/3 server")
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -483,6 +491,8 @@ func HTTP3SupportCheck() error {
 
 // GetHTTP3Server returns the HTTP/3 server for advanced configuration
 func (h3 *HTTP3AwareProxy) GetHTTP3Server() *http.Server {
+	h3.http3Mu.Lock()
+	defer h3.http3Mu.Unlock()
 	return h3.http3Server
 }
 
