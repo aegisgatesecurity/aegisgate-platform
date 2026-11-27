@@ -1911,6 +1911,11 @@ func main() {
 		defer c.Close()
 	}
 
+	// Lens-facing IOC + entitlement API (Phase 4a): fixes the /ioc/latest
+	// contract break and serves signed Lens entitlements alongside the
+	// pull (research/LENS-ENTITLEMENT-DESIGN-2026-11-26.md).
+	wireLensIOC(dashMux, authMiddleware, iocW)
+
 	// A2A Intent Signing HTTP endpoint (v3.7.0+ TODO-303).
 	// Mounted on the dashboard mux (admin port) so the
 	// sign/verify verbs are reachable for operators but
