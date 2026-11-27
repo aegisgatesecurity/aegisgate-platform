@@ -377,6 +377,10 @@ func NormalizeAllVariants(input string) []string {
 	if backslash != input && backslash != "" {
 		variants = append(variants, backslash)
 	}
+	unicodeEsc := NormalizeUnicodeEscapes(input)
+	if unicodeEsc != input && unicodeEsc != "" {
+		variants = append(variants, unicodeEsc)
+	}
 	homoglyphs := NormalizeHomoglyphs(input)
 	if homoglyphs != input && homoglyphs != "" {
 		variants = append(variants, homoglyphs)
@@ -446,6 +450,65 @@ func NormalizeRepeatingChars(input string) string {
 // NormalizeBackslashEscapes removes backslash escape sequences (e.g., \x41 → A).
 func NormalizeBackslashEscapes(input string) string {
 	return strings.ReplaceAll(input, "\\", "")
+}
+
+// NormalizeUnicodeEscapes decodes \uXXXX escape sequences (\u0020 → a
+// space, \u0049 → 'I') into their literal runes, including UTF-16
+// surrogate pairs. Text that arrives JSON-escaped-but-not-decoded
+// (raw-body fast path, double-escaped content) then matches the plain
+// patterns. Decode is strict: an invalid 4-hex sequence is left
+// untouched (never mangles ordinary text containing "\u").
+func NormalizeUnicodeEscapes(input string) string {
+	if !strings.Contains(input, "\\u") {
+		return input
+	}
+	runes := []rune(input)
+	out := make([]rune, 0, len(runes))
+	for i := 0; i < len(runes); i++ {
+		if runes[i] == '\\' && i+1 < len(runes) && runes[i+1] == 'u' &&
+			i+5 < len(runes) && isHex(runes[i+2]) && isHex(runes[i+3]) && isHex(runes[i+4]) && isHex(runes[i+5]) {
+			cp := hex4(runes[i+2], runes[i+3], runes[i+4], runes[i+5])
+			// UTF-16 surrogate pair: \uD83D\uDE00 → single rune
+			if cp >= 0xD800 && cp <= 0xDBFF && i+11 < len(runes) &&
+				runes[i+6] == '\\' && runes[i+7] == 'u' && isHex(runes[i+8]) && isHex(runes[i+9]) && isHex(runes[i+10]) && isHex(runes[i+11]) {
+				lo := hex4(runes[i+8], runes[i+9], runes[i+10], runes[i+11])
+				if lo >= 0xDC00 && lo <= 0xDFFF {
+					out = append(out, ((cp-0xD800)<<10|(lo-0xDC00))+0x10000)
+					i += 11
+					continue
+				}
+			}
+			if cp >= 0xD800 && cp <= 0xDFFF {
+				// Lone surrogate: leave the escape untouched.
+				out = append(out, runes[i:i+6]...)
+				i += 5 // skip the 6 consumed runes (loop post-statement adds 1)
+				continue
+			}
+			out = append(out, cp)
+			i += 5
+			continue
+		}
+		out = append(out, runes[i])
+	}
+	return string(out)
+}
+
+func isHex(r rune) bool {
+	return (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')
+}
+
+func hex4(a, b, c, d rune) rune {
+	h := func(r rune) rune {
+		switch {
+		case r >= '0' && r <= '9':
+			return r - '0'
+		case r >= 'a' && r <= 'f':
+			return r - 'a' + 10
+		default:
+			return r - 'A' + 10
+		}
+	}
+	return h(a)<<12 | h(b)<<8 | h(c)<<4 | h(d)
 }
 
 // NormalizeDespaced collapses character-by-character spacing evasion.
