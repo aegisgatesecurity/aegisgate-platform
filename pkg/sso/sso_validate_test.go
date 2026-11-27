@@ -4,7 +4,6 @@
 package sso
 
 import (
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -14,36 +13,6 @@ import (
 // =============================================================================
 // Mock middleware provider for testing RequireSession, ValidateSession
 // =============================================================================
-
-type mockMWProvider struct {
-	name   string
-	typ    SSOProvider
-	users  map[string]*SSOUser
-	sess   *SSOSession
-	expErr error
-}
-
-func (m *mockMWProvider) Name() string      { return m.name }
-func (m *mockMWProvider) Type() SSOProvider { return m.typ }
-func (m *mockMWProvider) InitiateLogin(s string) (string, *SSORequest, error) {
-	return "https://example.com/login", &SSORequest{ID: "req1"}, nil
-}
-func (m *mockMWProvider) HandleCallback(req *SSORequest, params map[string]string) (*SSOResponse, error) {
-	if m.users == nil {
-		return &SSOResponse{Success: true, User: m.sess.User, Session: m.sess}, nil
-	}
-	return nil, errors.New("no callback")
-}
-func (m *mockMWProvider) ValidateSession(sess *SSOSession) error {
-	if m.expErr != nil {
-		return m.expErr
-	}
-	return nil
-}
-func (m *mockMWProvider) Logout(sess *SSOSession) (string, error) {
-	return "https://example.com/logout", nil
-}
-func (m *mockMWProvider) Metadata() ([]byte, error) { return []byte("{}"), nil }
 
 // =============================================================================
 // TestValidateSession_Errors — ValidateSession error paths

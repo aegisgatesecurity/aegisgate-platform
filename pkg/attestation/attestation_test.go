@@ -31,34 +31,6 @@ import (
 // Test helpers
 // --------------------------------------------------------------------
 
-// makeTestKeyRing creates a KeyRing with a fresh P-256 key for
-// tests. The KeyRing is not persisted; it lives only in memory.
-func makeTestKeyRing(t *testing.T) *ioc.KeyRing {
-	t.Helper()
-	// Generate a fresh P-256 key.
-	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatalf("ecdsa.GenerateKey: %v", err)
-	}
-	// The KeyRing's on-disk format is JSON; for tests we
-	// construct an in-memory KeyRing. Use the public API.
-	// The IOC library's NewKeyRing function (if it exists)
-	// would be the right entry point. As a fallback, we
-	// construct a minimal KeyRing using the lower-level
-	// initialization path.
-	// See pkg/ioc/keyring.go for the KeyRing struct.
-	kr, err := ioc.LoadKeyRing("") // empty path = in-memory
-	if err != nil {
-		// LoadKeyRing may fail on empty path. Fall back to
-		// constructing the KeyRing manually.
-		// In practice, the test uses ioc.NewKeyRing if
-		// available, else LoadKeyRing with a temp file.
-		t.Fatalf("ioc.LoadKeyRing: %v (in-memory KeyRing not supported by LoadKeyRing; check if ioc.NewKeyRing exists)", err)
-	}
-	_ = priv // not used in this fallback; tests may need to add a key manually
-	return kr
-}
-
 // signTestEnvelope is a helper that signs an envelope with a
 // fresh test KeyRing. Returns the envelope and the KeyRing
 // (the caller needs the KeyRing for verification).

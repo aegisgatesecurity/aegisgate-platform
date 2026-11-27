@@ -1155,11 +1155,6 @@ func newStoreForTest(t *testing.T) *ioc.Store {
 	return store
 }
 
-func newIOCWriterForTest(t *testing.T) *iocWriter {
-	t.Helper()
-	return newIOCWriter(newStoreForTest(t), 100)
-}
-
 func slogForTest(path string) *slog.Logger {
 	h := slog.NewTextHandler(slogOutput(path), &slog.HandlerOptions{Level: slog.LevelInfo})
 	return slog.New(h)

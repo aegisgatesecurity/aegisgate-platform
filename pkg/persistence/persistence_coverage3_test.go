@@ -61,17 +61,6 @@ func TestRetentionFromTier_AllBranches(t *testing.T) {
 // doPrune - test error paths
 // ---------------------------------------------------------------------------
 
-// mockAuditLogWithError is a mock that implements the necessary interface
-// and returns errors from PruneOldEntries
-type mockAuditLogWithError struct {
-	pruneErr error
-	pruneRet int
-}
-
-func (m *mockAuditLogWithError) PruneOldEntries(ctx context.Context) (int, error) {
-	return m.pruneRet, m.pruneErr
-}
-
 // Test that doPrune handles errors from PruneOldEntries
 // Note: We test by directly calling doPrune since it uses the actual Manager
 func TestDoPrune_ErrorPath_Covered(t *testing.T) {

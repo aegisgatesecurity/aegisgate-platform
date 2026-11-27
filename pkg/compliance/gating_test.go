@@ -187,10 +187,6 @@ func TestIsFrameworkEnforced_AllSixModules_MatrixDriven(t *testing.T) {
 	// 6 modules × 5 tiers = 30 cases. We expect the gate to be enforced
 	// only when tier >= required AND module is owned.
 	type tc struct {
-		module  string
-		tier    tierpkg.Tier
-		owned   bool
-		enforce bool
 	}
 	allModules := []string{
 		license.ModuleHIPAA, license.ModulePCI, license.ModuleSOC2,

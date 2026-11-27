@@ -455,8 +455,3 @@ func TestVerifySignatureWithInvalidKeys(t *testing.T) {
 		})
 	}
 }
-
-func mustMarshalPKIX(key interface{}) []byte {
-	bytes, _ := x509.MarshalPKIXPublicKey(key)
-	return bytes
-}

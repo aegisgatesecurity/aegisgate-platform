@@ -584,24 +584,6 @@ func TestContextHelpers_EmptyContext(t *testing.T) {
 // Mock provider for testing
 // =========================================================================
 
-type mockProviderS18 struct {
-	name string
-}
-
-func (m *mockProviderS18) Name() string      { return m.name }
-func (m *mockProviderS18) Type() SSOProvider { return ProviderOIDC }
-func (m *mockProviderS18) InitiateLogin(state string) (string, *SSORequest, error) {
-	return "https://example.com/login", &SSORequest{State: state, ID: "req-123", Provider: m.name}, nil
-}
-func (m *mockProviderS18) HandleCallback(req *SSORequest, params map[string]string) (*SSOResponse, error) {
-	return nil, NewSSOError(ErrInvalidCallback, "mock callback")
-}
-func (m *mockProviderS18) ValidateSession(session *SSOSession) error {
-	return NewSSOError(ErrInvalidToken, "mock validation")
-}
-func (m *mockProviderS18) Logout(session *SSOSession) (string, error) { return "", nil }
-func (m *mockProviderS18) Metadata() ([]byte, error)                  { return nil, nil }
-
 // =========================================================================
 // SSOError tests
 // =========================================================================

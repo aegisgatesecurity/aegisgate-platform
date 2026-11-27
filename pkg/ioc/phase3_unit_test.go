@@ -34,12 +34,6 @@ func makeValidIOC(id string, iocType IOCType, severity Severity, sourceProvider 
 	return ioc
 }
 
-// fp generates a 64-char SHA-256 hex fingerprint from a string.
-func fp(s string) string {
-	h := sha256.Sum256([]byte(s))
-	return fmt.Sprintf("%x", h)
-}
-
 // =====================================================================
 // TenantFromContext tests
 // =====================================================================
