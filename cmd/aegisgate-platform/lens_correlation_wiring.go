@@ -22,9 +22,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/auth"
@@ -62,6 +65,18 @@ func lensDomainHash(host string) string {
 // into the correlation window via the metrics block observer.
 func wireLensCorrelation(mux *http.ServeMux, authMW *auth.Middleware, upstreamURL string) *lenscorrelation.SignalReceiver {
 	receiver := lenscorrelation.NewSignalReceiver()
+
+	// Phase 4a tuning: correlation window (default 5m). Env override:
+	// AEGISGATE_LENS_CORRELATION_WINDOW_SECONDS.
+	if v := strings.TrimSpace(os.Getenv("AEGISGATE_LENS_CORRELATION_WINDOW_SECONDS")); v != "" {
+		var secs int
+		if _, err := fmt.Sscanf(v, "%d", &secs); err == nil && secs >= 10 && secs <= 3600 {
+			receiver.SetWindowDuration(time.Duration(secs) * time.Second)
+			log.Printf("[LENS] correlation window set to %ds", secs)
+		} else {
+			log.Printf("[LENS] ignoring invalid AEGISGATE_LENS_CORRELATION_WINDOW_SECONDS=%q (want 10..3600)", v)
+		}
+	}
 
 	mux.HandleFunc("/api/v1/lens-signals", authMW.RequireAuth(receiver.HandleSignal))
 	mux.HandleFunc("/api/v1/lens-signals/healthz", authMW.RequireAuth(receiver.HandleHealthz))
