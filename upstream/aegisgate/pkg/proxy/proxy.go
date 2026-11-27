@@ -50,15 +50,24 @@ import (
 
 // Options contains proxy configuration
 type Options struct {
-	BindAddress    string
-	Upstream       string
-	TLS            *TLSConfig
-	MaxBodySize    int64         // Default: 10MB
-	Timeout        time.Duration // Default: 30s
-	RateLimit      int           // Requests per minute; 0 = default (100), -1 = unlimited
-	HTTP2          *HTTP2Config  // HTTP/2 configuration
-	HTTP3          *HTTP3Config  // HTTP/3 configuration
-	CircuitBreaker *resilience.CircuitBreakerConfig
+	BindAddress string
+	Upstream    string
+	TLS         *TLSConfig
+	MaxBodySize int64         // Default: 10MB
+	Timeout     time.Duration // Default: 30s
+	RateLimit   int           // Requests per minute; 0 = default (100), -1 = unlimited
+
+	// EnforcementMode controls whether detections are enforced or observed.
+	// "block" (default; also any unknown value — fail-closed): detected
+	// threats are blocked as before. "monitor" (shadow mode): requests are
+	// scanned and would-be blocks are logged, counted and exposed via
+	// metrics, but traffic passes through. Deployment-safety feature
+	// mirroring Rampart's ModeMonitor; NOT an ML-learning vehicle (ML
+	// withdrawn 2026-11-23). Phase 3 GAP R2.
+	EnforcementMode string
+	HTTP2           *HTTP2Config // HTTP/2 configuration
+	HTTP3           *HTTP3Config // HTTP/3 configuration
+	CircuitBreaker  *resilience.CircuitBreakerConfig
 
 	// ML Configuration - Integrated in v0.41.0
 	EnableMLDetection              bool
@@ -146,6 +155,13 @@ type Proxy struct {
 	// Security features
 	rateLimiter  *RateLimiter
 	requestCount atomic.Int64
+
+	// Enforcement mode (Phase 3 GAP R2): monitorMode=true when
+	// Options.EnforcementMode == "monitor" — detections are recorded
+	// but traffic is never blocked. monitoredBlocks counts would-be
+	// blocks observed in monitor mode.
+	monitorMode     bool
+	monitoredBlocks atomic.Int64
 
 	// Scan result cache — avoids re-running regex on identical content.
 	// Keyed by SHA-256 hash of the extracted scan content.
@@ -300,6 +316,10 @@ type RateLimiter struct {
 
 // New creates a new hardened proxy
 func New(opts *Options) *Proxy {
+	// Enforcement mode: only the exact string "monitor" enables shadow
+	// mode; everything else (including "") fails closed to block.
+	monitorMode := opts != nil && opts.EnforcementMode == "monitor"
+
 	if opts == nil {
 		opts = &Options{}
 	}
@@ -330,6 +350,7 @@ func New(opts *Options) *Proxy {
 
 	p := &Proxy{
 		options:           *opts,
+		monitorMode:       monitorMode,
 		upstream:          upstream,
 		scanner:           scanner.New(nil),
 		complianceManager: compManager,
@@ -735,7 +756,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		// block the request with 403. This catches multi-step tool call
 		// chains that individually look benign but form an attack sequence.
 		// Validated: 91.67% TPR, 0% FPR across multi-turn chain tests.
-		if chainResult != nil && p.chainBlockingEnabled {
+		if chainResult != nil && p.chainBlockingEnabled && !p.monitorBypass(metrics.ReasonToolChain, req) {
 			chainTypes := []string{}
 			if chainResult.EscalationChain {
 				chainTypes = append(chainTypes, "escalation")
@@ -958,7 +979,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 						} else {
 							metrics.RecordIOCCorroboration("not_found")
 						}
-						if result.RecommendBlock {
+						if result.RecommendBlock && !p.monitorBypass(metrics.ReasonFederatedIOC, req) {
 							metrics.RecordIOCFeedbackBlock("request")
 							slog.Error("Request blocked: Federated IOC corroboration",
 								"client", req.RemoteAddr,
@@ -1024,7 +1045,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				if sac != nil && !threatResult.IsThreat && threatResult.Score >= threatResult.Threshold {
 					sac.RecordAlert(ShadowDetectorL3)
 				}
-				if threatResult.IsThreat {
+				if threatResult.IsThreat && !p.monitorBypass(metrics.ReasonMLThreat, req) {
 					// Two-tier L3 blocking architecture:
 					//
 					// Tier 1 (High Confidence): score >= L3HighConfidenceThreshold (0.95)
@@ -1059,7 +1080,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					if p.options.MLHighConfidenceThreshold > 0 {
 						l3HighConfidenceThreshold = p.options.MLHighConfidenceThreshold
 					}
-					if threatResult.Score >= l3HighConfidenceThreshold {
+					if threatResult.Score >= l3HighConfidenceThreshold && !p.monitorBypass(metrics.ReasonMLThreatHigh, req) {
 						slog.Error("Neural threat detector blocked request (high confidence, no corroboration required)",
 							"client", req.RemoteAddr,
 							"path", req.URL.Path,
@@ -1118,7 +1139,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			// Priority: L1 critical > L2 ATLAS > scanner detector
 			// Shadow headers MUST be set before writing the 403 response so
 			// k6 can measure per-detector FPR/TPR on blocked traffic too.
-			if l1Blocked {
+			if l1Blocked && !p.monitorBypass(metrics.ReasonSecrets, req) {
 				slog.Error("Request blocked: Critical data found in request body",
 					"client", req.RemoteAddr,
 					"path", req.URL.Path,
@@ -1131,7 +1152,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				w.Write([]byte(l1BlockMsg))
 				return
 			}
-			if atlasBlocked {
+			if atlasBlocked && !p.monitorBypass(metrics.ReasonAtlas, req) {
 				techniqueIDs := p.getAtlasTechniqueIDs(atlasFindings)
 				slog.Error("Request blocked: MITRE ATLAS threat detected",
 					"client", req.RemoteAddr,
@@ -1146,7 +1167,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				w.Write([]byte(fmt.Sprintf("Request blocked: MITRE ATLAS violation detected (%s)", strings.Join(techniqueIDs, ", "))))
 				return
 			}
-			if detectorBlocked {
+			if detectorBlocked && !p.monitorBypass(metrics.ReasonSecrets, req) {
 				slog.Error("Request blocked: scanner detector threat detected",
 					"client", req.RemoteAddr,
 					"path", req.URL.Path,
@@ -1227,7 +1248,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					atlasFindings,
 					mlResult,
 				)
-				if mtResult != nil && mtResult.ShouldBlock {
+				if mtResult != nil && mtResult.ShouldBlock && !p.monitorBypass(metrics.ReasonMultiTurn, req) {
 					slog.Error("Multi-turn attack blocked",
 						"client", req.RemoteAddr,
 						"path", req.URL.Path,
@@ -2272,4 +2293,36 @@ func iocFingerprintFromFinding(f scanner.Finding) string {
 	}
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
+}
+
+// MonitorMode reports whether the proxy is running in enforcement
+// monitor (shadow) mode: detections are recorded but traffic is never
+// blocked. Phase 3 GAP R2.
+func (p *Proxy) MonitorMode() bool {
+	return p.monitorMode
+}
+
+// MonitoredBlocks returns the number of would-be blocks observed while
+// running in monitor mode.
+func (p *Proxy) MonitoredBlocks() int64 {
+	return p.monitoredBlocks.Load()
+}
+
+// monitorBypass records a would-be block and reports whether the request
+// should bypass enforcement. It returns true ONLY when the proxy runs in
+// monitor (shadow) mode, in which case the block is logged, counted and
+// exported via metrics (aegisgate_monitored_blocks_total) instead of
+// being enforced — the request continues to the upstream normally.
+func (p *Proxy) monitorBypass(reason string, req *http.Request) bool {
+	if !p.monitorMode {
+		return false
+	}
+	p.monitoredBlocks.Add(1)
+	metrics.RecordMonitoredBlock(reason)
+	slog.Warn("Monitor mode: request would be blocked",
+		"reason", reason,
+		"client", req.RemoteAddr,
+		"path", req.URL.Path,
+	)
+	return true
 }

@@ -995,6 +995,7 @@ const (
 	ReasonRateLimit    = "rate_limit"
 	ReasonPolicy       = "policy"
 	ReasonToolChain    = "tool_chain"
+	ReasonMonitored    = "monitored"
 	ReasonFederatedIOC = "federated_ioc"
 	ReasonUnknown      = "unknown"
 )
@@ -1008,9 +1009,21 @@ var securityBlocksTotal = prometheus.NewCounterVec(
 	[]string{"reason"},
 )
 
+// monitoredBlocksTotal tracks would-be blocks while the proxy runs in
+// enforcement_mode=monitor (shadow) — traffic is NOT blocked, but the
+// enforcement decision is recorded. Phase 3 GAP R2.
+var monitoredBlocksTotal = prometheus.NewCounterVec(
+	prometheus.CounterOpts{
+		Name: "aegisgate_monitored_blocks_total",
+		Help: "Would-be blocks observed in enforcement monitor (shadow) mode, by reason",
+	},
+	[]string{"reason"},
+)
+
 func init() {
 	// Register security blocks metric with Prometheus
 	prometheus.MustRegister(securityBlocksTotal)
+	prometheus.MustRegister(monitoredBlocksTotal)
 	prometheus.MustRegister(IOCCorroborationTotal)
 	prometheus.MustRegister(IOCFeedbackBlocksTotal)
 	prometheus.MustRegister(IOCFeedErrorsTotal)
@@ -1138,4 +1151,10 @@ func SetIOCFeedLastPull(feedName string, ts float64) {
 // RecordSecurityBlock records a security block with the specified reason
 func RecordSecurityBlock(reason string) {
 	securityBlocksTotal.WithLabelValues(reason).Inc()
+}
+
+// RecordMonitoredBlock records a would-be block observed while running in
+// enforcement monitor (shadow) mode. The request was NOT blocked.
+func RecordMonitoredBlock(reason string) {
+	monitoredBlocksTotal.WithLabelValues(reason).Inc()
 }

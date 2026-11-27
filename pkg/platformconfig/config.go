@@ -203,6 +203,16 @@ type SecurityConfig struct {
 	// 91.67% TPR, 0% FPR across multi-turn chain tests).
 	// When false, P2 logs warnings and sets shadow headers but does not block.
 	ChainBlockingEnabled bool `yaml:"chain_blocking_enabled"`
+
+	// EnforcementMode controls proxy enforcement behavior (Phase 3 GAP R2).
+	// "block" (default; unknown values fail closed to block): detected
+	// threats are blocked. "monitor" (shadow mode): requests are scanned
+	// and would-be blocks are logged, counted and exported via
+	// aegisgate_monitored_blocks_total, but traffic passes through —
+	// deployment burn-in before enforcement. Request-path only in v1;
+	// response-side blocking is always enforced. Env override:
+	// AEGISGATE_ENFORCEMENT_MODE.
+	EnforcementMode string `yaml:"enforcement_mode"`
 }
 
 // LoggingConfig holds structured logging settings
@@ -744,6 +754,10 @@ func (c *Config) applyEnvOverrides() {
 
 	if v := os.Getenv("AEGISGATE_CHAIN_BLOCKING_ENABLED"); v != "" {
 		c.Security.ChainBlockingEnabled = strings.ToLower(v) == "true"
+	}
+
+	if v := os.Getenv("AEGISGATE_ENFORCEMENT_MODE"); v != "" {
+		c.Security.EnforcementMode = v
 	}
 
 	// FIPS overrides
