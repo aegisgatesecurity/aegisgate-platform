@@ -1372,13 +1372,26 @@ func main() {
 		if em == "" {
 			em = "block"
 		}
-		// Encoded-injection promotion (shadow → block). Default: monitor.
-		// Founder GO required to promote; AEGISGATE_ENCODED_INJECTION_BLOCK=true.
+		// Encoded-injection policy (shadow LOCK/UNLOCK). Default and any
+		// unknown value fail closed to MONITOR (founder ruling: monitor-first;
+		// promotion only after the shadow-validation window). Config:
+		// security.encoded_injection_mode; env: AEGISGATE_ENCODED_INJECTION_MODE.
+		eiMode := strings.ToLower(strings.TrimSpace(cfg.Security.EncodedInjectionMode))
+		if v := strings.TrimSpace(os.Getenv("AEGISGATE_ENCODED_INJECTION_MODE")); v != "" {
+			eiMode = strings.ToLower(v)
+		}
+		// Legacy env from the shadow rollout still honored (true == block).
 		if strings.EqualFold(strings.TrimSpace(os.Getenv("AEGISGATE_ENCODED_INJECTION_BLOCK")), "true") {
+			eiMode = "block"
+		}
+		if eiMode == "block" {
 			proxyServer.SetEncodedInjectionPolicy(true)
-			log.Printf("[ENCODED-INJECTION] policy: BLOCK (promoted from shadow)")
+			log.Printf("[ENCODED-INJECTION] policy: BLOCK (shadow UNLOCKED — promoted from monitor)")
 		} else {
-			log.Printf("[ENCODED-INJECTION] policy: MONITOR (shadow; promote via AEGISGATE_ENCODED_INJECTION_BLOCK=true after shadow validation)")
+			if eiMode != "" && eiMode != "monitor" {
+				log.Printf("[ENCODED-INJECTION] unknown encoded_injection_mode %q — failing closed to MONITOR", eiMode)
+			}
+			log.Printf("[ENCODED-INJECTION] policy: MONITOR (shadow LOCKED; unlock via security.encoded_injection_mode=block or AEGISGATE_ENCODED_INJECTION_MODE=block)")
 		}
 		log.Printf("[ENFORCEMENT] proxy enforcement mode: %s (monitor = shadow: scan + log would-be blocks, never block requests; set AEGISGATE_ENFORCEMENT_MODE or security.enforcement_mode)", em)
 		if err := proxyHTTPServer.Serve(proxyListener); err != nil && err != http.ErrServerClosed {

@@ -185,6 +185,17 @@ type SecurityConfig struct {
 	// response-side blocking is always enforced. Env override:
 	// AEGISGATE_ENFORCEMENT_MODE.
 	EnforcementMode string `yaml:"enforcement_mode"`
+
+	// EncodedInjectionMode controls the conditional base64-encoded
+	// injection detection (founder ruling 2026-11-27: monitor-first).
+	// "monitor" (default; shadow LOCKED): decodes only with an
+	// instruction context + printable gate; findings are logged and
+	// counted, NEVER blocked. "block" (shadow UNLOCKED): the detection
+	// enters the standard blocking path. Promotion is a founder-owned
+	// decision made after the shadow-validation window; unknown values
+	// fail closed to monitor. Env override:
+	// AEGISGATE_ENCODED_INJECTION_MODE.
+	EncodedInjectionMode string `yaml:"encoded_injection_mode"`
 }
 
 // LoggingConfig holds structured logging settings
@@ -698,6 +709,10 @@ func (c *Config) applyEnvOverrides() {
 
 	if v := os.Getenv("AEGISGATE_ENFORCEMENT_MODE"); v != "" {
 		c.Security.EnforcementMode = v
+	}
+
+	if v := os.Getenv("AEGISGATE_ENCODED_INJECTION_MODE"); v != "" {
+		c.Security.EncodedInjectionMode = v
 	}
 
 	// FIPS overrides
