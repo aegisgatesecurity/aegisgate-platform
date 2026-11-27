@@ -19,6 +19,7 @@ package proxy
 import (
 	"fmt"
 	"log/slog"
+	"sort"
 	"sync"
 	"time"
 
@@ -58,6 +59,14 @@ type behavioralClientState struct {
 	pendingDistinctTool int
 }
 
+// behavioralMaxClients bounds the per-agent baseline map (each agent
+// state is ~200 bytes; 50k agents ≈ 10 MB). Without a bound, a
+// long-lived deployment serving unbounded distinct clients grows the
+// map forever (founder-flagged defect, fixed 2026-11-27). When the cap
+// is exceeded, the least-recently-seen quarter is evicted — evicted
+// agents restart from the expert-profile cold start.
+const behavioralMaxClients = 50_000
+
 // behavioralMonitor glues proxy request telemetry to pkg/behavioral.
 type behavioralMonitor struct {
 	detector *platformbehavioral.Detector
@@ -69,6 +78,7 @@ type behavioralMonitor struct {
 	observations  int
 	alerts        int
 	lowConfAlerts int
+	evictedAgents int
 }
 
 func newBehavioralMonitor() *behavioralMonitor {
@@ -133,6 +143,31 @@ func (m *behavioralMonitor) OnRequestStart(client string, reqBytes, toolCalls, d
 	cs.pendingReqBytes = reqBytes
 	cs.pendingToolCalls = toolCalls
 	cs.pendingDistinctTool = distinctTools
+
+	// Bounded-map guard: evict the LRU quarter when the cap is exceeded.
+	if len(m.clients) > behavioralMaxClients {
+		m.evictLRUQuarter()
+	}
+}
+
+// evictLRUQuarter drops the 25% least-recently-seen agents. Called
+// under m.mu. Evicted agents fall back to the expert cold-start
+// profile on their next request — the honest cost of a bounded map.
+func (m *behavioralMonitor) evictLRUQuarter() {
+	type kv struct {
+		id   string
+		seen time.Time
+	}
+	all := make([]kv, 0, len(m.clients))
+	for id, cs := range m.clients {
+		all = append(all, kv{id, cs.lastArrival})
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].seen.Before(all[j].seen) })
+	n := len(all) / 4
+	for _, e := range all[:n] {
+		delete(m.clients, e.id)
+	}
+	m.evictedAgents += n
 }
 
 // OnResponseComplete closes the exchange: computes the feature vector,
@@ -231,6 +266,7 @@ type BehavioralStats struct {
 	Observations  int `json:"observations"`
 	Alerts        int `json:"alerts"`
 	LowConfAlerts int `json:"low_confidence_alerts"`
+	EvictedAgents int `json:"evicted_agents"`
 }
 
 func (m *behavioralMonitor) Stats() BehavioralStats {
@@ -244,5 +280,6 @@ func (m *behavioralMonitor) Stats() BehavioralStats {
 		Observations:  m.observations,
 		Alerts:        m.alerts,
 		LowConfAlerts: m.lowConfAlerts,
+		EvictedAgents: m.evictedAgents,
 	}
 }

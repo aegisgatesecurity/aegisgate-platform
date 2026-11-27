@@ -289,7 +289,7 @@ func TestHTTP3Serve_Enabled(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 
 	// Server should be running
-	if h3.http3Server == nil {
+	if h3.GetHTTP3Server() == nil {
 		t.Error("HTTP/3 server should be created when enabled")
 	}
 
@@ -334,8 +334,8 @@ func TestHTTP3Server_Address(t *testing.T) {
 	go h3.ServeHTTP3(ctx)
 	time.Sleep(100 * time.Millisecond)
 
-	if h3.http3Server != nil {
-		addr := h3.http3Server.Addr
+	if s := h3.GetHTTP3Server(); s != nil {
+		addr := s.Addr
 		if addr == "" {
 			t.Error("Server address should not be empty")
 		}
@@ -733,7 +733,7 @@ func TestHTTP3EndToEnd_BasicRequest(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 
 	// Get server address
-	addr := h3.http3Server.Addr
+	addr := h3.GetHTTP3Server().Addr
 	if addr == "" {
 		h3.StopHTTP3()
 		t.Fatal("Server address is empty")

@@ -608,15 +608,24 @@ func TestSchedulerStartStop(t *testing.T) {
 		t.Error("scheduler should be running after Start")
 	}
 
-	// Wait for at least 2 runs (initial + 1 tick).
-	// Each assessment takes ~2s, so we need to wait at least 5s.
-	time.Sleep(5500 * time.Millisecond)
-
-	count := sched.RunCount()
+	// Wait for at least 2 runs (initial + 1 tick). POLLED, not a fixed
+	// sleep: under -race instrumentation an assessment run takes
+	// ~3-4s, so a hardcoded 5.5s window flakes under the race
+	// detector (fixed 2026-11-27). A 30s deadline is generous for both
+	// modes; the scheduler interval is seconds, not milliseconds.
+	deadline := time.Now().Add(30 * time.Second)
+	var count int
+	for time.Now().Before(deadline) {
+		count = sched.RunCount()
+		if count >= 2 {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
 	if count < 2 {
 		t.Errorf("expected at least 2 runs, got %d", count)
 	}
-	t.Logf("Scheduler ran %d times in 5.5s", count)
+	t.Logf("Scheduler reached %d runs", count)
 
 	sched.Stop()
 	if sched.IsRunning() {
