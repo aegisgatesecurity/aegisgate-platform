@@ -8,11 +8,6 @@ import (
 
 // TestComplianceFactoryMethods tests the framework factory methods
 func TestComplianceFactoryMethods(t *testing.T) {
-	t.Run("NewNIST1500Framework", func(t *testing.T) {
-		// Just call it - may return nil
-		_ = NewNIST1500Framework()
-	})
-
 	t.Run("NewOWASPFramework", func(t *testing.T) {
 		_ = NewOWASPFramework()
 	})
