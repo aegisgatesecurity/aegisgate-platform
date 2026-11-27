@@ -1,3 +1,26 @@
+## [6.0.0] - 2026-11-27 — Product Consolidation, Behavioral Baseline, Adversarial Hardening
+
+> **v6.0.0** is a major release: the AegisGate product family is consolidated into the Platform as a single air-gap-safe product, the withdrawn neural ML layer is fully quarantined behind a build tag (breaking: `AEGISGATE_ML_*` environment variables and ML config fields are removed), and a statistical behavioral baseline joins the enforcement stack in monitor-only mode.
+
+### Breaking Changes
+- **ML quarantine (`aegisgate_ml` build tag)** — pkg/ml (56 files) is excluded from default builds and binaries; preserved compilable for future Go-native inference. All `AEGISGATE_ML_*` environment variables and ML configuration fields are **removed**. The binary no longer embeds model files (−185 KB). ML telemetry/middleware wiring excised; monitor mode is not an ML vehicle.
+- **Consolidated superset** — Scanner (CLI parity, SARIF output, 332/332 detection parity), Rampart (42 gap-closure patterns; monitor/shadow enforcement modes; encrypted audit XChaCha20; anonymized opt-in metrics), and Lens telemetry correlation (business entitlement, policy engine, audit ring) are now Platform components.
+
+### Added
+- **Behavioral detection v1 (Phase 4b)** — statistical self-baselining engine (per-agent EWMA + West EWVAR z-scores, confidence tiers, expert default profile for cold start), monitor-only, zero labeled-data dependency. LRU eviction bounds the per-agent map (50k agents).
+- **Evasion hardening** — HTML-entity, comma-spaced, and unicode-escape decode variants (Kali live-fire evasion suite: 2/5 → 5/5; overall 10/17 → 15/17).
+- **Conditional base64 decode** — monitor-first with shadow lock; fail-closed unlock.
+- **MCP audit query API** (`GET /api/v1/mcp/audit`) with typed `ToolPoisoningError` and malicious tool-description registration rejection.
+- **Go-native fuzz targets** on the decode/normalize surface (5 targets) — found and fixed a real UTF-8 corruption bug in the numeric-entity decoder (invalid input inflated 2 bytes to 6 U+FFFD bytes).
+
+### Fixed
+- **Race**: `HTTP3AwareProxy.http3Server` now mutex-guarded across Serve/Stop/Get (real data race found by `-race`).
+- **UTF-8 corruption** in `NormalizeHTMLEntities` numeric-entity path (byte-level scan; entities are ASCII — rune-level scanning corrupted invalid UTF-8).
+- Timing-fragile scheduler test; concurrent-session test now encodes the production locking contract.
+
+### Validation
+- Main module 123 packages ×5 green; upstream module 60 ×5 green; `-race` clean both modules; `go vet` clean; fuzz campaigns clean on all 5 targets with crasher corpora banked as regression seeds.
+
 ## [5.2.2] - 2026-11-23 — ML Withdrawn
 
 > All neural ML detection (CharCNN-BiLSTM, DeBERTa, RoBERTa, meta-classifiers) is hard-disabled and its model files removed from this repository. All prior detection-rate claims are void. Deterministic detection layers are unaffected. See docs/ML-WITHDRAWN.md.
