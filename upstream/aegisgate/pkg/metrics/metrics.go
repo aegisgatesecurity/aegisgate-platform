@@ -997,6 +997,7 @@ const (
 	ReasonToolChain    = "tool_chain"
 	ReasonMonitored    = "monitored"
 	ReasonFederatedIOC = "federated_ioc"
+	ReasonBehavioral   = "behavioral_anomaly" // Phase 4b v1: monitor-only (never recorded as a block in v1)
 	ReasonUnknown      = "unknown"
 )
 

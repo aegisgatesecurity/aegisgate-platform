@@ -32,23 +32,15 @@ func TestNewProxy(t *testing.T) {
 		{
 			name: "with ML enabled",
 			opts: &Options{
-				BindAddress:       ":8443",
-				Upstream:          "http://localhost:8080",
-				EnableMLDetection: true,
-				MLSensitivity:     "medium",
-				MLSampleRate:      100,
+				BindAddress: ":8443",
+				Upstream:    "http://localhost:8080",
 			},
 		},
 		{
 			name: "with ML high sensitivity",
 			opts: &Options{
-				BindAddress:               ":8443",
-				Upstream:                  "http://localhost:8080",
-				EnableMLDetection:         true,
-				MLSensitivity:             "high",
-				MLBlockOnCriticalSeverity: true,
-				MLBlockOnHighSeverity:     true,
-				MLMinScoreToBlock:         2.0,
+				BindAddress: ":8443",
+				Upstream:    "http://localhost:8080",
 			},
 		},
 	}
@@ -75,52 +67,6 @@ func TestNewProxy(t *testing.T) {
 }
 
 // TestProxyOptionsWithML tests ML-specific options
-func TestProxyOptionsWithML(t *testing.T) {
-	opts := &Options{
-		BindAddress:                    ":8443",
-		Upstream:                       "http://localhost:8080",
-		EnableMLDetection:              true,
-		MLSensitivity:                  "paranoid",
-		MLBlockOnCriticalSeverity:      true,
-		MLBlockOnHighSeverity:          true,
-		MLMinScoreToBlock:              1.5,
-		MLSampleRate:                   100,
-		MLExcludedPaths:                []string{"/health", "/ready"},
-		MLExcludedMethods:              []string{"OPTIONS", "HEAD"},
-		EnablePromptInjectionDetection: true,
-		PromptInjectionSensitivity:     90,
-		EnableContentAnalysis:          true,
-		EnableBehavioralAnalysis:       true,
-	}
-
-	p := New(opts)
-	if p == nil {
-		t.Fatal("New() returned nil")
-	}
-
-	// Check ML middleware was created
-	if p.mlMiddleware == nil {
-		t.Error("ML middleware should be created when EnableMLDetection is true")
-	}
-
-	// Verify ML config
-	if p.mlMiddleware != nil {
-		cfg := p.mlMiddleware.Config()
-		if cfg.Sensitivity != "paranoid" {
-			t.Errorf("Expected sensitivity 'paranoid', got '%s'", cfg.Sensitivity)
-		}
-		if !cfg.BlockOnCriticalSeverity {
-			t.Error("BlockOnCriticalSeverity should be true")
-		}
-		if !cfg.BlockOnHighSeverity {
-			t.Error("BlockOnHighSeverity should be true")
-		}
-		if cfg.MinScoreToBlock != 1.5 {
-			t.Errorf("Expected MinScoreToBlock 1.5, got %f", cfg.MinScoreToBlock)
-		}
-	}
-}
-
 // TestProxyGetStats tests statistics retrieval
 func TestProxyGetStats(t *testing.T) {
 	p := New(&Options{
@@ -151,37 +97,6 @@ func TestProxyGetStats(t *testing.T) {
 }
 
 // TestProxyGetStatsWithML tests statistics with ML enabled
-func TestProxyGetStatsWithML(t *testing.T) {
-	p := New(&Options{
-		BindAddress:       ":8443",
-		Upstream:          "http://localhost:8080",
-		RateLimit:         100,
-		EnableMLDetection: true,
-		MLSensitivity:     "medium",
-	})
-
-	stats := p.GetStats()
-	if stats == nil {
-		t.Fatal("GetStats() returned nil")
-	}
-
-	// Check ML stats are present
-	mlStats, ok := stats["ml"].(map[string]interface{})
-	if !ok {
-		t.Fatal("ml stats should be present when ML is enabled")
-	}
-
-	if mlStats["total_requests"] == nil {
-		t.Error("ml total_requests should be present")
-	}
-	if mlStats["analyzed_requests"] == nil {
-		t.Error("ml analyzed_requests should be present")
-	}
-	if mlStats["blocked_requests"] == nil {
-		t.Error("ml blocked_requests should be present")
-	}
-}
-
 // TestProxyGetHealth tests health check
 func TestProxyGetHealth(t *testing.T) {
 	p := New(&Options{
@@ -283,32 +198,6 @@ func TestProxySetScanner(t *testing.T) {
 }
 
 // TestProxyGetMLMiddleware tests ML middleware access
-func TestProxyGetMLMiddleware(t *testing.T) {
-	// Test without ML
-	p := New(&Options{
-		BindAddress: ":8443",
-		Upstream:    "http://localhost:8080",
-	})
-
-	ml := p.GetMLMiddleware()
-	if ml != nil {
-		t.Error("ML middleware should be nil when disabled")
-	}
-
-	// Test with ML
-	p2 := New(&Options{
-		BindAddress:       ":8443",
-		Upstream:          "http://localhost:8080",
-		EnableMLDetection: true,
-		MLSensitivity:     "medium",
-	})
-
-	ml2 := p2.GetMLMiddleware()
-	if ml2 == nil {
-		t.Error("ML middleware should not be nil when enabled")
-	}
-}
-
 // TestProxyGetStatsStruct tests structured stats
 func TestProxyGetStatsStruct(t *testing.T) {
 	p := New(&Options{

@@ -23,8 +23,8 @@ func TestDefaultDetectorConfig(t *testing.T) {
 	if cfg.Threshold != 0.7 {
 		t.Errorf("expected default threshold 0.7, got %f", cfg.Threshold)
 	}
-	if cfg.MaxSequenceLength != 128 {
-		t.Errorf("expected max seq len 128, got %d", cfg.MaxSequenceLength)
+	if cfg.MaxSequenceLength != MaxSeqLen {
+		t.Errorf("expected max seq len %d (MaxSeqLen), got %d", MaxSeqLen, cfg.MaxSequenceLength)
 	}
 	if cfg.Timeout != 10 {
 		t.Errorf("expected timeout 10ms, got %d", cfg.Timeout)

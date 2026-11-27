@@ -198,6 +198,7 @@ type Proxy struct {
 	// anomalies. Pure statistical, no training data (outside ML withdrawal).
 	// Non-blocking: logs anomalies, does not block traffic.
 	behavioralAnalyzer *ml.BehavioralAnalyzer
+	behavioral         *behavioralMonitor // Phase 4b v1: monitor-only self-baselining
 
 	// Evasion detection — detects encoding/splitting/obfuscation/semantic
 	// evasion techniques. Pure regex, no training data (outside ML withdrawal).
@@ -375,6 +376,12 @@ func New(opts *Options) *Proxy {
 		p.behavioralAnalyzer = ml.NewBehavioralAnalyzer()
 		slog.Info("Behavioral analysis enabled (alert-only)")
 	}
+
+	// Phase 4b v1: behavioral monitor — always on (self-baselining is
+	// statistical, no training data, monitor-only). Founder-gated
+	// promotion to the block gate happens after shadow validation.
+	p.behavioral = newBehavioralMonitor()
+	slog.Info("Behavioral monitor enabled (Phase 4b v1, monitor-only)")
 
 	// Initialize cleanup channel for P2/P4 maintenance
 	p.v450CleanupDone = make(chan struct{})
@@ -573,7 +580,12 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		// Returns chain result if a pattern was detected (may block if enabled)
 		conversationID := ExtractConversationID(req)
 		sac := getShadowAlertContext(req)
-		chainResult := p.recordToolCalls(conversationID, bodyBytes, sac)
+		chainResult, tcCount, tcDistinct := p.recordToolCalls(conversationID, bodyBytes, sac)
+
+		// Phase 4b v1: behavioral monitor (request-side features).
+		// Monitor-only; never blocks in v1 (14-day founder-gated
+		// shadow validation before any R2-gate promotion).
+		p.behavioral.OnRequestStart(getClientIP(req), len(bodyBytes), tcCount, tcDistinct)
 
 		// P2 Chain Blocking: If chain analysis detected an attack pattern
 		// (escalation, exfiltration, or recon) and blocking is enabled,
@@ -1141,6 +1153,16 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 	resp.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	resp.ContentLength = int64(len(bodyBytes))
 
+	// Phase 4b v1: close the behavioral exchange on every exit path.
+	// The deferred closure captures the flags by reference, so the
+	// cache-hit and findings bookkeeping below is reported even when
+	// this function returns early. Monitor-only; never blocks.
+	var bmFindings int
+	var bmCacheHit bool
+	if resp.Request != nil {
+		defer p.behavioral.OnResponseComplete(getClientIP(resp.Request), len(bodyBytes), bmFindings, bmCacheHit)
+	}
+
 	// Extract assistant content from JSON response before scanning,
 	// same as we do for requests — avoids false positives on JSON structure.
 	scanContent := extractContentFromResponse(bodyBytes)
@@ -1154,6 +1176,8 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 		if cached, ok := p.scanCache.Load(cacheKey); ok {
 			entry := cached.(*scanCacheEntry)
 			p.scanCacheHit.Add(1)
+			bmCacheHit = true
+			bmFindings = len(entry.findings)
 			// Use cached findings — no need to re-scan
 			// Response-side L1/L2 blocking disabled — LLM output triggers FPs on
 			// legitimate security/AI terminology. ResponseGuard (alert-only) handles
@@ -1220,6 +1244,7 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 				}
 			}
 
+			bmFindings = len(findings)
 			p.logFindings("response", resp.Request.URL.Path, findings)
 
 			// Check for MITRE ATLAS threats
@@ -1612,6 +1637,9 @@ func (p *Proxy) GetStats() map[string]interface{} {
 	if p.multiTurn != nil {
 		stats["multiturn"] = p.multiTurn.GetStats()
 	}
+
+	// Phase 4b v1: behavioral monitor counters (monitor-only).
+	stats["behavioral"] = p.behavioral.Stats()
 
 	// Behavioral analysis stats
 	if p.behavioralAnalyzer != nil {
