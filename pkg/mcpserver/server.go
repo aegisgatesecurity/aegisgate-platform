@@ -59,9 +59,21 @@ type EmbeddedServer struct {
 	handlerFunc    mcp.HandlerFunc           // set by SetGuardrails, used by Start()
 	connSessionMgr *ConnectionSessionManager // wired by SetConnectionSessionManager
 	policyEngine   *policy.Engine            // fine-grained policy rules
+	auditLogger    *audit.Logger             // MCP action audit log (QueryAudit API)
 	logger         *slog.Logger
 	ctx            context.Context
 	cancel         context.CancelFunc
+}
+
+// QueryAudit returns audit-log entries matching the filter (ported
+// standalone AuditFilter semantics: session, agent, tool, action type,
+// allowed, time range, risk threshold). Admin/API surface for the MCP
+// audit trail.
+func (es *EmbeddedServer) QueryAudit(filter *audit.QueryFilter) []audit.Action {
+	if es.auditLogger == nil {
+		return nil
+	}
+	return es.auditLogger.Query(filter)
 }
 
 // SetConnectionSessionManager wires the MCP session manager so that
@@ -107,6 +119,7 @@ func NewEmbeddedServer(cfg *Config) *EmbeddedServer {
 		config:       cfg,
 		handler:      handler,
 		policyEngine: policyEngine,
+		auditLogger:  auditLogger,
 		logger:       slog.Default(),
 		ctx:          ctx,
 		cancel:       cancel,

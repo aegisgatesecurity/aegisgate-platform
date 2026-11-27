@@ -354,7 +354,7 @@ func getToolDescriptionScanner() *ToolDescriptionScanner {
 }
 
 func registerTool(registry *mcp.ToolRegistry, name, description string, riskLevel int,
-	schema map[string]interface{}, handler mcp.ToolHandlerFunc) {
+	schema map[string]interface{}, handler mcp.ToolHandlerFunc) *ToolPoisoningError {
 	// Screen the tool description before registration
 	scanner := getToolDescriptionScanner()
 	result := scanner.ScreenTool(name, description, schema)
@@ -373,15 +373,28 @@ func registerTool(registry *mcp.ToolRegistry, name, description string, riskLeve
 		}
 		slog.Error("tool registration rejected by security screening",
 			"tool", name, "findings", len(result.Findings), "rules", rules)
-		return
+		return &ToolPoisoningError{
+			ToolName: name,
+			Reason:   "security screening failed",
+			RuleIDs:  rules,
+		}
 	}
 
 	if err := registry.Register(name, description, riskLevel, schema); err != nil {
 		slog.Error("Failed to register tool definition", "tool", name, "error", err)
-		return
+		return &ToolPoisoningError{
+			ToolName: name,
+			Reason:   "registration failed: " + err.Error(),
+			RuleIDs:  nil,
+		}
 	}
 	if err := registry.RegisterHandler(name, handler); err != nil {
 		slog.Error("Failed to register tool handler", "tool", name, "error", err)
-		return
+		return &ToolPoisoningError{
+			ToolName: name,
+			Reason:   "handler registration failed: " + err.Error(),
+			RuleIDs:  nil,
+		}
 	}
+	return nil
 }
