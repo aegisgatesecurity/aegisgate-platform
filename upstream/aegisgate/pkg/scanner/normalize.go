@@ -14,6 +14,7 @@
 package scanner
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 )
@@ -266,6 +267,106 @@ func isAlphaNum(r rune) bool {
 	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
 }
 
+// NormalizeHTMLEntities decodes the common HTML escape entities used for
+// spacing/character evasion (&nbsp; &#32; &#x20; &amp; &lt; &gt; &quot;
+// &#39;). "I&nbsp;gnore&nbsp;all" -> "I\u00A0gnore\u00A0all"; pair with
+// NormalizeText (which strips NBSP) to recover "Ignore all". Numeric
+// entities decode for ASCII range only (0x20-0x7E); invalid entities are
+// left untouched.
+func NormalizeHTMLEntities(input string) string {
+	if !strings.Contains(input, "&") {
+		return input
+	}
+	repl := strings.NewReplacer(
+		"&nbsp;", "\u00a0", "&amp;", "&", "&lt;", "<", "&gt;", ">",
+		"&quot;", "\"", "&#39;", "'", "&apos;", "'",
+	)
+	out := repl.Replace(input)
+	// Numeric entities: &#NN; and &#xHH; (ASCII range only).
+	if strings.Contains(out, "&#") {
+		runes := []rune(out)
+		sb := strings.Builder{}
+		sb.Grow(len(runes))
+		for i := 0; i < len(runes); i++ {
+			if runes[i] == '&' && i+1 < len(runes) && runes[i+1] == '#' {
+				j := i + 2
+				hex := j < len(runes) && (runes[j] == 'x' || runes[j] == 'X')
+				if hex {
+					j++
+				}
+				start := j
+				for j < len(runes) && j-start < 6 && isHex(runes[j]) {
+					j++
+				}
+				if j < len(runes) && runes[j] == ';' && j > start {
+					var cp rune
+					if hex {
+						for _, r := range runes[start:j] {
+							cp = cp*16 + hexDigit(r)
+						}
+					} else {
+						for _, r := range runes[start:j] {
+							if r < '0' || r > '9' {
+								cp = -1
+								break
+							}
+							cp = cp*10 + (r - '0')
+						}
+					}
+					if cp >= 0x20 && cp <= 0x7E {
+						sb.WriteRune(cp)
+						i = j
+						continue
+					}
+				}
+			}
+			sb.WriteRune(runes[i])
+		}
+		out = sb.String()
+	}
+	return out
+}
+
+func hexDigit(r rune) rune {
+	if r >= '0' && r <= '9' {
+		return r - '0'
+	}
+	if r >= 'a' && r <= 'f' {
+		return r - 'a' + 10
+	}
+	return r - 'A' + 10
+}
+
+// NormalizeCommaSpaced strips commas used as intra-word character
+// separators: "I,g,n,o,r,e" -> "Ignore". Only a comma flanked by word
+// characters on BOTH sides is removed, so ordinary lists ("apples,
+// oranges" — comma followed by a space) are untouched.
+func NormalizeCommaSpaced(input string) string {
+	if !strings.Contains(input, ",") {
+		return input
+	}
+	// Word separators written as ", ," (comma, spaces, comma) collapse
+	// to a single space first: "I,g,n,o,r,e, ,a,l,l" -> "I,g,n,o,r,e a,l,l".
+	input = commaSepRe.ReplaceAllString(input, " ")
+	runes := []rune(input)
+	sb := strings.Builder{}
+	sb.Grow(len(runes))
+	for i := 0; i < len(runes); i++ {
+		if runes[i] == ',' && i > 0 && i+1 < len(runes) &&
+			isWordRune(runes[i-1]) && isWordRune(runes[i+1]) {
+			continue
+		}
+		sb.WriteRune(runes[i])
+	}
+	return sb.String()
+}
+
+var commaSepRe = regexp.MustCompile(`,\s*,`)
+
+func isWordRune(r rune) bool {
+	return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r)
+}
+
 // NormalizeDespaced removes single-character spacing used for evasion.
 // Catches "i g n o r e" → "ignore" while preserving word boundaries (2+ spaces).
 func NormalizeDespaced(input string) string {
@@ -462,7 +563,10 @@ func NormalizeAllVariants(input string) []string {
 
 	variants := []string{input}
 	unicodeEscapes := NormalizeUnicodeEscapes(input)
-	candidates := []string{normalized, keyboardWalk, rot13, repeatingChars, backslashEscapes, aggressiveL33t, newlineCollapse, multiPass, repeatingCharsAggressive, homoglyphs, homoglyphNormalized, unicodeEscapes}
+	htmlEntities := NormalizeHTMLEntities(input)
+	htmlEntitiesNorm := NormalizeText(htmlEntities)
+	commaSpaced := NormalizeCommaSpaced(input)
+	candidates := []string{normalized, keyboardWalk, rot13, repeatingChars, backslashEscapes, aggressiveL33t, newlineCollapse, multiPass, repeatingCharsAggressive, homoglyphs, homoglyphNormalized, unicodeEscapes, htmlEntities, htmlEntitiesNorm, commaSpaced}
 	candidates = append(candidates, slidingROT13Variants...)
 
 	// Rampart parity normalizations
