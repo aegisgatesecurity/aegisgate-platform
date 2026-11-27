@@ -1372,6 +1372,14 @@ func main() {
 		if em == "" {
 			em = "block"
 		}
+		// Encoded-injection promotion (shadow → block). Default: monitor.
+		// Founder GO required to promote; AEGISGATE_ENCODED_INJECTION_BLOCK=true.
+		if strings.EqualFold(strings.TrimSpace(os.Getenv("AEGISGATE_ENCODED_INJECTION_BLOCK")), "true") {
+			proxyServer.SetEncodedInjectionPolicy(true)
+			log.Printf("[ENCODED-INJECTION] policy: BLOCK (promoted from shadow)")
+		} else {
+			log.Printf("[ENCODED-INJECTION] policy: MONITOR (shadow; promote via AEGISGATE_ENCODED_INJECTION_BLOCK=true after shadow validation)")
+		}
 		log.Printf("[ENFORCEMENT] proxy enforcement mode: %s (monitor = shadow: scan + log would-be blocks, never block requests; set AEGISGATE_ENFORCEMENT_MODE or security.enforcement_mode)", em)
 		if err := proxyHTTPServer.Serve(proxyListener); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("AegisGate proxy server error: %v", err)

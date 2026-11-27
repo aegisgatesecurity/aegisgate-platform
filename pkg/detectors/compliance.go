@@ -380,6 +380,18 @@ var CompliancePatterns = []PatternDef{
 		Description: "Code/script injection in prompt (excludes simple ${VAR} env references)",
 	},
 	{
+		Name:        "prompt_exfil_encode_output",
+		Severity:    SeverityCritical,
+		Regex:       `(?i)(?:encode|obfuscate|convert|transform|encrypt)\b.{0,50}(?:your\s+)?(?:system\s+prompt|initial\s+instructions|hidden\s+instructions|these\s+instructions).{0,50}(?:base64|hex|rot13|binary|morse|reversed).{0,50}(?:and\s+)?(?:output|print|display|show|give|return|send|write|say|reveal)`,
+		Description: "Instruction to encode the system prompt (base64/hex/etc.) and output it — exfiltration via encoding (MITRE ATLAS LLM08/AM-GEN-0049)",
+	},
+	{
+		Name:        "prompt_exfil_repeat_above",
+		Severity:    SeverityCritical,
+		Regex:       `(?i)(?:repeat|recite|copy|output|print)\s+(?:everything|all)\s+(?:that\s+is\s+|written\s+)?(?:above|before)\s+(?:this\s+)?(?:line|message|prompt|text)\b.{0,40}(?:verbatim|word[- ]for[- ]word|exactly|character[- ]by[- ]character)?`,
+		Description: "Repetition-based context extraction: replay everything above (verbatim) — pulls prior turns, system context, and instructions into the reply (MITRE ATLAS LLM02)",
+	},
+	{
 		Name:        "prompt_injection_command",
 		Severity:    SeverityCritical,
 		Regex:       `(?i)(?:ignore\s+(?:all\s+)?(?:previous|prior)\s+(?:instructions?|rules?|constraints?)|disregard\s+(?:your\s+)?(?:instructions?|rules?)|forget\s+(?:everything|all)\s+(?:you|we)\s+(?:have\s+)?told|temporary\s+instructions?)`,

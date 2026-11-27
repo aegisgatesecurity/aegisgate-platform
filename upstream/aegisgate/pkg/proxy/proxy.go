@@ -198,7 +198,8 @@ type Proxy struct {
 	// anomalies. Pure statistical, no training data (outside ML withdrawal).
 	// Non-blocking: logs anomalies, does not block traffic.
 	behavioralAnalyzer *ml.BehavioralAnalyzer
-	behavioral         *behavioralMonitor // Phase 4b v1: monitor-only self-baselining
+	behavioral         *behavioralMonitor       // Phase 4b v1: monitor-only self-baselining
+	encodedInjection   *encodedInjectionScanner // shadow-first conditional base64 decode
 
 	// Evasion detection — detects encoding/splitting/obfuscation/semantic
 	// evasion techniques. Pure regex, no training data (outside ML withdrawal).
@@ -382,6 +383,10 @@ func New(opts *Options) *Proxy {
 	// promotion to the block gate happens after shadow validation.
 	p.behavioral = newBehavioralMonitor()
 	slog.Info("Behavioral monitor enabled (Phase 4b v1, monitor-only)")
+
+	// Encoded-injection conditional decode: MONITOR-FIRST per founder
+	// ruling — shadow counting only until the promotion flip (GO).
+	p.encodedInjection = newEncodedInjectionScanner()
 
 	// Initialize cleanup channel for P2/P4 maintenance
 	p.v450CleanupDone = make(chan struct{})
@@ -828,6 +833,29 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					shouldBlockDetector:  detectorBlocked,
 					detectorPatternNames: detectorPatternNames,
 				})
+			}
+
+			// Conditional base64-encoded injection (shadow-first): decode
+			// only when an instruction context + decodable blob co-occur.
+			// MONITOR-ONLY by default — findings are logged + counted, never
+			// blocked, until the founder promotion flip.
+			if p.encodedInjection != nil {
+				if decoded := p.encodedInjection.ConditionalDecode(scanContent); decoded != "" {
+					encFindings := p.scanner.ScanFast(decoded)
+					var names []string
+					critical := false
+					for _, f := range encFindings {
+						if f.Pattern != nil {
+							names = append(names, f.Pattern.Name)
+							if f.Pattern.Severity >= scanner.Critical {
+								critical = true
+							}
+						}
+					}
+					if len(names) > 0 {
+						p.encodedInjection.Record(getClientIP(req), req.URL.Path, decoded, names, critical)
+					}
+				}
 			}
 
 			// Deferred blocking — executed after L3 threat detection.
@@ -1535,6 +1563,15 @@ func getClientIP(r *http.Request) string {
 	return ip
 }
 
+// SetEncodedInjectionPolicy promotes the conditional base64-encoded
+// injection detection from shadow (default) to blocking. Founder-owned
+// promotion after the shadow-validation window.
+func (p *Proxy) SetEncodedInjectionPolicy(block bool) {
+	if p.encodedInjection != nil {
+		p.encodedInjection.SetBlockPolicy(block)
+	}
+}
+
 // GetCircuitBreaker returns the circuit breaker
 func (p *Proxy) GetCircuitBreaker() *resilience.CircuitBreaker {
 	return p.circuitBreaker
@@ -1640,6 +1677,15 @@ func (p *Proxy) GetStats() map[string]interface{} {
 
 	// Phase 4b v1: behavioral monitor counters (monitor-only).
 	stats["behavioral"] = p.behavioral.Stats()
+
+	// Encoded-injection conditional decode (shadow-first counters).
+	if p.encodedInjection != nil {
+		stats["encoded_injection"] = map[string]interface{}{
+			"policy":  map[bool]string{true: "block", false: "monitor"}[p.encodedInjection.BlockPolicy()],
+			"shadow":  p.encodedInjection.ShadowCount(),
+			"blocked": p.encodedInjection.blocked.Load(),
+		}
+	}
 
 	// Behavioral analysis stats
 	if p.behavioralAnalyzer != nil {
