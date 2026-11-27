@@ -1011,18 +1011,10 @@ func main() {
 		MaxBodySize:                    10 * 1024 * 1024,
 		Timeout:                        30 * time.Second,
 		RateLimit:                      platformTier.RateLimitProxy(),
-		EnableMLDetection:              tier.HasFeature(platformTier, tier.FeatureBasicAnomaly),
-		MLSensitivity:                  "medium",
 		EnablePromptInjectionDetection: tier.HasFeature(platformTier, tier.FeaturePromptInjection),
 		PromptInjectionSensitivity:     50,
 		EnableContentAnalysis:          tier.HasFeature(platformTier, tier.FeatureTrafficPattern),
 		EnableBehavioralAnalysis:       tier.HasFeature(platformTier, tier.FeatureMLBehavioral),
-		MLThreatDetectionEnabled:       cfg.Security.MLThreatDetectionEnabled,
-		MLShadowMode:                   cfg.Security.MLShadowMode,
-		MLThreshold:                    cfg.Security.MLThreshold,
-		MLResponseThreshold:            cfg.Security.MLResponseThreshold,
-		MLHighConfidenceThreshold:      cfg.Security.MLHighConfidenceThreshold,
-		MLModelPath:                    cfg.Security.MLModelPath,
 		ChainBlockingEnabled:           cfg.Security.ChainBlockingEnabled,
 		EnforcementMode:                cfg.Security.EnforcementMode,
 		OnRateLimited: func(client string) {
@@ -1956,17 +1948,6 @@ func main() {
 	if iocW != nil {
 		wireCVEHandlers(dashMux, authMiddleware, iocW.KeyRing)
 		log.Printf("[CVE] CVE HTTP API enabled at /api/v1/cve/{publish,verify} (publish is Enterprise-only)")
-	}
-
-	// Drift Monitor HTTP endpoint — exposes PSI/KL divergence drift
-	// results at /api/v1/ml/drift on the dashboard mux (admin port).
-	// Pure statistical monitoring, no training data (outside ML withdrawal).
-	// Requires auth. Baselines must be set via API for meaningful results.
-	if dm := proxyServer.GetDriftMonitor(); dm != nil {
-		dashMux.Handle("/api/v1/ml/drift", authMiddleware.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
-			dm.ServeHTTP(w, r)
-		}))
-		log.Printf("[DRIFT] Drift monitor API enabled at /api/v1/ml/drift (auth required)")
 	}
 
 	// Reporting HTTP endpoint (v3.5.0+ TODO-501).
@@ -3025,10 +3006,9 @@ func main() {
 					"format": cfg.Logging.Format,
 				},
 				"security": map[string]interface{}{
-					"security_headers":    cfg.Security.EnableSecurityHeaders,
-					"csrf_protection":     cfg.Security.EnableCSRF,
-					"xss_protection":      cfg.Security.EnableXSS,
-					"ml_threat_detection": cfg.Security.MLThreatDetectionEnabled,
+					"security_headers": cfg.Security.EnableSecurityHeaders,
+					"csrf_protection":  cfg.Security.EnableCSRF,
+					"xss_protection":   cfg.Security.EnableXSS,
 				},
 			}
 			writeJSON(w, cfgSnapshot)

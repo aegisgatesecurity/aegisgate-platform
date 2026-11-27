@@ -1,3 +1,6 @@
+//go:build aegisgate_ml
+// +build aegisgate_ml
+
 // SPDX-License-Identifier: Apache-2.0
 // =========================================================================
 // Advanced ML Detector Wiring Tests — v1.3.4 (updated P3.6)

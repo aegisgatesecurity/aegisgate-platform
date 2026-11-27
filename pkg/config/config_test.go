@@ -49,12 +49,6 @@ func TestDefault(t *testing.T) {
 	if cfg.MinSeverity != "low" {
 		t.Errorf("MinSeverity = %q, want %q", cfg.MinSeverity, "low")
 	}
-	if cfg.EnableML != true {
-		t.Errorf("EnableML = %v, want true", cfg.EnableML)
-	}
-	if cfg.MLThreshold != 0.50 {
-		t.Errorf("MLThreshold = %f, want 0.50", cfg.MLThreshold)
-	}
 	if cfg.MaxFindingsPerFile != 0 {
 		t.Errorf("MaxFindingsPerFile = %d, want 0", cfg.MaxFindingsPerFile)
 	}
@@ -63,9 +57,6 @@ func TestDefault(t *testing.T) {
 	}
 	if cfg.ColorOutput != true {
 		t.Errorf("ColorOutput = %v, want true", cfg.ColorOutput)
-	}
-	if cfg.ModelPath != "" {
-		t.Errorf("ModelPath = %q, want empty", cfg.ModelPath)
 	}
 }
 
@@ -88,9 +79,6 @@ func TestLoad_NoConfigFile_ReturnsDefaults(t *testing.T) {
 	if cfg.OutputFormat != "text" {
 		t.Errorf("OutputFormat = %q, want %q (default)", cfg.OutputFormat, "text")
 	}
-	if cfg.EnableML != true {
-		t.Errorf("EnableML = %v, want true (default)", cfg.EnableML)
-	}
 }
 
 func TestLoad_PrimaryConfigFile(t *testing.T) {
@@ -98,13 +86,10 @@ func TestLoad_PrimaryConfigFile(t *testing.T) {
 	content := `# AegisGate config
 min_severity: high
 output_format: json
-enable_ml: false
-ml_threshold: 0.75
 max_file_size: 5242880
 max_findings_per_file: 50
 follow_symlinks: true
 color_output: false
-model_path: /path/to/model.onnx
 ignore_paths:
   - vendor/
   - "*.git*"
@@ -128,12 +113,6 @@ extensions:
 	if cfg.OutputFormat != "json" {
 		t.Errorf("OutputFormat = %q, want %q", cfg.OutputFormat, "json")
 	}
-	if cfg.EnableML != false {
-		t.Errorf("EnableML = %v, want false", cfg.EnableML)
-	}
-	if cfg.MLThreshold != 0.75 {
-		t.Errorf("MLThreshold = %f, want 0.75", cfg.MLThreshold)
-	}
 	if cfg.MaxFileSize != 5242880 {
 		t.Errorf("MaxFileSize = %d, want 5242880", cfg.MaxFileSize)
 	}
@@ -145,9 +124,6 @@ extensions:
 	}
 	if cfg.ColorOutput != false {
 		t.Errorf("ColorOutput = %v, want false", cfg.ColorOutput)
-	}
-	if cfg.ModelPath != "/path/to/model.onnx" {
-		t.Errorf("ModelPath = %q, want %q", cfg.ModelPath, "/path/to/model.onnx")
 	}
 	if len(cfg.IgnorePaths) != 2 {
 		t.Fatalf("IgnorePaths len = %d, want 2", len(cfg.IgnorePaths))
@@ -274,9 +250,6 @@ func TestLoad_PartialConfig_MergesWithDefaults(t *testing.T) {
 	// Default value should remain
 	if cfg.OutputFormat != "text" {
 		t.Errorf("OutputFormat = %q, want %q (default)", cfg.OutputFormat, "text")
-	}
-	if cfg.EnableML != true {
-		t.Errorf("EnableML = %v, want true (default)", cfg.EnableML)
 	}
 	if cfg.MaxFileSize != 10*1024*1024 {
 		t.Errorf("MaxFileSize = %d, want %d (default)", cfg.MaxFileSize, 10*1024*1024)
@@ -460,38 +433,6 @@ func TestValidate_InvalidOutputFormat(t *testing.T) {
 	}
 }
 
-func TestValidate_ValidMLThresholds(t *testing.T) {
-	thresholds := []float64{0, 0.1, 0.25, 0.5, 0.75, 0.99, 1.0}
-	for _, th := range thresholds {
-		cfg := Default()
-		cfg.MLThreshold = th
-		if err := cfg.Validate(); err != nil {
-			t.Errorf("Validate() with MLThreshold=%f error: %v", th, err)
-		}
-	}
-}
-
-func TestValidate_NegativeMLThreshold(t *testing.T) {
-	cfg := Default()
-	cfg.MLThreshold = -0.01
-	err := cfg.Validate()
-	if err == nil {
-		t.Fatal("Validate() expected error for negative ml_threshold, got nil")
-	}
-	if !contains(err.Error(), "invalid ml_threshold") {
-		t.Errorf("Validate() error = %q, want it to contain 'invalid ml_threshold'", err.Error())
-	}
-}
-
-func TestValidate_MLThresholdAboveOne(t *testing.T) {
-	cfg := Default()
-	cfg.MLThreshold = 1.01
-	err := cfg.Validate()
-	if err == nil {
-		t.Fatal("Validate() expected error for ml_threshold > 1, got nil")
-	}
-}
-
 func TestValidate_ValidMaxFileSize(t *testing.T) {
 	sizes := []int64{0, 1, 1024, 1048576, 10 * 1024 * 1024}
 	for _, s := range sizes {
@@ -585,20 +526,12 @@ func TestToWalkOptions_DefaultConfig(t *testing.T) {
 
 func TestToScanOptions(t *testing.T) {
 	cfg := &Config{
-		EnableML:           true,
-		MLThreshold:        0.85,
 		MinSeverity:        "high",
 		MaxFindingsPerFile: 100,
 	}
 
 	opts := cfg.ToScanOptions()
 
-	if opts.EnableML != true {
-		t.Errorf("EnableML = %v, want true", opts.EnableML)
-	}
-	if opts.MLThreshold != 0.85 {
-		t.Errorf("MLThreshold = %f, want 0.85", opts.MLThreshold)
-	}
 	if opts.MinSeverity != platformdetectors.SeverityHigh {
 		t.Errorf("MinSeverity = %q, want %q", opts.MinSeverity, platformdetectors.SeverityHigh)
 	}
@@ -611,12 +544,6 @@ func TestToScanOptions_DefaultConfig(t *testing.T) {
 	cfg := Default()
 	opts := cfg.ToScanOptions()
 
-	if opts.EnableML != true {
-		t.Errorf("EnableML = %v, want true", opts.EnableML)
-	}
-	if opts.MLThreshold != 0.50 {
-		t.Errorf("MLThreshold = %f, want 0.50", opts.MLThreshold)
-	}
 	if opts.MinSeverity != platformdetectors.SeverityLow {
 		t.Errorf("MinSeverity = %q, want %q", opts.MinSeverity, platformdetectors.SeverityLow)
 	}
@@ -661,8 +588,6 @@ func TestParseSeverity(t *testing.T) {
 func TestParseYAML_ScalarValues(t *testing.T) {
 	data := []byte(`min_severity: high
 output_format: sarif
-enable_ml: false
-ml_threshold: 0.75
 max_file_size: 1048576
 max_findings_per_file: 25
 follow_symlinks: true
@@ -679,12 +604,6 @@ model_path: /models/model.onnx
 	if cfg.OutputFormat != "sarif" {
 		t.Errorf("OutputFormat = %q, want %q", cfg.OutputFormat, "sarif")
 	}
-	if cfg.EnableML != false {
-		t.Errorf("EnableML = %v, want false", cfg.EnableML)
-	}
-	if cfg.MLThreshold != 0.75 {
-		t.Errorf("MLThreshold = %f, want 0.75", cfg.MLThreshold)
-	}
 	if cfg.MaxFileSize != 1048576 {
 		t.Errorf("MaxFileSize = %d, want 1048576", cfg.MaxFileSize)
 	}
@@ -696,9 +615,6 @@ model_path: /models/model.onnx
 	}
 	if cfg.ColorOutput != false {
 		t.Errorf("ColorOutput = %v, want false", cfg.ColorOutput)
-	}
-	if cfg.ModelPath != "/models/model.onnx" {
-		t.Errorf("ModelPath = %q, want %q", cfg.ModelPath, "/models/model.onnx")
 	}
 }
 
@@ -774,7 +690,6 @@ func TestParseYAML_CommentsStripped(t *testing.T) {
 min_severity: high # inline comment
 output_format: json
 # Another comment
-enable_ml: false
 `)
 	cfg := Default()
 	if err := parseYAML(data, cfg); err != nil {
@@ -785,9 +700,6 @@ enable_ml: false
 	}
 	if cfg.OutputFormat != "json" {
 		t.Errorf("OutputFormat = %q, want %q", cfg.OutputFormat, "json")
-	}
-	if cfg.EnableML != false {
-		t.Errorf("EnableML = %v, want false", cfg.EnableML)
 	}
 }
 
@@ -806,9 +718,6 @@ model_path: "/path/to/model.onnx"
 	if cfg.OutputFormat != "sarif" {
 		t.Errorf("OutputFormat = %q, want %q", cfg.OutputFormat, "sarif")
 	}
-	if cfg.ModelPath != "/path/to/model.onnx" {
-		t.Errorf("ModelPath = %q, want %q", cfg.ModelPath, "/path/to/model.onnx")
-	}
 }
 
 func TestParseYAML_EmptyLines(t *testing.T) {
@@ -816,7 +725,6 @@ func TestParseYAML_EmptyLines(t *testing.T) {
 
 output_format: json
 
-enable_ml: false
 `)
 	cfg := Default()
 	if err := parseYAML(data, cfg); err != nil {
@@ -827,9 +735,6 @@ enable_ml: false
 	}
 	if cfg.OutputFormat != "json" {
 		t.Errorf("OutputFormat = %q, want %q", cfg.OutputFormat, "json")
-	}
-	if cfg.EnableML != false {
-		t.Errorf("EnableML = %v, want false", cfg.EnableML)
 	}
 }
 
@@ -843,19 +748,6 @@ func TestParseYAML_InvalidMaxFileSize(t *testing.T) {
 	}
 	if !contains(err.Error(), "invalid max_file_size") {
 		t.Errorf("parseYAML() error = %q, want it to contain 'invalid max_file_size'", err.Error())
-	}
-}
-
-func TestParseYAML_InvalidMLThreshold(t *testing.T) {
-	data := []byte(`ml_threshold: notanumber
-`)
-	cfg := Default()
-	err := parseYAML(data, cfg)
-	if err == nil {
-		t.Fatal("parseYAML() expected error for invalid ml_threshold, got nil")
-	}
-	if !contains(err.Error(), "invalid ml_threshold") {
-		t.Errorf("parseYAML() error = %q, want it to contain 'invalid ml_threshold'", err.Error())
 	}
 }
 
@@ -944,12 +836,6 @@ model_path: /custom/model.onnx
 	if cfg.MinSeverity != "critical" {
 		t.Errorf("MinSeverity = %q, want %q", cfg.MinSeverity, "critical")
 	}
-	if cfg.EnableML != true {
-		t.Errorf("EnableML = %v, want true", cfg.EnableML)
-	}
-	if cfg.MLThreshold != 0.90 {
-		t.Errorf("MLThreshold = %f, want 0.90", cfg.MLThreshold)
-	}
 	if cfg.MaxFindingsPerFile != 500 {
 		t.Errorf("MaxFindingsPerFile = %d, want 500", cfg.MaxFindingsPerFile)
 	}
@@ -958,9 +844,6 @@ model_path: /custom/model.onnx
 	}
 	if cfg.ColorOutput != true {
 		t.Errorf("ColorOutput = %v, want true", cfg.ColorOutput)
-	}
-	if cfg.ModelPath != "/custom/model.onnx" {
-		t.Errorf("ModelPath = %q, want %q", cfg.ModelPath, "/custom/model.onnx")
 	}
 }
 
@@ -1007,9 +890,6 @@ min_severity: high
 	if err := parseYAML(data, cfg); err != nil {
 		t.Fatalf("parseYAML() error: %v", err)
 	}
-	if cfg.ModelPath != "/path#with#hash" {
-		t.Errorf("ModelPath = %q, want %q", cfg.ModelPath, "/path#with#hash")
-	}
 }
 
 func TestParseYAML_CRLFLineEndings(t *testing.T) {
@@ -1024,9 +904,6 @@ func TestParseYAML_CRLFLineEndings(t *testing.T) {
 	if cfg.OutputFormat != "json" {
 		t.Errorf("OutputFormat = %q, want %q", cfg.OutputFormat, "json")
 	}
-	if cfg.EnableML != false {
-		t.Errorf("EnableML = %v, want false", cfg.EnableML)
-	}
 }
 
 func TestParseYAML_BooleanTrueVariations(t *testing.T) {
@@ -1036,24 +913,6 @@ func TestParseYAML_BooleanTrueVariations(t *testing.T) {
 		cfg := Default()
 		if err := parseYAML(data, cfg); err != nil {
 			t.Fatalf("parseYAML() error for enable_ml=%s: %v", v, err)
-		}
-		if cfg.EnableML != true {
-			t.Errorf("enable_ml=%s -> EnableML = %v, want true", v, cfg.EnableML)
-		}
-	}
-}
-
-func TestParseYAML_BooleanFalseVariations(t *testing.T) {
-	falseValues := []string{"false", "False", "no", "off", "0", "anything"}
-	for _, v := range falseValues {
-		data := []byte("enable_ml: " + v + "\n")
-		cfg := Default()
-		cfg.EnableML = true // Start as true to verify it's set to false
-		if err := parseYAML(data, cfg); err != nil {
-			t.Fatalf("parseYAML() error for enable_ml=%s: %v", v, err)
-		}
-		if cfg.EnableML != false {
-			t.Errorf("enable_ml=%s -> EnableML = %v, want false", v, cfg.EnableML)
 		}
 	}
 }
@@ -1328,7 +1187,6 @@ func TestLoadFile_ValidConfig(t *testing.T) {
 	dir := t.TempDir()
 	configPath := filepath.Join(dir, "custom.yml")
 	content := `min_severity: high
-enable_ml: false
 output_format: json
 `
 	if err := os.WriteFile(configPath, []byte(content), 0600); err != nil {
@@ -1341,9 +1199,6 @@ output_format: json
 	}
 	if cfg.MinSeverity != "high" {
 		t.Errorf("MinSeverity = %q, want 'high'", cfg.MinSeverity)
-	}
-	if cfg.EnableML != false {
-		t.Errorf("EnableML = %v, want false", cfg.EnableML)
 	}
 	if cfg.OutputFormat != "json" {
 		t.Errorf("OutputFormat = %q, want 'json'", cfg.OutputFormat)

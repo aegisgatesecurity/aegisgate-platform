@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+//go:build aegisgate_ml
+// +build aegisgate_ml
+
 // =========================================================================
 // AegisGate Adversarial Evasion Suite (Phase 0a)
 // =========================================================================

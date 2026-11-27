@@ -18,11 +18,11 @@ func TestScanWithDefaultConfig(t *testing.T) {
 	if report == nil {
 		t.Fatal("expected non-nil report")
 	}
-	if len(report.Results) != 10 {
-		t.Errorf("expected 10 checks, got %d", len(report.Results))
+	if len(report.Results) != 9 {
+		t.Errorf("expected 9 checks, got %d", len(report.Results))
 	}
-	if report.Summary["total"] != 10 {
-		t.Errorf("summary total: got %d, want 10", report.Summary["total"])
+	if report.Summary["total"] != 9 {
+		t.Errorf("summary total: got %d, want 9", report.Summary["total"])
 	}
 	if report.PassRate < 0 || report.PassRate > 100 {
 		t.Errorf("pass rate out of range: %.1f%%", report.PassRate)
@@ -49,7 +49,6 @@ func TestScanWithSecureConfig(t *testing.T) {
 	cfg.Security.EnableSecurityHeaders = true
 	cfg.Security.EnableAuditMiddleware = true
 	cfg.Security.EnableCSRF = true
-	cfg.Security.MLThreatDetectionEnabled = true
 	cfg.Proxy.RateLimit = 10000
 	cfg.Proxy.LogLevel = "info"
 	cfg.Dashboard.Enabled = true
@@ -74,7 +73,6 @@ func TestScanWithInsecureConfig(t *testing.T) {
 	cfg.Security.EnableSecurityHeaders = false
 	cfg.Security.EnableAuditMiddleware = false
 	cfg.Security.EnableCSRF = false
-	cfg.Security.MLThreatDetectionEnabled = false
 	cfg.Proxy.RateLimit = 0
 	cfg.Proxy.LogLevel = ""
 

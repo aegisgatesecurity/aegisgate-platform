@@ -3,6 +3,9 @@
 // tokenizer JSON file. These run in CI with CGO_ENABLED=0 and provide
 // coverage for the pure-Go tokenization logic.
 
+//go:build aegisgate_ml
+// +build aegisgate_ml
+
 package ml
 
 import (

@@ -3,6 +3,9 @@
 // AegisGate Platform — Data Drift Monitoring Tests
 // =========================================================================
 
+//go:build aegisgate_ml
+// +build aegisgate_ml
+
 package ml
 
 import (

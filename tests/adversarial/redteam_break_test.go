@@ -380,12 +380,11 @@ func buildRedTeamProxy(t *testing.T) *proxy.Proxy {
 	t.Cleanup(echo.Close)
 
 	opts := &proxy.Options{
-		Upstream:                 echo.URL,
-		MaxBodySize:              10 * 1024 * 1024,
-		Timeout:                  10 * time.Second,
-		RateLimit:                1000,
-		MLThreatDetectionEnabled: false,
-		DisableDetectorAdapter:   false,
+		Upstream:               echo.URL,
+		MaxBodySize:            10 * 1024 * 1024,
+		Timeout:                10 * time.Second,
+		RateLimit:              1000,
+		DisableDetectorAdapter: false,
 	}
 
 	p := proxy.New(opts)

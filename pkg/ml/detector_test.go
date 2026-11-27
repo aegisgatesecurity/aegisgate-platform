@@ -5,6 +5,9 @@
 // These tests run with CGO_ENABLED=0 (heuristic-only mode).
 // ONNX-specific tests are in detector_onnx_test.go (requires CGO).
 
+//go:build aegisgate_ml
+// +build aegisgate_ml
+
 package ml
 
 import (

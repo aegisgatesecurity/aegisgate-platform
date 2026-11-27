@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-//go:build cgo
-// +build cgo
 
 // =========================================================================
 // AegisGate Platform - RoBERTa-base ONNX Threat Detector
@@ -23,6 +21,9 @@
 //   - ONNX parity: max abs diff 1.55e-05, 0/5000 classification mismatches
 //
 // =========================================================================
+
+//go:build cgo && aegisgate_ml
+// +build cgo,aegisgate_ml
 
 package ml
 

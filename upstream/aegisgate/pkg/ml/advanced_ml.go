@@ -25,8 +25,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	platformml "github.com/aegisgatesecurity/aegisgate-platform/pkg/ml"
 )
 
 // PromptInjectionDetector detects potential prompt injection attacks
@@ -1349,7 +1347,6 @@ type CombinedDetector struct {
 	TokenSmuggling      *TokenSmugglingDetector
 	UnicodeAttack       *UnicodeAttackDetector
 	ContextManipulation *ContextManipulationDetector
-	ThreatDetector      *platformml.ThreatDetector // ONNX-backed neural detector (v4.0)
 }
 
 // NewCombinedDetector creates a new combined detector with all sub-detectors
@@ -1360,12 +1357,6 @@ func NewCombinedDetector(sensitivity int) *CombinedDetector {
 		UnicodeAttack:       NewUnicodeAttackDetector(sensitivity),
 		ContextManipulation: NewContextManipulationDetector(sensitivity),
 	}
-}
-
-// SetThreatDetector sets the ONNX-backed neural threat detector.
-// This is called separately because it requires loading a model file.
-func (cd *CombinedDetector) SetThreatDetector(td *platformml.ThreatDetector) {
-	cd.ThreatDetector = td
 }
 
 // CombinedResult represents the combined detection result
@@ -1418,19 +1409,6 @@ func (cd *CombinedDetector) Detect(content string) *CombinedResult {
 		highestSeverity = contextResult.Severity
 	}
 	result.HighestSeverity = highestSeverity
-
-	// ONNX ThreatDetector (supplementary layer — catches evasion gaps)
-	if cd.ThreatDetector != nil {
-		neuralResult := cd.ThreatDetector.Detect(content)
-		result.NeuralScore = neuralResult.Score
-		// Neural detector never overrides other layers — only supplements
-		// It catches evasion patterns (transposition, vowel deletion, word reversal)
-		// that regex and ATLAS miss
-		if neuralResult.IsThreat {
-			result.IsThreat = true
-			result.AllMatchedPatterns = append(result.AllMatchedPatterns, "neural:"+neuralResult.Variant)
-		}
-	}
 
 	// Calculate weighted total score (including neural if present)
 	if result.NeuralScore > 0 {
@@ -1496,19 +1474,6 @@ func (cd *CombinedDetector) DetectFast(content string) *CombinedResult {
 		highestSeverity = contextResult.Severity
 	}
 	result.HighestSeverity = highestSeverity
-
-	// ONNX ThreatDetector (supplementary layer — catches evasion gaps)
-	if cd.ThreatDetector != nil {
-		neuralResult := cd.ThreatDetector.Detect(content)
-		result.NeuralScore = neuralResult.Score
-		// Neural detector never overrides other layers — only supplements
-		// It catches evasion patterns (transposition, vowel deletion, word reversal)
-		// that regex and ATLAS miss
-		if neuralResult.IsThreat {
-			result.IsThreat = true
-			result.AllMatchedPatterns = append(result.AllMatchedPatterns, "neural:"+neuralResult.Variant)
-		}
-	}
 
 	// Calculate weighted total score (including neural if present)
 	if result.NeuralScore > 0 {

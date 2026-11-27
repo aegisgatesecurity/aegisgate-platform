@@ -15,6 +15,9 @@
 //
 // =========================================================================
 
+//go:build aegisgate_ml
+// +build aegisgate_ml
+
 package ml
 
 import (

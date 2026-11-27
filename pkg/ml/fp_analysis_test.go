@@ -1,4 +1,5 @@
-//go:build cgo
+//go:build cgo && aegisgate_ml
+// +build cgo,aegisgate_ml
 
 package ml
 

@@ -460,16 +460,6 @@ func (c *Config) Validate() *ValidationResult {
 		}
 	}
 
-	// ── ML checks ─────────────────────────────────────────────────
-	if c.Security.MLThreatDetectionEnabled && !c.Security.MLShadowMode {
-		result.Findings = append(result.Findings, ValidationFinding{
-			Severity:   SeverityWarning,
-			Field:      "security.ml_threat_detection_enabled / security.ml_shadow_mode",
-			Message:    "ML threat detection enabled in blocking mode — L3 neural net will block threats",
-			Suggestion: "Validated: 0% FPR, 99.57% TPR across 8.5M requests. P4/DIST2-5 remain alert-only.",
-		})
-	}
-
 	// ── P2 chain blocking check ───────────────────────────────────
 	if c.Security.ChainBlockingEnabled {
 		result.Findings = append(result.Findings, ValidationFinding{

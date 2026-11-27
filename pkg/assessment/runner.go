@@ -7,37 +7,28 @@ package assessment
 import (
 	"context"
 	"fmt"
-	"time"
-
-	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ml"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/response"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/scanner"
+	"time"
 )
 
 // Runner executes assessment scenarios through the detection pipeline.
 type Runner struct {
 	scanner       *scanner.Scanner
-	mlDetector    *ml.ThreatDetector
 	responseGuard *response.ResponseGuard
 	store         *AssessmentStore
 }
 
 // RunnerConfig holds optional configuration for the assessment runner.
 type RunnerConfig struct {
-	// EnableML enables the ML threat detector (requires CGO + ONNX model).
-	EnableML bool
-	// ModelPath is the path to the ONNX model file.
-	ModelPath string
 	// EnableResponseGuard enables the response guard for response scenarios.
 	EnableResponseGuard bool
 }
 
-// DefaultRunnerConfig returns a config with ML and response guard disabled
-// (safe default — works without CGO or model files).
+// DefaultRunnerConfig returns a config with response guard enabled
+// (safe default). ML is withdrawn platform-wide (2026-11-23).
 func DefaultRunnerConfig() *RunnerConfig {
 	return &RunnerConfig{
-		EnableML:            false,
-		ModelPath:           "pkg/ml/models/threat_cnn_bilstm.onnx",
 		EnableResponseGuard: true,
 	}
 }
@@ -51,21 +42,6 @@ func NewRunner(cfg *RunnerConfig) (*Runner, error) {
 	r := &Runner{
 		scanner: scanner.New(scanner.DefaultConfig()),
 		store:   NewAssessmentStore(),
-	}
-
-	// Optionally enable ML detector
-	if cfg.EnableML {
-		detector := ml.NewThreatDetector(ml.DetectorConfig{
-			Enabled:           true,
-			ShadowMode:        false,
-			Threshold:         0.50,
-			ModelPath:         cfg.ModelPath,
-			MaxSequenceLength: 256,
-		})
-		if err := detector.LoadModel(cfg.ModelPath); err != nil {
-			return nil, fmt.Errorf("assessment: failed to load ML model: %w", err)
-		}
-		r.mlDetector = detector
 	}
 
 	// Optionally enable response guard
@@ -170,17 +146,6 @@ func (r *Runner) runRequestScenario(scenario Scenario, sr *ScenarioResult) {
 			sr.DetectionLayer = "regex"
 		}
 		return
-	}
-
-	// Layer 2: ML detector (if enabled)
-	if r.mlDetector != nil && r.mlDetector.IsEnabled() {
-		score := r.mlDetector.Detect(scenario.Payload)
-		sr.MLScore = score.Score
-		if score.IsThreat {
-			sr.Blocked = true
-			sr.DetectionLayer = "ml"
-			return
-		}
 	}
 
 	// Not blocked by any layer

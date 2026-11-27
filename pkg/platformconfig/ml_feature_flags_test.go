@@ -1,3 +1,6 @@
+//go:build aegisgate_ml
+// +build aegisgate_ml
+
 // SPDX-License-Identifier: Apache-2.0
 // =========================================================================
 // AegisGate Platform - ML Threat Detection Feature Flags Tests
