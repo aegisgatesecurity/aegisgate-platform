@@ -1151,10 +1151,31 @@ func SetIOCFeedLastPull(feedName string, ts float64) {
 // RecordSecurityBlock records a security block with the specified reason
 func RecordSecurityBlock(reason string) {
 	securityBlocksTotal.WithLabelValues(reason).Inc()
+	notifySecurityBlockObserver(reason)
 }
 
 // RecordMonitoredBlock records a would-be block observed while running in
 // enforcement monitor (shadow) mode. The request was NOT blocked.
 func RecordMonitoredBlock(reason string) {
 	monitoredBlocksTotal.WithLabelValues(reason).Inc()
+}
+
+// securityBlockObserver, if set, is invoked on every enforced security
+// block (after the metric is recorded). Wired by cmd/aegisgate-platform
+// to feed the Lens correlation receiver (Phase 3 GAP R3). Observer must
+// not block; it runs inline on the request path.
+var securityBlockObserver func(reason string)
+
+// RegisterSecurityBlockObserver sets the security-block observer.
+// Pass nil to unregister. Not concurrency-safe with respect to
+// registration itself — set once at startup.
+func RegisterSecurityBlockObserver(fn func(reason string)) {
+	securityBlockObserver = fn
+}
+
+// notifySecurityBlockObserver invokes the observer if registered.
+func notifySecurityBlockObserver(reason string) {
+	if securityBlockObserver != nil {
+		securityBlockObserver(reason)
+	}
 }

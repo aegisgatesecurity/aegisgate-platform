@@ -1899,6 +1899,11 @@ func main() {
 	wireScanHandlers(dashMux, authMiddleware)
 	log.Printf("[SCAN] Artifact scan HTTP API enabled at /api/v1/scan/{artifact,directory} (fs scan: %v)", scanFSEnabled())
 
+	// Lens Signal Correlation (Phase 3 GAP R3): receives signals from
+	// the Lens browser extension and correlates them with enforced proxy
+	// blocks (bridged via the metrics security-block observer).
+	wireLensCorrelation(dashMux, authMiddleware, *targetURL)
+
 	// A2A Intent Signing HTTP endpoint (v3.7.0+ TODO-303).
 	// Mounted on the dashboard mux (admin port) so the
 	// sign/verify verbs are reachable for operators but
