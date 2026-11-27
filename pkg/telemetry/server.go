@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/contracts"
+	ratelimit "github.com/aegisgatesecurity/aegisgate/pkg/ratelimit"
 )
 
 // Server is the unified telemetry receiver HTTP server.
@@ -35,9 +36,11 @@ type Server struct {
 	storeMu   sync.Mutex
 	storePath string
 
-	// Rate limiter (per-installation + global)
-	// TODO: Wire to Platform's existing ratelimit package in implementation phase.
-	// For now, the design defines the interface.
+	// Rate limiter (per-installation + global) on the ingestion path.
+	// Wired to the Platform's vendored ratelimit package (Phase 4b
+	// rider, approved 2026-11-27): the ingestion endpoint is a mounted
+	// authenticated surface, but authenticated != unlimited.
+	rateLimiter *ratelimit.HTTPRateLimiter
 
 	// Pattern store (served by pull endpoint)
 	patternsMu        sync.RWMutex
@@ -86,6 +89,14 @@ func NewServer(cfg *Config, version string) (*Server, error) {
 	// Initialize event router with event store adapter
 	s.router = NewEventRouter(NewEventStorerAdapter(s.appendEvent))
 
+	// Rate limiter on the ingestion path (Phase 4b rider): per-installation
+	// keyed on the bearer token (API key > client IP), plus burst + block
+	// windows from the vendored package defaults.
+	rlCfg := ratelimit.DefaultHTTPLimiterConfig()
+	rlCfg.RequestsPerMinute = 120
+	rlCfg.BurstSize = 30
+	s.rateLimiter = ratelimit.NewHTTPRateLimiter(rlCfg)
+
 	return s, nil
 }
 
@@ -93,8 +104,10 @@ func NewServer(cfg *Config, version string) (*Server, error) {
 func (s *Server) Mux() http.Handler {
 	mux := http.NewServeMux()
 
-	// POST /api/v1/telemetry — Accept EventBatch from any source
-	mux.HandleFunc("POST /api/v1/telemetry", s.authMiddleware(s.handleTelemetry))
+	// POST /api/v1/telemetry — Accept EventBatch from any source.
+	// Order: rate limit FIRST (cheapest rejection), then auth, then the
+	// handler. An unauthenticated flood is rejected before token work.
+	mux.Handle("POST /api/v1/telemetry", s.rateLimiter.Middleware(s.authMiddleware(s.handleTelemetry)))
 
 	// GET /api/v1/patterns/latest — Pull canonical pattern set
 	mux.HandleFunc("GET /api/v1/patterns/latest", s.authMiddleware(s.handlePatternPull))
