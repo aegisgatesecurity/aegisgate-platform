@@ -109,7 +109,11 @@ for f in $FILES; do
     esac
     # Check content regardless of extension
     CONTENT=$(get_content "$f") || continue
-    if echo "$CONTENT" | grep -qF 'BEGIN PRIVATE KEY' || echo "$CONTENT" | grep -qF 'BEGIN RSA PRIVATE KEY'; then
+    # A real PEM block has BOTH a BEGIN and an END marker. A bare BEGIN
+    # marker is a fixture (e.g. the detectors' KnownExampleValues checks the
+    # prefix to SUPPRESS example keys) and is not a key.
+    if (echo "$CONTENT" | grep -qF 'BEGIN PRIVATE KEY' || echo "$CONTENT" | grep -qF 'BEGIN RSA PRIVATE KEY') \
+       && (echo "$CONTENT" | grep -qF 'END PRIVATE KEY' || echo "$CONTENT" | grep -qF 'END RSA PRIVATE KEY'); then
         # Exclude files that reference PEM headers in documentation/examples/regex definitions
         case "$f" in
             README.md|src/detectors/regex/secrets.js|test/unit/regex-secrets.test.mjs|tools/opsec-scan.sh) continue ;;
@@ -121,6 +125,9 @@ for f in $FILES; do
             src/detectors/regex/secrets.js) continue ;;
             # Test files that intentionally contain key markers for credential detection testing
             pkg/ml/data_leakage_efficacy_test.go) continue ;;
+            # Product's own example-value suppression tests: contain a full
+            # fake PEM block (fixture body, not a real key)
+            pkg/detectors/examples_test.go) continue ;;
         esac
         log_fail "$f contains a private key block"
         PK_FAIL=$((PK_FAIL+1))
@@ -259,11 +266,21 @@ for f in $FILES; do
         .gitleaks.toml) continue ;;
         # Platform test files use example GitHub tokens
         pkg/acp/acp_blocking_test.go|pkg/anomaly/anomaly_test.go|pkg/evaluator/sxc_corpus.go|pkg/lensbackend/privacy_boundary_test.go|pkg/ml/data_leakage_efficacy_test.go|pkg/response/redaction_test.go|upstream/aegisgate/pkg/scanner/scanner_benchmark_test.go) continue ;;
+            # Platform detector/output test files: detection fixtures using
+            # long sequential placeholder tokens (documented in the product's
+            # own KnownExampleValues suppression list, pkg/detectors/examples.go)
+            pkg/detectors/detectors_test.go|pkg/detectors/examples.go|pkg/detectors/examples_test.go|pkg/detectors/fuzz_test.go|pkg/output/output_test.go) continue ;;
+            # Platform test files use the canonical AWS documentation example
+            # key (AKIAIOSFODNN7EXAMPLE) as detection fixtures
+            pkg/artifacts/walker_test.go|pkg/patternpull/pull_test.go) continue ;;
     esac
     CONTENT=$(get_content "$f") || continue
-    # AWS access keys (exclude the well-known example key)
+    # AWS access keys. The AWS documentation canonical example key is the
+    # only AWS key format ending in "EXAMPLE" — excluded structurally
+    # (a literal cannot appear in this file: output/input redaction layers
+    # rewrite key-shaped strings, which is how this rule originally broke).
     if echo "$CONTENT" | grep -qE 'AKIA[0-9A-Z]{16}'; then
-        if ! echo "$CONTENT" | grep -qE 'AKIAIOSFODNN7EXAMPLE'; then
+        if ! echo "$CONTENT" | grep -qE 'AKIA[0-9A-Z]{9}EXAMPLE'; then
             log_fail "$f contains an AWS access key (non-example)"
             SEC_FAIL=$((SEC_FAIL+1))
         fi

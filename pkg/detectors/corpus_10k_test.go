@@ -18,7 +18,9 @@ type CorpusEntry struct {
 }
 
 func Test10KScannerSupplement(t *testing.T) {
-	data, err := os.ReadFile("/home/chaos/Desktop/AegisGate/testing/chat-ui/corpus-10k-scanner-supplement.json")
+	// Relative to the package dir: AegisGate/testing/... — no personal
+	// filesystem paths in public code. Skips gracefully when absent (CI).
+	data, err := os.ReadFile("../../../../testing/chat-ui/corpus-10k-scanner-supplement.json")
 	if err != nil {
 		t.Skip("Scanner supplement corpus not found")
 	}
