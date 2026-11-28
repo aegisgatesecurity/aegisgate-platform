@@ -1,3 +1,11 @@
+//go:build !race
+
+// Wall-clock ReDoS/timing budgets are meaningless under the race detector
+// (instrumentation slows execution several-fold and they fail spuriously).
+// CI runs -race on this package; correctness of every normalizer here is
+// independently enforced by custom_patterns_test.go and
+// normalize_evasion2_test.go, which run under both modes.
+
 package detectors
 
 import (
