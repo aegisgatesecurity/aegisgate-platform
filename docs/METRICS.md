@@ -22,7 +22,14 @@ protection for production monitoring, alerting, and capacity planning.
 ## Endpoint
 
 ```
-http://localhost:8443/metrics
+http://localhost:9599/metrics
+
+> **v6.0.0 breaking change (adversarial hardening):** metrics moved off the
+> dashboard port to a dedicated loopback-only listener (default `127.0.0.1:9599`,
+> configurable via `--metrics-port`). The dashboard no longer serves `/metrics`.
+> For Prometheus in an external/Docker network, set
+> `AEGISGATE_METRICS_ALLOW_EXTERNAL=true` (binds externally **and requires
+> dashboard auth**) and update scrape configs with the token.
 ```
 
 ## Canonical Metrics (10 total)

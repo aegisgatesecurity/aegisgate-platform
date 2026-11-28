@@ -1,5 +1,29 @@
 ## [6.0.0] - 2026-11-27 — Product Consolidation, Behavioral Baseline, Adversarial Hardening
 
+### Adversarial hardening (break-the-toys campaign — 13 defects fixed)
+
+- **BREAKING: `/metrics` moved off the dashboard port** to a dedicated
+  loopback-only listener (default `127.0.0.1:9599`, `--metrics-port`). The old
+  RemoteAddr localhost check was bypassable via NAT (e.g. `host.docker.internal`).
+  External/Docker-network scraping now requires `AEGISGATE_METRICS_ALLOW_EXTERNAL=true`
+  **and** dashboard auth. Update Prometheus scrape configs accordingly.
+- **Incident engine**: all four in-memory stores now copy-on-read/copy-on-write
+  (shared-pointer race fixes found by the concurrency hammer suite).
+- **Behavioral detector**: hostile ±Inf feature values can no longer poison
+  variance (NaN guards); agent baselines are LRU-evicted at the detector level
+  (50k cap, profile-tunable); scoring allocation corrected (2/op → 1/op).
+- **MCP audit API**: query limit is enforced at the source (early-stop, no full
+  ring materialization); filter parameters capped at 256 bytes; invalid
+  `risk_above`/`limit` now return 400 instead of being silently ignored.
+- **R4 encrypted audit crash recovery**: a torn tail or corrupted line no longer
+  aborts recovery of the remaining file — bad lines are quarantined and reported
+  (`recovered N, skipped M`). Recovery is now parallel and order-preserving with
+  the crypto format unchanged (per-entry-salt brute-force strength preserved).
+- **Health check**: an *unconfigured* external scanner/MCP no longer degrades
+  platform health (disabled is a valid configuration; configured-but-down still degrades).
+- **Latency gate**: `testlab/k6/proxy-latency-gate.js` no longer counts its own
+  intentional 403 blocks as request failures.
+
 > **v6.0.0** is a major release: the AegisGate product family is consolidated into the Platform as a single air-gap-safe product, the withdrawn neural ML layer is fully quarantined behind a build tag (breaking: `AEGISGATE_ML_*` environment variables and ML config fields are removed), and a statistical behavioral baseline joins the enforcement stack in monitor-only mode.
 
 ### Breaking Changes

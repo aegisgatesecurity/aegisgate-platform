@@ -34,7 +34,7 @@ Set up alerting on `"status": "unhealthy"` or when any `checks.*.healthy` is `fa
 AegisGate exposes Prometheus-format metrics at `/metrics`:
 
 ```bash
-curl http://localhost:8443/metrics
+curl http://localhost:9599/metrics  # v6.0.0: dedicated loopback metrics listener (was :8443/metrics); external scraping requires AEGISGATE_METRICS_ALLOW_EXTERNAL=true + auth
 ```
 
 Key metrics to monitor:
