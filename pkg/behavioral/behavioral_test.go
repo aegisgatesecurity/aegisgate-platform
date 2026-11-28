@@ -139,8 +139,10 @@ func TestNaNVectors_NeverLearnNeverScore(t *testing.T) {
 	}
 	// z-map skips NaN features; never anomalous from NaN alone.
 	r := d.Score("nan-agent", fv)
-	if _, has := r.FeatureZs["tool-calls-per-minute"]; has {
-		t.Fatal("NaN feature must not produce a z")
+	for _, fz := range r.FeatureZs {
+		if fz.Feature == "tool-calls-per-minute" {
+			t.Fatal("NaN feature must not produce a z")
+		}
 	}
 }
 

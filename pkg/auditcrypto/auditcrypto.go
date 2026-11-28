@@ -37,9 +37,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/aegisgatesecurity/aegisgate/pkg/opsec"
@@ -209,24 +211,85 @@ func (d *Decryptor) DecryptFile(encryptedPath, outputPath string) error {
 	}
 	defer outFile.Close()
 
-	for i, line := range splitLines(data) {
-		if len(line) == 0 {
+	// Crash-recovery semantics (break-the-toys 2026-11-27): a kill -9 can
+	// leave a torn tail line; a corrupt disk can flip bytes anywhere.
+	// Recovery must NEVER abort on the first bad line — that forfeits
+	// every intact entry after it. Quarantine bad lines, recover the
+	// rest, and report what was skipped.
+	//
+	// PARALLEL recovery (founder-approved 2026-11-27): each entry pays a
+	// full 600K-iteration PBKDF2 (the per-entry-salt design is a security
+	// strength — an offline attacker must pay it PER ENTRY — and is kept).
+	// Workers decrypt concurrently; results are reassembled in file order
+	// so the output matches the sequential recovery byte-for-byte.
+	lines := splitLines(data)
+	type result struct {
+		plaintext []byte
+		err       error
+	}
+	results := make([]result, len(lines))
+	workers := runtime.GOMAXPROCS(0)
+	if workers > 8 {
+		workers = 8
+	}
+	if workers < 1 {
+		workers = 1
+	}
+	var idx atomic.Int64
+	var wg sync.WaitGroup
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				i := int(idx.Add(1)) - 1
+				if i >= len(lines) {
+					return
+				}
+				line := lines[i]
+				if len(line) == 0 {
+					continue // empty line: neither recovered nor skipped
+				}
+				var enc EncryptedEntry
+				if err := json.Unmarshal(line, &enc); err != nil {
+					results[i] = result{err: fmt.Errorf("parsing encrypted entry: %w", err)}
+					continue
+				}
+				plaintext, err := d.DecryptEntry(enc)
+				if err != nil {
+					results[i] = result{err: err}
+					continue
+				}
+				results[i] = result{plaintext: plaintext}
+			}
+		}()
+	}
+	wg.Wait()
+
+	// Write in file order.
+	var recovered, skipped int
+	var firstErr error
+	for i, res := range results {
+		if len(lines[i]) == 0 {
 			continue
 		}
-		var enc EncryptedEntry
-		if err := json.Unmarshal(line, &enc); err != nil {
-			return fmt.Errorf("line %d: parsing encrypted entry: %w", i+1, err)
+		if res.err != nil {
+			skipped++
+			if firstErr == nil {
+				firstErr = fmt.Errorf("line %d: %w", i+1, res.err)
+			}
+			continue
 		}
-		plaintext, err := d.DecryptEntry(enc)
-		if err != nil {
-			return fmt.Errorf("line %d: %w", i+1, err)
-		}
-		if _, err := outFile.Write(plaintext); err != nil {
+		if _, err := outFile.Write(res.plaintext); err != nil {
 			return fmt.Errorf("line %d: writing plaintext: %w", i+1, err)
 		}
 		if _, err := outFile.Write([]byte("\n")); err != nil {
 			return fmt.Errorf("line %d: writing newline: %w", i+1, err)
 		}
+		recovered++
+	}
+	if firstErr != nil {
+		return fmt.Errorf("recovered %d entries, skipped %d (first bad line: %w)", recovered, skipped, firstErr)
 	}
 	return nil
 }
