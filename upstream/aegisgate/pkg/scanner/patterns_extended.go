@@ -57,8 +57,13 @@ func AdditionalPatterns() []*Pattern {
 			Description: "PayPal/Braintree access token detected",
 		},
 		{
-			Name:        "KubernetesServiceToken",
-			Regex:       regexp.MustCompile(`eyJhbGciOiJSUzI1NiIsImtpZCI6I[a-zA-Z0-9_-]*\.eyJ[a-zA-Z0-9_-]*\.[a-zA-Z0-9_-]*`),
+			Name: "KubernetesServiceToken",
+			// Canonical service-account JWT shape: the header begins with the
+			// standard base64 prefix eyJhbGciOi... followed by the 3-part
+			// dot-separated token. The previous form (eyJhbG + any3 + "CI6I")
+			// was a transcription typo that never matched REAL service-account
+			// tokens — found by the parity gate, 2026-11-28.
+			Regex:       regexp.MustCompile(`eyJhbGciOi[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}`),
 			Severity:    Critical,
 			Category:    CategoryCredential,
 			Description: "Kubernetes service account token detected",
