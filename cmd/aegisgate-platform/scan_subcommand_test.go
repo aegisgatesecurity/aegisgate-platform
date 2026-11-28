@@ -52,11 +52,11 @@ func TestReorderScanArgs_StdinDashIsPositional(t *testing.T) {
 }
 
 func TestParseScanArgs_DefaultPathAndOverrides(t *testing.T) {
-	opts, err := parseScanArgs([]string{"--format", "sarif", "--fail-on", "high", "/home/chaos/Desktop/AegisGate/.workingdirectory/x"})
+	opts, err := parseScanArgs([]string{"--format", "sarif", "--fail-on", "high", "/tmp/aegisgate-scan-fixture/x"})
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if opts.path != "/home/chaos/Desktop/AegisGate/.workingdirectory/x" {
+	if opts.path != "/tmp/aegisgate-scan-fixture/x" {
 		t.Errorf("path = %q, want /tmp/x", opts.path)
 	}
 	if opts.format != "sarif" {
