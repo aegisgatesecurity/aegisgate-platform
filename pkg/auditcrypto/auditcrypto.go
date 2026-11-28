@@ -380,13 +380,14 @@ func (b *EncryptedFileBackend) openFile() error {
 	return nil
 }
 
-// rotate closes the current file and starts a new timestamped one.
+// rotate closes the current file (if open) and starts a new timestamped one.
+// Recovers from a closed/nil file handle (write-after-Close resilience).
 func (b *EncryptedFileBackend) rotate() error {
-	if b.file == nil {
-		return nil
-	}
-	if err := b.file.Close(); err != nil {
-		return err
+	if b.file != nil {
+		if err := b.file.Close(); err != nil {
+			return err
+		}
+		b.file = nil
 	}
 	stamped := fmt.Sprintf("%s.%d", b.logPath(), time.Now().Unix())
 	if err := os.Rename(b.logPath(), stamped); err != nil {
@@ -421,6 +422,11 @@ func (b *EncryptedFileBackend) Write(ctx context.Context, entry *opsec.AuditEntr
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
+	if b.file == nil { // write-after-Close resilience: reopen before use
+		if err := b.openFile(); err != nil {
+			return fmt.Errorf("reopen encrypted audit log: %w", err)
+		}
+	}
 	if info, err := b.file.Stat(); err == nil && info.Size() > b.maxFileSize {
 		if err := b.rotate(); err != nil {
 			_ = err // don't block the audit write
@@ -534,14 +540,17 @@ func (b *EncryptedFileBackend) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-// Close closes the underlying file.
+// Close closes the underlying file. Idempotent: safe for defer + explicit
+// close (double-close returns nil rather than "file already closed").
 func (b *EncryptedFileBackend) Close() error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.file == nil {
 		return nil
 	}
-	return b.file.Close()
+	f := b.file
+	b.file = nil
+	return f.Close()
 }
 
 // Load decrypts and indexes an existing encrypted JSONL file (the active

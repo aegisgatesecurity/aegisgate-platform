@@ -56,6 +56,19 @@ type sseConn struct {
 	w        http.ResponseWriter
 	flusher  http.Flusher
 	canFlush bool
+	closed   bool // set by the handler before returning: no writes after teardown
+}
+
+// close marks the connection dead and must be called (under conn.mu) by the
+// owning handler before it returns. The net/http server recycles the
+// ResponseWriter's bufio as soon as the handler exits — any broadcast still
+// writing at that point races with finishRequest (found by -race during the
+// coverage pass, 2026-11-28). Marking first, under the same lock the writer
+// holds, means no write can start after teardown.
+func (c *sseConn) close() {
+	c.mu.Lock()
+	c.closed = true
+	c.mu.Unlock()
 }
 
 type httpSession struct {
@@ -309,8 +322,10 @@ func (t *StreamableHTTPTransport) SendToSession(sessionID, method string, params
 func writeFrame(conns []*sseConn, frame string) {
 	for _, conn := range conns {
 		conn.mu.Lock()
-		if _, err := fmt.Fprint(conn.w, frame); err == nil && conn.canFlush {
-			conn.flusher.Flush()
+		if !conn.closed {
+			if _, err := fmt.Fprint(conn.w, frame); err == nil && conn.canFlush {
+				conn.flusher.Flush()
+			}
 		}
 		conn.mu.Unlock()
 	}
@@ -503,6 +518,7 @@ func (t *StreamableHTTPTransport) handleSSEStream(w http.ResponseWriter, r *http
 	}
 
 	conn := t.registerSSEConn(sessionID, w, flusher, canFlush)
+	defer conn.close() // before handler return: no writes after teardown
 	defer t.unregisterSSEConn(sessionID, conn)
 
 	<-r.Context().Done()
@@ -540,6 +556,7 @@ func (t *StreamableHTTPTransport) writeSSEResponse(w http.ResponseWriter, resp *
 	}
 
 	conn := t.registerSSEConn(sessionID, w, flusher, canFlush)
+	defer conn.close() // before handler return: no writes after teardown
 	defer t.unregisterSSEConn(sessionID, conn)
 
 	<-r.Context().Done()
