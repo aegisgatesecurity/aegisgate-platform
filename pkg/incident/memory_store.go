@@ -101,7 +101,14 @@ func (s *InMemoryIncidentStore) GetIncident(_ context.Context, id string) (*Inci
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	return s.byID[id], nil
+	// Copy-on-read: never hand out the stored pointer (shared-pointer
+	// race found by the break-the-toys hammer, 2026-11-27).
+	r := s.byID[id]
+	if r == nil {
+		return nil, nil
+	}
+	cp := *r
+	return &cp, nil
 }
 
 // UpdateIncident updates an existing incident. Returns an error if
@@ -348,7 +355,14 @@ func (s *InMemoryPlaybookStore) GetPlaybook(_ context.Context, id string) (*Play
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	return s.byID[id], nil
+	// Copy-on-read: never hand out the stored pointer (shared-pointer
+	// race found by the break-the-toys hammer, 2026-11-27).
+	r := s.byID[id]
+	if r == nil {
+		return nil, nil
+	}
+	cp := *r
+	return &cp, nil
 }
 
 // ListPlaybooks lists playbooks filtered by severity and source.
@@ -450,7 +464,11 @@ func (s *InMemoryDetectionRuleStore) CreateRule(_ context.Context, rule *Detecti
 		return fmt.Errorf("incident: CreateRule: rule %s already exists", rule.ID)
 	}
 
-	s.byID[rule.ID] = rule
+	// Copy-on-write: store our own copy so the caller can never mutate
+	// stored state through the pointer it passed in (break-the-toys
+	// finding 2026-11-27: shared pointers raced ListRules readers).
+	cp := *rule
+	s.byID[rule.ID] = &cp
 	return nil
 }
 
@@ -463,7 +481,13 @@ func (s *InMemoryDetectionRuleStore) GetRule(_ context.Context, id string) (*Det
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	return s.byID[id], nil
+	// Copy-on-read: never hand out the stored pointer (see CreateRule).
+	r := s.byID[id]
+	if r == nil {
+		return nil, nil
+	}
+	cp := *r
+	return &cp, nil
 }
 
 // ListRules lists detection rules. If enabledOnly is true, only
@@ -477,7 +501,8 @@ func (s *InMemoryDetectionRuleStore) ListRules(_ context.Context, enabledOnly bo
 		if enabledOnly && !rule.Enabled {
 			continue
 		}
-		result = append(result, rule)
+		cp := *rule
+		result = append(result, &cp)
 	}
 
 	sort.Slice(result, func(i, j int) bool {
@@ -503,7 +528,8 @@ func (s *InMemoryDetectionRuleStore) UpdateRule(_ context.Context, rule *Detecti
 		return fmt.Errorf("incident: UpdateRule: rule %s not found", rule.ID)
 	}
 
-	s.byID[rule.ID] = rule
+	cp := *rule
+	s.byID[rule.ID] = &cp
 	return nil
 }
 
@@ -575,7 +601,14 @@ func (s *InMemoryEscalationPolicyStore) Get(id string) (*EscalationPolicy, error
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	return s.byID[id], nil
+	// Copy-on-read: never hand out the stored pointer (shared-pointer
+	// race found by the break-the-toys hammer, 2026-11-27).
+	r := s.byID[id]
+	if r == nil {
+		return nil, nil
+	}
+	cp := *r
+	return &cp, nil
 }
 
 // List returns all escalation policies.

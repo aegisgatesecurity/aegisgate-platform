@@ -30,6 +30,10 @@ type QueryFilter struct {
 	FromTime   *time.Time
 	ToTime     *time.Time
 	RiskAbove  int
+	// Limit caps the number of results materialized. 0 = no cap
+	// (caller beware). Break-the-toys 2026-11-27: without this, a
+	// limit=1 API request still materialized every matching entry.
+	Limit int
 }
 
 // Action represents an auditable action
@@ -104,6 +108,10 @@ func (l *Logger) Query(filter *QueryFilter) []Action {
 	now := time.Now()
 
 	for _, entry := range l.entries {
+		// Early-stop: never materialize more than the caller's cap.
+		if filter.Limit > 0 && len(result) >= filter.Limit {
+			break
+		}
 		// Check retention
 		if l.retention > 0 && now.Sub(entry.Timestamp) > l.retention {
 			continue

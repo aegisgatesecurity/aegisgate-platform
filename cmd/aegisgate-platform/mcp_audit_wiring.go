@@ -48,6 +48,16 @@ func wireMCPAuditAPI(mux *http.ServeMux, authMW interface {
 		}
 
 		q := r.URL.Query()
+		// Cap filter param sizes (break-the-toys 2026-11-27: a 1MB
+		// param reached the handler and was compared against every ring
+		// entry — a CPU-amplification primitive. 256 bytes is ample for
+		// any legitimate ID/name/value filter.)
+		for _, k := range []string{"session_id", "agent_id", "tool_name", "action_type"} {
+			if len(q.Get(k)) > 256 {
+				http.Error(w, `{"error":"filter parameter too long (max 256 bytes)"}`, http.StatusBadRequest)
+				return
+			}
+		}
 		filter := &audit.QueryFilter{
 			SessionID:  q.Get("session_id"),
 			AgentID:    q.Get("agent_id"),
@@ -78,15 +88,21 @@ func wireMCPAuditAPI(mux *http.ServeMux, authMW interface {
 			}
 		}
 		if v := q.Get("risk_above"); v != "" {
-			if n, err := strconv.Atoi(v); err == nil {
-				filter.RiskAbove = n
+			n, err := strconv.Atoi(v)
+			if err != nil {
+				http.Error(w, `{"error":"invalid 'risk_above' (want integer)"}`, http.StatusBadRequest)
+				return
 			}
+			filter.RiskAbove = n
 		}
 		limit := mcpAuditDefaultLimit
 		if v := q.Get("limit"); v != "" {
-			if n, err := strconv.Atoi(v); err == nil {
-				limit = n
+			n, err := strconv.Atoi(v)
+			if err != nil {
+				http.Error(w, `{"error":"invalid 'limit' (want integer)"}`, http.StatusBadRequest)
+				return
 			}
+			limit = n
 		}
 		if limit < 1 {
 			limit = 1
@@ -95,6 +111,7 @@ func wireMCPAuditAPI(mux *http.ServeMux, authMW interface {
 			limit = mcpAuditMaxLimit
 		}
 
+		filter.Limit = limit // cap materialization at the query itself
 		entries := server.QueryAudit(filter)
 		if len(entries) > limit {
 			entries = entries[:limit]

@@ -140,6 +140,7 @@ var (
 	}
 	mcpPort       = flag.Int("mcp-port", 8081, "AegisGuard MCP port")
 	dashPort      = flag.Int("dashboard-port", 8443, "Admin dashboard port")
+	metricsPort   = flag.Int("metrics-port", 9599, "Prometheus metrics listener port. Loopback-only by default; AEGISGATE_METRICS_ALLOW_EXTERNAL=true binds externally (auth required)")
 	grpcAddr      = flag.String("grpc-addr", "", "gRPC server address (e.g. :50051). Empty = disabled (AEGISGATE_GRPC_ADDR)")
 	targetURL     = flag.String("target", "https://api.openai.com", "Upstream LLM provider URL")
 	licenseKey    = flag.String("license", "", "License key (overrides AEGISGATE_LICENSE_KEY env var)")
@@ -1763,16 +1764,21 @@ func main() {
 		cluster.ClusterHealthHandler(clusterNode, clusterMode, nil, nil).ServeHTTP(w, r)
 	}))
 
-	// Metrics endpoint (Prometheus) — restrict to localhost to prevent
-	// unauthenticated disclosure of internal system metrics, connection
-	// pool details, and goroutine counts.
+	// Metrics endpoint (Prometheus) — NETWORK-LEVEL isolation (break-the-toys
+	// 2026-11-27, founder-approved): the previous RemoteAddr "localhost only"
+	// check was defeated by NAT (host.docker.internal arrives as 127.0.0.1).
+	// A dedicated listener bound to the loopback interface is not REACHABLE
+	// from the network at all — no bypass exists.
 	//
-	// In test/synthetic environments, set AEGISGATE_METRICS_ALLOW_EXTERNAL=true
-	// to allow Prometheus in a Docker network to scrape /metrics.
+	// External scraping (Prometheus in a Docker network) is explicit opt-in:
+	// AEGISGATE_METRICS_ALLOW_EXTERNAL=true binds all interfaces AND requires
+	// dashboard auth. Metrics disclose goroutine counts, connection pools and
+	// per-rule activity — treat as sensitive.
 	metricsAllowExternal := os.Getenv("AEGISGATE_METRICS_ALLOW_EXTERNAL") == "true"
-	dashMux.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
+	metricsHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !metricsAllowExternal {
-			// Allow only localhost connections to /metrics
+			// Loopback-bound listener makes this unreachable externally; the
+			// check remains as defense-in-depth.
 			host, _, err := net.SplitHostPort(r.RemoteAddr)
 			if err != nil || (host != "127.0.0.1" && host != "::1" && host != "localhost") {
 				w.WriteHeader(http.StatusForbidden)
@@ -1782,6 +1788,23 @@ func main() {
 		}
 		metrics.Handler().ServeHTTP(w, r)
 	})
+	metricsMux := http.NewServeMux()
+	if metricsAllowExternal {
+		metricsMux.Handle("/metrics", authMiddleware.RequireAuth(metricsHandler))
+	} else {
+		metricsMux.Handle("/metrics", metricsHandler)
+	}
+	metricsBind := "127.0.0.1:" + strconv.Itoa(*metricsPort)
+	if metricsAllowExternal {
+		metricsBind = ":" + strconv.Itoa(*metricsPort)
+	}
+	metricsSrv := &http.Server{Addr: metricsBind, Handler: metricsMux, ReadHeaderTimeout: 5 * time.Second}
+	go func() {
+		log.Printf("Prometheus metrics listener on %s (%s)", metricsBind, map[bool]string{true: "external, AUTH REQUIRED", false: "loopback-only"}[metricsAllowExternal])
+		if err := metricsSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Printf("Warning: metrics listener failed: %v", err)
+		}
+	}()
 
 	// Compliance scan engine (v3.2.0 Phase 3.3). Wraps the
 	// scanner with the HTTP API at /api/v1/compliance/* (scan,
@@ -2348,8 +2371,24 @@ func main() {
 		// Scanner: in standalone mode (embedded MCP), the scanner should always be healthy
 		// since it connects to the in-process MCP server. In connected mode, check the
 		// external scanner connection. A transient scanner reconnect is not degraded.
-		scannerHealthy := *embeddedMCP || mcpScanner.Health() == nil
-		checks["scanner"] = map[string]interface{}{"healthy": scannerHealthy}
+		//
+		// Break-the-toys 2026-11-27 (Kali pass): an UNCONFIGURED scanner
+		// must not degrade platform health — a Community deployment without
+		// the external MCP scanner reported permanent 503 "degraded",
+		// crying wolf to every load balancer and monitor (or worse: getting
+		// the node pulled). Mirrors the A2A precedent below: disabled is a
+		// valid configuration; only explicitly-configured-but-down degrades.
+		scannerStatus := "disabled"
+		scannerHealthy := true
+		if *embeddedMCP {
+			scannerStatus = "active"
+		} else if mcpScanner != nil {
+			scannerStatus = "active"
+			if mcpScanner.Health() != nil {
+				scannerHealthy = false
+			}
+		}
+		checks["scanner"] = map[string]interface{}{"status": scannerStatus, "healthy": scannerHealthy}
 		if !scannerHealthy {
 			allHealthy = false
 		}

@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"sort"
 	"sync"
 	"time"
 )
@@ -50,6 +51,11 @@ type Profile struct {
 	ProvisionalMinAge time.Duration `json:"provisional_min_age"` // baseline maturity: min age
 	ProvisionalBoost  float64       `json:"provisional_boost"`   // z-multiplier while provisional (>=1)
 	Features          []FeatureSpec `json:"features"`
+	// MaxAgents bounds the per-agent baseline map. When exceeded, the
+	// least-recently-active quarter is evicted (mirrors the proxy monitor
+	// policy; break-the-toys 2026-11-27: the detector itself was the
+	// unbounded-map defect for any consumer outside the proxy wiring).
+	MaxAgents int `json:"max_agents"` // 0 = default 50000
 }
 
 // DefaultProfile is the founder-facing v1 expert profile. Thresholds are
@@ -164,7 +170,7 @@ func (d *Detector) BaselineLearn(agentID string, fv FeatureVector) {
 	a := p.EWMAAlpha
 	for i := range p.Features {
 		v := fv[i]
-		if isNaN(v) {
+		if !isFinite(v) {
 			continue
 		}
 		fb := &ab.Features[i]
@@ -187,9 +193,46 @@ func (d *Detector) BaselineLearn(agentID string, fv FeatureVector) {
 	}
 	ab.ObsCount++
 	ab.LastSeen = d.now()
+	d.evictIfNeeded()
+}
+
+// evictIfNeeded enforces the MaxAgents bound: when the map exceeds it,
+// evict the least-recently-active quarter. Called under d.mu (write).
+func (d *Detector) evictIfNeeded() {
+	cap := d.profile.MaxAgents
+	if cap <= 0 {
+		cap = 50000
+	}
+	if len(d.baselines) <= cap {
+		return
+	}
+	target := len(d.baselines) - cap/4 // evict a quarter at the bound
+	if target < 1 {
+		target = 1
+	}
+	type as struct {
+		id   string
+		seen time.Time
+	}
+	acts := make([]as, 0, len(d.baselines))
+	for id, ab := range d.baselines {
+		acts = append(acts, as{id, ab.LastSeen})
+	}
+	// partial selection: nth by LastSeen — avoids full sort allocs in the
+	// common case by only running at the bound crossing.
+	sort.Slice(acts, func(i, j int) bool { return acts[i].seen.Before(acts[j].seen) })
+	for i := 0; i < target && i < len(acts); i++ {
+		delete(d.baselines, acts[i].id)
+	}
 }
 
 func isNaN(f float64) bool { return f != f }
+
+// isFinite rejects NaN AND ±Inf (break-the-toys 2026-11-27: ±Inf slipped
+// past the NaN guard and poisoned the variance -> NaN scores).
+func isFinite(f float64) bool {
+	return !isNaN(f) && !math.IsInf(f, 0)
+}
 
 // Confidence reflects baseline maturity (design §10.2).
 type Confidence string
@@ -206,21 +249,28 @@ func (ab *agentBaseline) confidence(p *Profile, now time.Time) Confidence {
 	return ConfidenceProvisional
 }
 
+// FeatureZ is one feature's z-score in a Result (slice, not map: the
+// zero-alloc/one-alloc hot-path budget forbids per-op map growth).
+type FeatureZ struct {
+	Feature string  `json:"feature"`
+	Z       float64 `json:"z"`
+}
+
 // Result is the scoring outcome for one observation.
 type Result struct {
-	Anomaly    bool               `json:"anomaly"`
-	Critical   bool               `json:"critical"`
-	Score      float64            `json:"score"` // 0..1
-	Confidence Confidence         `json:"confidence"`
-	TopFeature string             `json:"top_feature"` // highest-z feature
-	TopZ       float64            `json:"top_z"`
-	FeatureZs  map[string]float64 `json:"feature_zs"` // per-feature z (explainability)
+	Anomaly    bool       `json:"anomaly"`
+	Critical   bool       `json:"critical"`
+	Score      float64    `json:"score"` // 0..1
+	Confidence Confidence `json:"confidence"`
+	TopFeature string     `json:"top_feature"` // highest-z feature
+	TopZ       float64    `json:"top_z"`
+	FeatureZs  []FeatureZ `json:"feature_zs"` // per-feature z (explainability)
 }
 
 // Score evaluates the vector WITHOUT learning. Deterministic.
 func (d *Detector) Score(agentID string, fv FeatureVector) Result {
 	p := d.profile
-	res := Result{FeatureZs: make(map[string]float64, len(p.Features))}
+	res := Result{FeatureZs: make([]FeatureZ, 0, len(p.Features))}
 	if len(fv) < len(p.Features) {
 		return res // malformed: all-zero, never anomalous
 	}
@@ -233,11 +283,14 @@ func (d *Detector) Score(agentID string, fv FeatureVector) Result {
 	if ab == nil {
 		// Cold start: score against the expert profile directly.
 		for i, f := range p.Features {
-			if isNaN(fv[i]) {
+			if !isFinite(fv[i]) {
 				continue
 			}
 			z := (fv[i] - f.ExpMean) / f.ExpStd
-			res.FeatureZs[f.Name] = z
+			if !isFinite(z) { // e.g. 1e308 overflow in the divide
+				continue
+			}
+			res.FeatureZs = append(res.FeatureZs, FeatureZ{Feature: f.Name, Z: z})
 			if abs(z) > abs(res.TopZ) || res.TopFeature == "" {
 				res.TopZ, res.TopFeature = z, f.Name
 			}
@@ -248,7 +301,7 @@ func (d *Detector) Score(agentID string, fv FeatureVector) Result {
 			boost = 1.0
 		}
 		for i, f := range p.Features {
-			if isNaN(fv[i]) {
+			if !isFinite(fv[i]) {
 				continue
 			}
 			fb := ab.Features[i]
@@ -258,7 +311,10 @@ func (d *Detector) Score(agentID string, fv FeatureVector) Result {
 			} else {
 				z = (fv[i] - fb.Mean) / math.Sqrt(fb.Variance)
 			}
-			res.FeatureZs[f.Name] = z
+			if !isFinite(z) { // overflow (huge values) or poisoned baseline
+				continue
+			}
+			res.FeatureZs = append(res.FeatureZs, FeatureZ{Feature: f.Name, Z: z})
 			if abs(z) > abs(res.TopZ) || res.TopFeature == "" {
 				res.TopZ, res.TopFeature = z, f.Name
 			}
