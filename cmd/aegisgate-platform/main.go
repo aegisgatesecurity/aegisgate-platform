@@ -1021,6 +1021,29 @@ func main() {
 		OnRateLimited: func(client string) {
 			metrics.RecordRateLimitHit(metrics.ServiceProxy, client)
 		},
+		// Enforcement events must be RECORDED, not just counted (12h GHOSTS
+		// burn-in finding, 2026-11-29: 2,170 blocks, zero audit entries).
+		// Wire every proxy block to the compliance audit log + counter.
+		OnSecurityBlock: func(reason, client, path, detail string) {
+			auditLog := persistenceMgr.AuditLog()
+			if auditLog == nil {
+				return // persistence disabled: nothing to record
+			}
+			metrics.RecordAuditEvent()
+			if err := auditLog.LogComplianceEvent(context.Background(),
+				opsec.AuditLevelError, "security.block",
+				fmt.Sprintf("proxy blocked %s: %s", reason, detail),
+				nil,
+				map[string]interface{}{
+					"reason":    reason,
+					"client":    client,
+					"path":      path,
+					"detail":    detail,
+					"direction": "proxy",
+				}); err != nil {
+				log.Printf("Warning: audit write for security block failed: %v", err)
+			}
+		},
 	}
 
 	proxyServer := proxy.New(proxyOpts)
