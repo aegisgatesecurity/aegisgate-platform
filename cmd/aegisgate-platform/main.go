@@ -1070,6 +1070,21 @@ func main() {
 			if sharedCorrelationEngine != nil {
 				_ = sharedCorrelationEngine.RecordEvent(context.Background(), corrEvent)
 			}
+			// SIEM pipeline: enforcement events must also reach the audit
+			// ring buffer so the SIEM dispatcher (Professional+ tier)
+			// fans them out to the configured platforms (Splunk, Elastic,
+			// QRadar, Sentinel, ArcSight, syslog, ...). ResponseGuard
+			// blocks already flow here; request-side enforcement blocks
+			// did not — the last wire, closed 2026-11-29.
+			logging.Record(logging.Event{
+				Type:       "security_block",
+				Action:     "block",
+				Severity:   logging.SeverityCritical,
+				Message:    fmt.Sprintf("proxy blocked %s: %s", reason, detail),
+				SourceIP:   client,
+				ThreatType: reason,
+				Pattern:    path,
+			})
 		},
 	}
 
