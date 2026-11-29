@@ -231,9 +231,14 @@ func TestFindIPAddress(t *testing.T) {
 		input    string
 		expected int
 	}{
-		{"Standard IP", "Server IP: 192.168.1.1", 1},
-		{"Multiple IPs", "From 10.0.0.1 to 10.0.0.255", 2},
-		{"Loopback", "localhost: 127.0.0.1", 1},
+		// Founder ruling 2026-11-29: internal/private/loopback IPs in text
+		// are operational context, not PII — filtered from detection.
+		// Public IPs remain enforced.
+		{"Private RFC1918", "Server IP: 192.168.1.1", 0},
+		{"Private 10.x range", "From 10.0.0.1 to 10.0.0.255", 0},
+		{"Loopback", "localhost: 127.0.0.1", 0},
+		{"Public IP", "Server IP: 8.8.8.8", 1},
+		{"Public IP in text", "Attack from 203.0.113.45 detected", 1},
 		{"Invalid octet", "IP: 192.168.1.256", 0},
 		{"No IP", "No IP here", 0},
 	}
