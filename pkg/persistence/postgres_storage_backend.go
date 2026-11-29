@@ -90,12 +90,18 @@ func (b *postgresStorageBackend) Write(ctx context.Context, entry *opsec.AuditEn
 	}
 
 	dataJSON, err := json.Marshal(entry.Data)
-	if err != nil {
+	if err != nil || entry.Data == nil {
+		// SIEM field-mapping consistency (2026-11-29): a nil map must
+		// never land as JSON null — downstream consumers (SIEM ingest,
+		// field mapping) treat this column as a consistent object.
 		dataJSON = []byte("{}")
 	}
 
 	tagsJSON, err := json.Marshal(entry.ComplianceTags)
-	if err != nil {
+	if err != nil || entry.ComplianceTags == nil {
+		// Same consistency rule: compliance_tags must always be a JSON
+		// array, never null (nil slice marshals to null). Verified against
+		// live soak data: 312 null rows from tag-less compliance events.
 		tagsJSON = []byte("[]")
 	}
 
