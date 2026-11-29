@@ -1034,7 +1034,10 @@ func main() {
 			if auditLog == nil {
 				return // persistence disabled: nothing to record
 			}
-			metrics.RecordAuditEvent()
+			// NOTE: do NOT call metrics.RecordAuditEvent() here —
+			// LogComplianceEvent's persistence layer already increments
+			// it (persistence.go RecordAuditEvent sites). The soak
+			// caught this double-counting (2026-11-29).
 			if err := auditLog.LogComplianceEvent(context.Background(),
 				opsec.AuditLevelError, "security.block",
 				fmt.Sprintf("proxy blocked %s: %s", reason, detail),
