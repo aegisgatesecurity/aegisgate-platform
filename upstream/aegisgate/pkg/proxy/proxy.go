@@ -72,6 +72,12 @@ type Options struct {
 	EnableContentAnalysis          bool
 	EnableBehavioralAnalysis       bool
 	OnRateLimited                  func(client string) // Callback when rate limit is hit
+	// OnSecurityBlock fires on every security enforcement action (request
+	// AND response side). Wired by main.go to the compliance audit log so
+	// that enforcement events are RECORDED, not just counted. Found by the
+	// 12h GHOSTS burn-in (2026-11-29): 2,170 blocks fired with zero audit
+	// entries because the block paths never reached the audit logger.
+	OnSecurityBlock func(reason, client, path, detail string)
 
 	// DisableDetectorAdapter controls the vendored scanner detector adapter
 	// (514 patterns across 21 categories). Default: enabled. Set to true to
@@ -271,6 +277,21 @@ type RateLimiter struct {
 }
 
 // New creates a new hardened proxy
+// recordBlock records a security enforcement action: increments the metrics
+// counter and, when wired, invokes the audit callback. Single choke point
+// for enforcement auditing (12h GHOSTS burn-in finding, 2026-11-29).
+func (p *Proxy) recordBlock(reason string, req *http.Request, detail string) {
+	metrics.RecordSecurityBlock(reason)
+	if p.options.OnSecurityBlock != nil {
+		client, path := "", ""
+		if req != nil {
+			client = req.RemoteAddr
+			path = req.URL.Path
+		}
+		p.options.OnSecurityBlock(reason, client, path, detail)
+	}
+}
+
 func New(opts *Options) *Proxy {
 	// Enforcement mode: only the exact string "monitor" enables shadow
 	// mode; everything else (including "") fails closed to block.
@@ -617,7 +638,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				"call_count", chainResult.CallCount,
 				"flags", strings.Join(chainResult.Flags, ", "),
 			)
-			metrics.RecordSecurityBlock(metrics.ReasonToolChain)
+			p.recordBlock(metrics.ReasonToolChain, req, strings.Join(chainResult.Flags, ", "))
 			// Set shadow headers before writing the blocking response
 			sac.SetResponseHeaders(w)
 			w.WriteHeader(http.StatusForbidden)
@@ -812,7 +833,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 								"total_count", result.TotalCount,
 								"reason", result.Reason,
 							)
-							metrics.RecordSecurityBlock(metrics.ReasonFederatedIOC)
+							p.recordBlock(metrics.ReasonFederatedIOC, req, result.Reason)
 							// Deferred: meta-classifier needs to evaluate before blocking.
 							l1Blocked = true
 							l1BlockMsg = fmt.Sprintf(
@@ -868,7 +889,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					"client", req.RemoteAddr,
 					"path", req.URL.Path,
 				)
-				metrics.RecordSecurityBlock(metrics.ReasonSecrets)
+				p.recordBlock(metrics.ReasonSecrets, req, "secrets/critical data detected")
 				if sac != nil {
 					sac.SetResponseHeaders(w)
 				}
@@ -883,7 +904,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					"path", req.URL.Path,
 					"techniques", strings.Join(techniqueIDs, ", "),
 				)
-				metrics.RecordSecurityBlock(metrics.ReasonAtlas)
+				p.recordBlock(metrics.ReasonAtlas, req, strings.Join(techniqueIDs, ", "))
 				if sac != nil {
 					sac.SetResponseHeaders(w)
 				}
@@ -896,7 +917,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					"client", req.RemoteAddr,
 					"path", req.URL.Path,
 				)
-				metrics.RecordSecurityBlock(metrics.ReasonSecrets)
+				p.recordBlock(metrics.ReasonSecrets, req, "secrets/critical data detected")
 				if sac != nil {
 					sac.SetResponseHeaders(w)
 				}
@@ -971,7 +992,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 						"escalation", mtResult.EscalationDetected,
 						"repetition", mtResult.RepetitionDetected,
 					)
-					metrics.RecordSecurityBlock(metrics.ReasonMultiTurn)
+					p.recordBlock(metrics.ReasonMultiTurn, req, "multi-turn attack pattern")
 					w.WriteHeader(http.StatusForbidden)
 					chainInfo := ""
 					if len(mtResult.ChainDetails) > 0 {
@@ -1217,7 +1238,7 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					"status", resp.StatusCode,
 					"patterns", strings.Join(violationNames, ", "),
 				)
-				metrics.RecordSecurityBlock(metrics.ReasonSecrets)
+				p.recordBlock(metrics.ReasonSecrets, resp.Request, "secrets/critical data detected")
 				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: sensitive data detected (%s)"}`,
 					strings.Join(violationNames, ", ")))
 				return nil
@@ -1229,7 +1250,7 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					"status", resp.StatusCode,
 					"techniques", strings.Join(techniqueIDs, ", "),
 				)
-				metrics.RecordSecurityBlock(metrics.ReasonAtlas)
+				p.recordBlock(metrics.ReasonAtlas, resp.Request, strings.Join(techniqueIDs, ", "))
 				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: ATLAS violation detected (%s)"}`,
 					strings.Join(techniqueIDs, ", ")))
 				return nil
@@ -1345,7 +1366,7 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					"status", resp.StatusCode,
 					"patterns", strings.Join(violationNames, ", "),
 				)
-				metrics.RecordSecurityBlock(metrics.ReasonSecrets)
+				p.recordBlock(metrics.ReasonSecrets, resp.Request, "secrets/critical data detected")
 				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: sensitive data detected (%s)"}`,
 					strings.Join(violationNames, ", ")))
 				return nil
@@ -1357,13 +1378,13 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					"status", resp.StatusCode,
 					"techniques", strings.Join(techniqueIDs, ", "),
 				)
-				metrics.RecordSecurityBlock(metrics.ReasonAtlas)
+				p.recordBlock(metrics.ReasonAtlas, resp.Request, strings.Join(techniqueIDs, ", "))
 				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: ATLAS violation detected (%s)"}`,
 					strings.Join(techniqueIDs, ", ")))
 				return nil
 			}
 			if rgBlocked {
-				metrics.RecordSecurityBlock(metrics.ReasonSecrets)
+				p.recordBlock(metrics.ReasonSecrets, resp.Request, "secrets/critical data detected")
 				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: %s"}`, rgBlockReason))
 				return nil
 			}
@@ -1378,7 +1399,7 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					"flags", strings.Join(exfilR.Flags, ", "),
 					"finding_count", exfilR.FindingCount,
 				)
-				metrics.RecordSecurityBlock(metrics.ReasonSecrets)
+				p.recordBlock(metrics.ReasonSecrets, resp.Request, "secrets/critical data detected")
 				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: data exfiltration detected (score: %.2f, flags: %s)"}`,
 					exfilR.Score, strings.Join(exfilR.Flags, ", ")))
 				return nil
@@ -1420,7 +1441,7 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 							"total_count", result.TotalCount,
 							"reason", result.Reason,
 						)
-						metrics.RecordSecurityBlock(metrics.ReasonFederatedIOC)
+						p.recordBlock(metrics.ReasonFederatedIOC, resp.Request, result.Reason)
 						setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: threat corroborated by federated intelligence (pattern: %s, peers: %d)"}`,
 							f.Pattern.Name, result.PeerCount))
 						return nil
