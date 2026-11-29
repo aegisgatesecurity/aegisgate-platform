@@ -1006,6 +1006,11 @@ func main() {
 		platformTier.RateLimitProxy(), platformTier.RateLimitMCP(),
 		platformTier.MaxUsers(), platformTier.LogRetentionDays())
 
+	// Shared correlation engine for the platform (the v0.2 singleton the
+	// correlation adapter anticipated). Proxy enforcement events feed it
+	// via the OnSecurityBlock callback below.
+	sharedCorrelationEngine := correlation.NewEngine()
+
 	proxyOpts := &proxy.Options{
 		BindAddress:                    fmt.Sprintf("0.0.0.0:%d", *proxyPort),
 		Upstream:                       *targetURL,
@@ -1042,6 +1047,28 @@ func main() {
 					"direction": "proxy",
 				}); err != nil {
 				log.Printf("Warning: audit write for security block failed: %v", err)
+			}
+			// Correlation pipeline: enforcement events feed the Lens
+			// correlation store (Postgres) and the shared in-memory
+			// engine for pattern analysis. Before this wiring the
+			// burn-in found correlation_events empty while thousands
+			// of blocks fired (2026-11-29).
+			corrEvent := correlation.NewEvent("http", "security_block", "proxy", "")
+			corrEvent.Severity = "high"
+			corrEvent.Decision = "block"
+			corrEvent.Data = map[string]interface{}{
+				"reason": reason,
+				"client": client,
+				"path":   path,
+				"detail": detail,
+			}
+			if cs := persistenceMgr.CorrelationStore(); cs != nil {
+				if err := cs.RecordEvent(context.Background(), corrEvent); err != nil {
+					log.Printf("Warning: correlation write for security block failed: %v", err)
+				}
+			}
+			if sharedCorrelationEngine != nil {
+				_ = sharedCorrelationEngine.RecordEvent(context.Background(), corrEvent)
 			}
 		},
 	}
@@ -2215,8 +2242,9 @@ func main() {
 		// shared engine is per-request in v0.1; v0.2 will wire a
 		// singleton). A nil engine is acceptable; the registry treats
 		// nil sources as empty.
-		correlationEngine := correlation.NewEngine()
-		correlationSource := agentregistry.NewCorrelationAdapter(correlationEngine)
+		// v0.2 singleton wiring (2026-11-29): reuse the SHARED engine fed
+		// by proxy enforcement events instead of a throwaway instance.
+		correlationSource := agentregistry.NewCorrelationAdapter(sharedCorrelationEngine)
 
 		refreshInterval := cfg.AgentRegistry.RefreshInterval
 		if refreshInterval == 0 {

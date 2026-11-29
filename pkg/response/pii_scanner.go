@@ -10,6 +10,7 @@
 package response
 
 import (
+	"net"
 	"context"
 	"regexp"
 	"strings"
@@ -119,6 +120,20 @@ func (ps *PIIScanner) FindPII(text string) []PIIMatch {
 	// Check each category pattern
 	for category, pattern := range ps.patterns {
 		found := ps.findMatches(text, category, pattern)
+		if category == PII_IP_ADDRESS {
+			// Founder ruling 2026-11-29: internal RFC1918/loopback IPs in
+			// text are operational context, not PII — "failed logins from
+			// 192.168.1.50" is log analysis, not an identity leak. Filter
+			// them from response guarding; public IPs remain enforced.
+			filtered := make([]PIIMatch, 0, len(found))
+			for _, m := range found {
+				if ip := net.ParseIP(m.Value); ip != nil && (ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()) {
+					continue
+				}
+				filtered = append(filtered, m)
+			}
+			found = filtered
+		}
 		matches = append(matches, found...)
 	}
 

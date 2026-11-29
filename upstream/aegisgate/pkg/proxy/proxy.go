@@ -714,7 +714,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 						wg.Add(1)
 						go func(idx int, variant string) {
 							defer wg.Done()
-							vResults[idx].findings = p.scanner.ScanFast(variant)
+							vResults[idx].findings = filterVariantFindings(p.scanner.ScanFast(variant))
 						}(i+1, v)
 					}
 					wg.Wait()
@@ -1110,6 +1110,37 @@ func (p *Proxy) getAtlasTechniqueIDs(findings []compliance.Finding) []string {
 
 // mergeFindings merges scanner findings, deduplicating by pattern name.
 // This prevents duplicate findings when scanning both original and normalized content.
+// variantDataCategories are pattern categories that match specific data
+// formats (SSN, credit cards, credentials, IPs). Data patterns must only
+// run on ORIGINAL content: normalization transforms (dot-stripping,
+// reversal, unicode folding) routinely fabricate data-shaped strings out
+// of innocent text — the GHOSTS 12h burn-in (2026-11-29) caught
+// "192.168.1.50" dot-stripped to "192168150" matching the Critical USSSN
+// pattern, blocking a SOC analyst's log-analysis traffic. Mirrors the
+// platform detector adapter's dataCategories exclusion. Injection,
+// evasion, and behavioral categories remain variant-scanned — those are
+// content-INTENT patterns, exactly what obfuscation variants are for.
+var variantDataCategories = map[scanner.Category]bool{
+	scanner.CategoryPII:           true,
+	scanner.CategoryCredential:    true,
+	scanner.CategoryFinancial:     true,
+	scanner.CategoryCryptographic: true,
+	scanner.CategoryNetwork:       true,
+}
+
+// filterVariantFindings drops data-format findings from a variant scan.
+// Original-content findings are never passed through this filter.
+func filterVariantFindings(findings []scanner.Finding) []scanner.Finding {
+	out := make([]scanner.Finding, 0, len(findings))
+	for _, f := range findings {
+		if f.Pattern != nil && variantDataCategories[f.Pattern.Category] {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
 func mergeFindings(existing, additional []scanner.Finding) []scanner.Finding {
 	if len(additional) == 0 {
 		return existing
@@ -1278,7 +1309,7 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					rvWg.Add(1)
 					go func(idx int, variant string) {
 						defer rvWg.Done()
-						rvResults[idx].findings = p.scanner.ScanFast(variant)
+						rvResults[idx].findings = filterVariantFindings(p.scanner.ScanFast(variant))
 					}(i+1, v)
 				}
 				rvWg.Wait()

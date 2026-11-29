@@ -148,6 +148,19 @@ jobs:
             $(go list ./pkg/... | grep -v "/compliance" | grep -v "/upstream/"  | grep -v "/email" | grep -v "/stores") \
             2>&1 | tee test-results.txt
 
+      - name: Run vendored upstream module tests (aegisgate)
+        # The vendored upstream module (upstream/aegisgate — the proxy,
+        # scanner, opsec: shipped product code) is a separate Go module and
+        # is NOT covered by the ./pkg/... loops above. Without this step CI
+        # never tests the code it ships (found 2026-11-28: the audit-wiring
+        # fix and its regression test live here and would never have run at
+        # remote).
+        env:
+          CGO_ENABLED: 0
+        run: |
+          cd upstream/aegisgate
+          go test ./... 2>&1 | tee upstream-test-results.txt
+
       - name: Run race detector
         # Verifies all packages are race-free. CGO_ENABLED=1 is required
         # for the race detector. pkg/ml is excluded because its ONNX
