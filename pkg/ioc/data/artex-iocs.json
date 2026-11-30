@@ -1,0 +1,318 @@
+{
+  "bundleId": "78f9c57a-8253-4235-ba53-bb03216ce65a",
+  "instanceId": "aegisgate-artex-flash-20261113001",
+  "issuedAt": "2026-11-30T23:19:53.465904773Z",
+  "count": 15,
+  "attestations": [
+    {
+      "fingerprint": "a7e7ef6b0258449d6e27e5b88b8627afc131d146ec7b8256cd4fd9bc1e3b15c5",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_ip",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEYCIQCTZYKXBmBVjpExP/MCZPDLFjbL2wHJgigbmeav92NngwIhAKfwaZb2ffaPYXM6DPiE6LbUHTXXFOE2N/ZKd8/7I1QY"
+      },
+      "value": "38.244.50.120"
+    },
+    {
+      "fingerprint": "32484e68d2a50aaf8bf24b741fbb6ec57004e62e82bbc600e3bfddd2acd5a599",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_ip",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEUCIFnR66sru0+fAmPJYgvhjb125mP+196rtVbs4hiJCH5/AiEAx1zSfLirJF5UEssmIWObfeLPPAMXWXSn8emsYxOl1J8="
+      },
+      "value": "144.172.64.60"
+    },
+    {
+      "fingerprint": "e884c1507aea7b218ae36973a7807acbd1e9c7cc3d74f5a43d6ccddc1d6059d7",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_ip",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEYCIQDukuWDecSgrlAXltSJOOyoMNh9+QHqWhuUk8pWAAuqPAIhAJLii2Pl2W3rP8Z+/effakvks0I0YyDLVt6/PRK2HwCr"
+      },
+      "value": "144.172.64.99"
+    },
+    {
+      "fingerprint": "b3603c7083801cfe578cb2f389284969c55e05bc4022ff1b3e8d05a8a988cac9",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_ip",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEYCIQCkIQln3F/rv5fmH6/vMXGzgUBSprYnsvnQEqPNnnztLwIhAKS1xeJ9hqPZcHb7xtZ6qKBk8+JUzTayymSJbZjwKtAL"
+      },
+      "value": "144.172.64.128"
+    },
+    {
+      "fingerprint": "b7cf6307b08982bb7b7b3a463eb2420f4e21f5f3677bcf039419420792117130",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_ip",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEUCIQDWU9tFr2Bl2FE6vP96+FMbPi6QPMXfM1XkRddJfNA2yQIgXtXcpbZ1giyk1lxeSft4R6XBbeh0vDBsTE+ftKv+Cnc="
+      },
+      "value": "178.16.54.129"
+    },
+    {
+      "fingerprint": "3d1cec53bd73c8fe96828064a57861579dcab20452aa6eaeb4b7cc3ef78ac822",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_ip",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEUCIQD8cwy1k9aWtfKCPoFyJaLM/2YlQUVZf2xa1ptb+tf3hgIgAL8tpmwUTLEcJiPNPGNkebpxdSXdnEq6XK/ATx7Ogt4="
+      },
+      "value": "199.19.95.66"
+    },
+    {
+      "fingerprint": "dfebd7c7f2e260922c45a80f7c4430223bbf792803d69e8d3c4e56f8553d564c",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_ip",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEUCIQCyI95lwoRnoj1a3oLLvNATCR0A4pp30RgvhP9B7w2aJAIgRGO9Y837wbaylYMNhMX9TPmyxzsWIezvpNpWxoGeqdw="
+      },
+      "value": "199.19.95.67"
+    },
+    {
+      "fingerprint": "81794dbeb93147f2e469479a3c3879cdcd391672ed121318824fe091c89e75ba",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_ip",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEYCIQDaHRATcTot0dFNedDIbM4L4rnUPVn0aghJVgMPd1hzTAIhAIBHSSqkZHBb2c6FVakPZu+TWfDQ/bgB9+wknYYu1gZX"
+      },
+      "value": "199.19.95.68"
+    },
+    {
+      "fingerprint": "01a95c4476468f847d4776f6af0b9ac3e472aac835d175602c14ef5df5d3eb72",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_ip",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEYCIQDiMDbPUMrZ7228DE/onKqOCukTCj173Y7c3JPm2dTjiQIhAOUbJd2sunG8bRRYeqUXT+3aIIOeDM7g7XqYVtjq0oVf"
+      },
+      "value": "31.77.229.35"
+    },
+    {
+      "fingerprint": "c9400e412e205f29806726f041693b60aa4488b4c84a56eb51ef65cf823484ff",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_ip",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEUCIQDsO5KwATg5xuy+wfD7ICkvIN2RZvMlVStn7E1yc6tyegIgHAUklZTre46nIh0LyIvEPhR6RazmsiAzQPeVNSbBlnw="
+      },
+      "value": "85.11.167.52"
+    },
+    {
+      "fingerprint": "79341787d27042e29c2b7e65029b3c0f10ff0286f09c9767381dc6e61624a797",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_ip",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEQCICJ2N3pv0GTFIHTWYZvBNRPYrRz4sERR862BFVeiIasvAiBrx4u9ess8O0o/9DAvy3l+qlfIqfWFfWJrrOOp8lfQLQ=="
+      },
+      "value": "85.11.168.45"
+    },
+    {
+      "fingerprint": "d073798a1ad1f5c7e96affa93f001b8a75df04daefe2e562960da496d56a20a7",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_ip",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEUCIQCl4y4kxWiwkmyIB8eAOG0C1HJGTRWdy9Y4CiBHc9LErgIgMsVQfEG1qc6eAAbOSqKPOrifLrexpaDEgo99bnQhSIw="
+      },
+      "value": "91.92.240.238"
+    },
+    {
+      "fingerprint": "88250676949e121358ef6abb763544347cb922866b66aa2a8bb1a6f395d72e0d",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_ip",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEYCIQD0RawsDNWcM+d2o6RNqsyQGRxzr66ZxZE8eRFz7k+bLwIhALRDSnL/K1jpU0ByUmAGotUi2RIDVLKjD9swe6z0uT6V"
+      },
+      "value": "23.248.249.90"
+    },
+    {
+      "fingerprint": "f6a415605426d3795ac11bf4f0a11372c4ae73e135814ae7fb317344ed073c0d",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_ip",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEUCIQC136ZdIF2jLP9js42Dr/3pH+vkT92LAHwL847ItNdGEQIgP4AcjIgOmcM3IZXxGe1zfdzyxXFQJy9wPs5TNlJ/sDQ="
+      },
+      "value": "203.160.133.172"
+    },
+    {
+      "fingerprint": "12786a60a728fe92f4fa128ab2f88f6d05c3f46f10b5c4a998dbe296713fafcf",
+      "instanceId": "aegisgate-artex-flash-20261113001",
+      "iocType": "infrastructure_domain",
+      "severity": "high",
+      "firstSeen": "2026-11-30T23:19:53.465820425Z",
+      "lastSeen": "2026-11-30T23:19:53.465820425Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-d7657a6487801ace",
+        "value": "MEQCIAiaBe+Vbz5j4+6TaZk+C6zYG4Otd/YsP/PlAyKNxC5JAiAm/1Cb3G565/BRjUFIqJoG162vAGpgVARCo/374oooaA=="
+      },
+      "value": "xcai.pro"
+    }
+  ],
+  "publicKey": {
+    "algorithm": "ecdsa-p256",
+    "keyId": "k-d7657a6487801ace",
+    "value": "BIOJfkYWQab25EhjlYd6n2y26A8U+WsW93494A0sjHMdiivfUUK4M+aoLkgoxgON5ArLp4PrZBP2tE1qW/+yIbw="
+  },
+  "signature": {
+    "algorithm": "ecdsa-p256",
+    "keyId": "k-d7657a6487801ace",
+    "value": "MEUCIHudBB2zXXvvKE/3zrIjXk0QYEGJ5rLe+4WY/8SrlRXEAiEA/0LRxHTp4dBl8Q2hUKQFfKZ1ByWzeyFmWoBmUWGLGTE="
+  }
+}

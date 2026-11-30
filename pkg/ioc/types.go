@@ -117,6 +117,14 @@ const (
 	// (hate, insult, obscenity, threat, sexual, self-harm, violence).
 	// Produced by the Lens v0.2 toxicity facet.
 	IOCTypeToxicityDetected IOCType = "toxicity_detected"
+
+	// Infrastructure IOC types (ARTEX FLASH bundle, founder-approved
+	// 2026-11-30): threat infrastructure indicators — IPs and domains —
+	// distinct from detection fingerprints. Value carries the IP or
+	// domain; these feed the egress checker's dynamic deny list
+	// (detection/monitor-tier: recorded, never silently dropped).
+	IOCTypeInfrastructureIP     IOCType = "infrastructure_ip"
+	IOCTypeInfrastructureDomain IOCType = "infrastructure_domain"
 )
 
 // Severity is the severity of an IOC. We re-use the same string

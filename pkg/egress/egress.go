@@ -139,6 +139,7 @@ func (p *EgressPolicy) RemoveDeny(host string) {
 type EgressChecker struct {
 	policy *EgressPolicy
 	stats  EgressStats
+	dyn dynamicDeny
 }
 
 // NewEgressChecker creates a checker from the given policy.
@@ -325,10 +326,64 @@ func (e *EgressChecker) Stats() EgressStats {
 // --- Helpers ---
 
 // normalizeHost lowercases and strips port from a hostname.
+
+// Dynamic deny entries (ARTEX infrastructure IOCs, founder-approved
+// 2026-11-30): fed from the ingested signed IOC bundle at bootstrap.
+// Detection/monitor-tier — matches are recorded as findings; the
+// checker never silently drops on dynamic entries alone.
+type dynamicDeny struct {
+	mu      sync.RWMutex
+	ips     map[string]bool
+	domains map[string]bool
+}
+
+// RegisterDynamicDeny installs infrastructure indicators from the
+// ingested IOC store (exact IP match; domain-suffix match, same
+// semantics as the static policy deny list).
+func (e *EgressChecker) RegisterDynamicDeny(ips []string, domains []string) {
+	e.dyn.mu.Lock()
+	defer e.dyn.mu.Unlock()
+	if e.dyn.ips == nil {
+		e.dyn.ips = map[string]bool{}
+	}
+	if e.dyn.domains == nil {
+		e.dyn.domains = map[string]bool{}
+	}
+	for _, ip := range ips {
+		e.dyn.ips[normalizeHost(ip)] = true
+	}
+	for _, d := range domains {
+		e.dyn.domains[normalizeHost(d)] = true
+	}
+}
+
+func (e *EgressChecker) matchDynamicDeny(host string) (string, bool) {
+	e.dyn.mu.RLock()
+	defer e.dyn.mu.RUnlock()
+	if e.dyn.ips[host] {
+		return host, true
+	}
+	h := host
+	for h != "" {
+		if e.dyn.domains[h] {
+			return h, true
+		}
+		dot := strings.Index(h, ".")
+		if dot < 0 {
+			return "", false
+		}
+		h = h[dot+1:]
+	}
+	return "", false
+}
+
 // matchDenyList reports the deny entry matching host, if any. A deny
 // entry matches on exact hostname or any subdomain ("evil.com" matches
 // "cdn.evil.com" but NOT "notevil.com"). Callers must hold policy.mu.RLock.
 func (e *EgressChecker) matchDenyList(host string) (string, bool) {
+	if m, hit := e.matchDynamicDeny(host); hit {
+		return m + " (dynamic ioc)", true
+	}
 	if e.policy.denyList[host] {
 		return host, true
 	}
