@@ -27,3 +27,8 @@ class AsyncSlaService:
     async def get(self) -> SLAInfo:
         response = await self._conn.get("/api/v1/sla")
         return SLAInfo.from_dict(response)
+
+# P2 import fix (2026-11-30): __init__ imports SLAService/AsyncSLAService
+SLAService = SlaService
+AsyncSLAService = AsyncSlaService
+

@@ -24,6 +24,6 @@ class AsyncBridgeService:
     def __init__(self, connection: AsyncConnection):
         self._conn = connection
 
-    async def status(self) -> AsyncBridgeResult:
+    async def status(self) -> BridgeResult:
         response = await self._conn.get("/api/v1/bridge")
         return BridgeResult.from_dict(response)

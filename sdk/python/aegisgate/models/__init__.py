@@ -1490,6 +1490,7 @@ __all__ = [
 # until the next SDK major version). Sources documented in the module.
 # =========================================================================
 from .wire_regenerated import (  # noqa: E402,F401
+    AIBOMResult,
     AuditEntry,
     AuditQueryResult,
     AttestationRequest,

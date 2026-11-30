@@ -4,7 +4,8 @@
 
 from typing import Any, Dict
 from aegisgate.connection import SyncConnection, AsyncConnection
-from aegisgate.models import Health, Version, Module
+# P2 import fix (2026-11-30): real model names are HealthStatus/VersionInfo/Module
+from aegisgate.models import HealthStatus as Health, VersionInfo as Version, Module
 
 
 class CoreService:

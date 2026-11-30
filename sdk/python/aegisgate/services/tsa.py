@@ -27,3 +27,8 @@ class AsyncTsaService:
     async def get(self) -> TSAStatus:
         response = await self._conn.get("/api/v1/tsa/status")
         return TSAStatus.from_dict(response)
+
+# P2 import fix (2026-11-30): __init__ imports TSAService/AsyncTSAService
+TSAService = TsaService
+AsyncTSAService = AsyncTsaService
+

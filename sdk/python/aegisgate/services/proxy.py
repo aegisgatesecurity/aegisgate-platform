@@ -30,7 +30,10 @@ class ProxyService:
         data: Dict[str, Any] = {"content": content}
         if framework:
             data["framework"] = framework
-        return self._conn.post("/api/v1/scan", json_data=data)
+        # P2 fix (2026-11-30): /api/v1/scan never existed — the real
+        # endpoint is /api/v1/scan/artifact (drift alignment, Go side
+        # committed a44f13be).
+        return self._conn.post("/api/v1/scan/artifact", json_data=data)
 
 
 class AsyncProxyService:
@@ -56,4 +59,5 @@ class AsyncProxyService:
         data: Dict[str, Any] = {"content": content}
         if framework:
             data["framework"] = framework
-        return await self._conn.post("/api/v1/scan", json_data=data)
+        # P2 fix (2026-11-30): /api/v1/scan never existed — see sync note.
+        return await self._conn.post("/api/v1/scan/artifact", json_data=data)

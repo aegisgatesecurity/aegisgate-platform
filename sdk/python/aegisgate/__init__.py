@@ -29,8 +29,8 @@ __author__ = "AegisGate Security"
 
 from aegisgate.client import Client, AsyncClient
 from aegisgate.models import (
-    Health,
-    Version,
+    HealthStatus as Health,
+    VersionInfo as Version,
     Module,
     License as LicenseInfo,
     Violation,
