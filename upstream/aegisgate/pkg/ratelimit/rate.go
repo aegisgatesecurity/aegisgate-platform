@@ -21,6 +21,7 @@ type TokenBucket struct {
 	maxTokens  float64
 	refillRate float64 // tokens per second
 	lastRefill time.Time
+	lastUsed  time.Time
 	mu         sync.Mutex
 }
 
@@ -29,6 +30,15 @@ type Config struct {
 	RequestsPerSecond float64       // Tokens added per second
 	BurstSize         int           // Maximum burst capacity
 	Window            time.Duration // For sliding window mode
+
+	// MaxBuckets bounds the per-key bucket map (P0 fix, audit
+	// 2026-11-29: unbounded — an attacker rotating spoofable client-IP
+	// headers could grow one map entry per request, exhausting memory).
+	// Zero means the default (100k).
+	MaxBuckets int
+	// IdleEvict is how long an unused bucket may sit before it is
+	// evictable during an overflow sweep. Zero = 10x Window (or 10m).
+	IdleEvict time.Duration
 }
 
 // Decision represents the result of a rate limit check
@@ -67,6 +77,46 @@ func NewLimiterWithConfig(cfg *Config) *Limiter {
 	}
 }
 
+// getOrCreateBucket returns the bucket for key, evicting idle buckets
+// when the map is at capacity (P0 fix, audit 2026-11-29). Callers must
+// hold l.mu.
+func (l *Limiter) getOrCreateBucket(key string) *TokenBucket {
+	max := l.config.MaxBuckets
+	if max <= 0 {
+		max = 100_000
+	}
+	if len(l.buckets) >= max {
+		l.evictIdleLocked()
+	}
+	if len(l.buckets) >= max {
+		// Map still full after the sweep: reject the NEW key rather
+		// than grow unbounded (existing clients keep their buckets).
+		return nil
+	}
+	b := newTokenBucket(l.config)
+	b.lastUsed = time.Now()
+	l.buckets[key] = b
+	return b
+}
+
+// evictIdleLocked removes buckets unused for longer than IdleEvict.
+// Callers must hold l.mu.
+func (l *Limiter) evictIdleLocked() {
+	idle := l.config.IdleEvict
+	if idle <= 0 {
+		idle = 10 * time.Minute
+		if l.config.Window > 0 {
+			idle = 10 * l.config.Window
+		}
+	}
+	cutoff := time.Now().Add(-idle)
+	for k, b := range l.buckets {
+		if b.lastUsed.Before(cutoff) {
+			delete(l.buckets, k)
+		}
+	}
+}
+
 // Allow checks if a request should be allowed
 func (l *Limiter) Allow(ctx context.Context, key string) Decision {
 	l.mu.Lock()
@@ -74,9 +124,14 @@ func (l *Limiter) Allow(ctx context.Context, key string) Decision {
 
 	bucket, exists := l.buckets[key]
 	if !exists {
-		bucket = newTokenBucket(l.config)
-		l.buckets[key] = bucket
+		bucket = l.getOrCreateBucket(key)
+		if bucket == nil {
+			// Map at capacity after the idle sweep: deny NEW identities
+			// rather than grow unbounded (existing clients unaffected).
+			return Decision{Allowed: false, RetryAfter: time.Second}
+		}
 	}
+	bucket.lastUsed = time.Now()
 
 	return bucket.Allow(ctx)
 }
@@ -88,9 +143,12 @@ func (l *Limiter) AllowN(ctx context.Context, key string, n int) Decision {
 
 	bucket, exists := l.buckets[key]
 	if !exists {
-		bucket = newTokenBucket(l.config)
-		l.buckets[key] = bucket
+		bucket = l.getOrCreateBucket(key)
+		if bucket == nil {
+			return Decision{Allowed: false, RetryAfter: time.Second}
+		}
 	}
+	bucket.lastUsed = time.Now()
 
 	return bucket.AllowN(ctx, n)
 }
@@ -105,6 +163,7 @@ func (l *Limiter) AllowWithBurst(ctx context.Context, key string, burst int) Dec
 		bucket = newTokenBucketWithBurst(l.config, burst)
 		l.buckets[key] = bucket
 	}
+	bucket.lastUsed = time.Now()
 
 	return bucket.Allow(ctx)
 }

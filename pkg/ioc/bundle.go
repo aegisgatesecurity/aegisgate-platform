@@ -254,6 +254,30 @@ func (b *Bundle) Sign(priv *ecdsa.PrivateKey, keyID string) error {
 // verification should call VerifyAttestation on each.
 //
 // Returns nil on success, an error otherwise.
+// VerifyBundleSignatureWithKey verifies the bundle signature against a
+// PINNED trust anchor (P0 fix, audit 2026-11-29): the bundle's embedded
+// public key must be byte-identical to the trusted key, and the signature
+// must verify under it. This closes the self-verification hole where a
+// forger simply embedded their own key alongside a valid self-signature.
+func VerifyBundleSignatureWithKey(b *Bundle, trustedPEM []byte) error {
+	if len(trustedPEM) == 0 {
+		return errors.New("no trust anchor provided")
+	}
+	trustedPub, err := ParsePublicKey(trustedPEM)
+	if err != nil {
+		return fmt.Errorf("parse trust anchor: %w", err)
+	}
+	// The embedded key must BE the trusted key — not merely self-consistent.
+	embedded, err := ParsePublicKey(mustBase64Decode(b.PublicKey.Value))
+	if err != nil {
+		return fmt.Errorf("decode embedded public key: %w", err)
+	}
+	if !trustedPub.Equal(embedded) {
+		return fmt.Errorf("bundle key %q is not the pinned trust anchor", b.PublicKey.KeyID)
+	}
+	return VerifyBundleSignature(b)
+}
+
 func VerifyBundleSignature(b *Bundle) error {
 	if b == nil {
 		return errors.New("nil bundle")

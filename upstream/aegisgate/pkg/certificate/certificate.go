@@ -49,7 +49,15 @@ func NewManager() *Manager {
 func (m *Manager) GenerateSelfSigned() (*Certificate, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.generateSelfSignedLocked()
+}
 
+// generateSelfSignedLocked does the actual CA generation. Callers must
+// hold m.mu. (P0 fix, audit 2026-11-29: GenerateProxyCertificate locks
+// m.mu and then called GenerateSelfSigned, which locked m.mu AGAIN —
+// sync.Mutex is not reentrant, so the first proxy-cert request
+// deadlocked forever.)
+func (m *Manager) generateSelfSignedLocked() (*Certificate, error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate private key: %w", err)
@@ -107,7 +115,9 @@ func (m *Manager) GenerateProxyCertificate(hostname string) (*Certificate, error
 	defer m.mu.Unlock()
 
 	if m.caCertificate == nil {
-		ca, err := m.GenerateSelfSigned()
+		// P0 fix (audit 2026-11-29): was m.GenerateSelfSigned() — a
+		// second non-reentrant lock acquisition; deadlock on first use.
+		ca, err := m.generateSelfSignedLocked()
 		if err != nil {
 			return nil, err
 		}

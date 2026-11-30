@@ -292,10 +292,28 @@ func bootstrapIOCs(store *ioc.Store, bundlePath string) error {
 		return fmt.Errorf("unmarshal bootstrap bundle: %w", err)
 	}
 
-	// Verify the bundle signature before ingesting. This ensures
-	// we don't ingest a tampered or forged baseline.
-	if err := ioc.VerifyBundleSignature(&bundle); err != nil {
-		return fmt.Errorf("bootstrap bundle signature verification failed: %w", err)
+	// Verify the bundle signature before ingesting.
+	// P0 fix (audit 2026-11-29): previously self-verification only —
+	// the signature was checked against the key EMBEDDED IN THE BUNDLE
+	// itself, so a forger just shipped their own key + self-signature.
+	// A pinned trust anchor (AEGISGATE_IOC_TRUST_ANCHOR = path to the
+	// publisher's public key PEM) is now enforced when configured; the
+	// bootstrap is REFUSED on an anchor mismatch. Without an anchor the
+	// legacy integrity check is kept (warn) so existing deployments
+	// keep bootstrapping — set the anchor to close the hole.
+	if anchorPath := os.Getenv("AEGISGATE_IOC_TRUST_ANCHOR"); anchorPath != "" {
+		anchorPEM, err := os.ReadFile(filepath.Clean(anchorPath))
+		if err != nil {
+			return fmt.Errorf("read IOC trust anchor: %w", err)
+		}
+		if err := ioc.VerifyBundleSignatureWithKey(&bundle, anchorPEM); err != nil {
+			return fmt.Errorf("bootstrap bundle not signed by the pinned trust anchor: %w", err)
+		}
+	} else {
+		log.Printf("IOC bootstrap: no AEGISGATE_IOC_TRUST_ANCHOR set — bundle signature is integrity-only (self-key), not authenticity-verified")
+		if err := ioc.VerifyBundleSignature(&bundle); err != nil {
+			return fmt.Errorf("bootstrap bundle signature verification failed: %w", err)
+		}
 	}
 
 	// Ingest each attestation as a local observation. We use

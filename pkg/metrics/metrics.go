@@ -202,7 +202,34 @@ func RecordRateLimitHit(service, client string) {
 // RecordSecurityScan records a security scan invocation.
 // scanType should use one of the Scan* constants (ScanVuln, ScanSecret, etc.).
 func RecordSecurityScan(scanType, result string) {
+	// P0 fix (audit 2026-11-29): validate against the known Scan*/Result*
+	// constants so a corrupted caller can't create unbounded metric
+	// series; unknown values collapse to "unknown".
+	if !validScanType(scanType) {
+		scanType = "unknown"
+	}
+	if !validResult(result) {
+		result = "unknown"
+	}
 	securityScansTotal.WithLabelValues(scanType, result).Inc()
+}
+
+// validScanType reports whether s is one of the Scan* label constants.
+func validScanType(s string) bool {
+	switch s {
+	case ScanVuln, ScanSecret, ScanDependency, ScanSBOM, ScanConfig, ScanRuntime:
+		return true
+	}
+	return false
+}
+
+// validResult reports whether s is one of the Result* label constants.
+func validResult(s string) bool {
+	switch s {
+	case ResultSuccess, ResultFailure, ResultBlocked, ResultError, ResultTimeout, ResultRateLimited:
+		return true
+	}
+	return false
 }
 
 // RecordSecurityBlock is a no-op stub.
@@ -221,13 +248,23 @@ func SetMCPConnections(count int) {
 // RecordMCPRequest records an MCP tool invocation.
 // Tool names should be sanitized via SanitizeToolName() before calling.
 func RecordMCPRequest(tool, result string) {
-	mcpRequestsTotal.WithLabelValues(tool, result).Inc()
+	// P0 fix (audit 2026-11-29): tool/result were previously used as
+	// raw label values — a malicious or chatty tool name is a
+	// cardinality bomb against the Prometheus registry. Sanitize.
+	mcpRequestsTotal.WithLabelValues(SanitizeToolName(tool, nil), SanitizeClientID(result)).Inc()
 }
 
 // RecordTierRequest records a request attributed to a specific tier.
 // Use the Tier* constants for the tier parameter.
 func RecordTierRequest(tier string) {
-	tierRequests.WithLabelValues(tier).Inc()
+	switch tier {
+	case TierCommunity, TierProfessional, TierEnterprise:
+		tierRequests.WithLabelValues(tier).Inc()
+	default:
+		// P0 fix (audit 2026-11-29): unknown tier labels are a
+		// cardinality hazard; collapse instead of creating series.
+		tierRequests.WithLabelValues("unknown").Inc()
+	}
 }
 
 // RecordAuditEvent increments the total audit event counter.

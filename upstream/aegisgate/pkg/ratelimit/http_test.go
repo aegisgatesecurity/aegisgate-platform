@@ -112,6 +112,7 @@ func TestNormalizeIP(t *testing.T) {
 
 func TestGetRealClientIP_Cloudflare(t *testing.T) {
 	req := httptest.NewRequest("GET", "/test", nil)
+	req.RemoteAddr = "10.0.0.99:44321" // trusted CDN front (P0 fix 2026-11-29)
 	req.Header.Set("CF-Connecting-IP", "203.0.113.50")
 	ip := GetRealClientIP(req)
 	if ip != "203.0.113.50" {
@@ -121,6 +122,7 @@ func TestGetRealClientIP_Cloudflare(t *testing.T) {
 
 func TestGetRealClientIP_Akamai(t *testing.T) {
 	req := httptest.NewRequest("GET", "/test", nil)
+	req.RemoteAddr = "10.0.0.99:44321" // trusted CDN front (P0 fix 2026-11-29)
 	req.Header.Set("True-Client-IP", "203.0.113.100")
 	ip := GetRealClientIP(req)
 	if ip != "203.0.113.100" {
@@ -130,6 +132,7 @@ func TestGetRealClientIP_Akamai(t *testing.T) {
 
 func TestGetRealClientIP_CloudflarePriority(t *testing.T) {
 	req := httptest.NewRequest("GET", "/test", nil)
+	req.RemoteAddr = "10.0.0.99:44321" // trusted CDN front (P0 fix 2026-11-29)
 	req.Header.Set("CF-Connecting-IP", "203.0.113.50")
 	req.Header.Set("True-Client-IP", "203.0.113.100")
 	req.Header.Set("X-Forwarded-For", "10.0.0.1")
@@ -150,6 +153,7 @@ func TestGetRealClientIP_XFFPrivateTrusted(t *testing.T) {
 
 func TestGetRealClientIP_XRealIP(t *testing.T) {
 	req := httptest.NewRequest("GET", "/test", nil)
+	req.RemoteAddr = "10.0.0.99:44321" // trusted CDN front (P0 fix 2026-11-29)
 	req.Header.Set("X-Real-IP", "10.0.0.50")
 	ip := GetRealClientIP(req)
 	if ip != "10.0.0.50" {

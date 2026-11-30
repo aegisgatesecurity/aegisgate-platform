@@ -182,14 +182,25 @@ func (rl *HTTPRateLimiter) Middleware(next http.Handler) http.Handler {
 // GetRealClientIP extracts the real client IP from request, preventing header spoofing
 // This function implements Cloudflare/Akamai proxy awareness
 func GetRealClientIP(r *http.Request) string {
-	// Priority 1: Cloudflare (most trusted CDN)
-	if cfIP := r.Header.Get("CF-Connecting-IP"); cfIP != "" {
-		return cfIP
-	}
+	// P0 fix (audit 2026-11-29): these headers were previously honored
+	// UNCONDITIONALLY — any client could set CF-Connecting-IP /
+	// True-Client-IP to a fresh value per request and get an unlimited
+	// supply of new rate-limit identities (complete bypass), or pin
+	// another identity. They are now honored ONLY when the TCP peer is
+	// itself a trusted proxy (private/loopback address — i.e. our own
+	// LB/CDN fronting the deployment).
+	peerIsTrusted := isPeerTrustedProxy(r)
 
-	// Priority 2: Akamai True-Client-IP
-	if trueClientIP := r.Header.Get("True-Client-IP"); trueClientIP != "" {
-		return trueClientIP
+	// Priority 1: Cloudflare (only from a trusted proxy)
+	if peerIsTrusted {
+		if cfIP := r.Header.Get("CF-Connecting-IP"); cfIP != "" && IsValidIP(cfIP) {
+			return cfIP
+		}
+
+		// Priority 2: Akamai True-Client-IP (only from a trusted proxy)
+		if trueClientIP := r.Header.Get("True-Client-IP"); trueClientIP != "" && IsValidIP(trueClientIP) {
+			return trueClientIP
+		}
 	}
 
 	// Priority 3: X-Forwarded-For - ONLY if from trusted proxy (internal IPs)
@@ -202,10 +213,12 @@ func GetRealClientIP(r *http.Request) string {
 		}
 	}
 
-	// Priority 4: X-Real-IP (nginx)
-	if realIP := r.Header.Get("X-Real-IP"); realIP != "" {
-		if IsValidIP(realIP) {
-			return realIP
+	// Priority 4: X-Real-IP (nginx) — only from a trusted proxy
+	if peerIsTrusted {
+		if realIP := r.Header.Get("X-Real-IP"); realIP != "" {
+			if IsValidIP(realIP) {
+				return realIP
+			}
 		}
 	}
 
@@ -227,6 +240,17 @@ func IsValidIP(ip string) bool {
 }
 
 // IsPrivateIP checks if an IP is a private/internal network address (RFC 1918)
+// isPeerTrustedProxy reports whether the direct TCP peer is a private
+// or loopback address — i.e. behind our own LB/CDN. Spoofable client-IP
+// headers are only honored from such peers (P0 fix, audit 2026-11-29).
+func isPeerTrustedProxy(r *http.Request) bool {
+	peer, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		peer = r.RemoteAddr
+	}
+	return IsPrivateIP(peer) || peer == "::1"
+}
+
 func IsPrivateIP(ip string) bool {
 	if ip == "" {
 		return false

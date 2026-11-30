@@ -1538,74 +1538,79 @@ func main() {
 	}
 	platformBridge, bridgeErr := bridge.NewPlatformBridge(fmt.Sprintf("%s://localhost:%d", bridgeScheme, *proxyPort))
 	if bridgeErr != nil {
-
-		// ============================================================
-		// Component 5: ACP (Agent Communication Protocol) Guard
-		// ============================================================
-		// Gated on cfg.ACP.Enabled (D14: parity with A2A / lens / siem)
-		if cfg != nil && cfg.ACP.Enabled {
-			var acpMiddleware *acp.Middleware
-			_ = acp.NewACPResponseScanner // Reserved for future use
-
-			// Load ACP configuration from file or environment
-			acpConfigPath := cfg.ACP.ConfigFile
-			if acpConfigPath == "" {
-				acpConfigPath = "configs/acp.yaml"
-			}
-			var acpCfg *acp.ACPGuardConfig
-
-			if _, err := os.Stat(acpConfigPath); err == nil {
-				loader := acp.NewConfigLoader()
-				acpCfg, err = loader.LoadConfig(acpConfigPath)
-				if err != nil {
-					log.Printf("Warning: ACP config load failed (%v) - using defaults", err)
-					acpCfg = acp.DefaultACPGuardConfig()
-				}
-			} else {
-				acpCfg = acp.LoadConfigFromEnv()
-				log.Printf("ACP: No config file found, using env-based config")
-			}
-
-			// Create ACP scanner and middleware
-			acp.SetGuardEnabled(acpCfg.EnableHMAC || acpCfg.EnableRateLimiting)
-			acpMiddleware = acp.NewMiddlewareWithConfig(acpCfg)
-
-			// Register ACP endpoints
-			proxyMux.Handle("/acp/", acpMiddleware.WrapHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "application/json; charset=utf-8")
-				//nolint:errcheck - ACP endpoint write errors are logged but non-fatal
-				if _, err := w.Write([]byte("{\"status\":\"acp-ok\",\"version\":\"" + version + "\"}")); err != nil {
-					log.Printf("Warning: Failed to write ACP response: %v", err)
-				}
-			})))
-
-			log.Printf("ACP: Guardrails active (hmac=%v, rate_limit=%v/min, burst=%d)",
-				acpCfg.EnableHMAC, acpCfg.RateLimitPerMinute, acpCfg.RateLimitBurst)
-		} else {
-			proxyMux.HandleFunc("/acp/", func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "application/json; charset=utf-8")
-				writeJSON(w, map[string]string{"status": "disabled", "reason": "acp not configured"})
-			})
-			log.Printf("ACP: Guardrails not enabled (set acp.enabled=true in config or AEGISGATE_ACP_ENABLED=true)")
-		}
-
-		// ============================================================
-		// Component 6: Trust Framework (6th pillar) HTTP API
-		// ============================================================
-		// Trust Framework is an enterprise feature. In the community
-		// edition, the API returns a disabled response.
-		proxyMux.HandleFunc("/api/v1/trust/", func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/json; charset=utf-8")
-			writeJSON(w, map[string]string{"status": "disabled", "reason": "trust framework requires enterprise build"})
-		})
-		log.Printf("Trust Framework: enterprise feature (not available in community build)")
-
+		// P0 fix (audit 2026-11-29): the ACP Guard and Trust Framework
+		// mounts lived INSIDE this bridge-error branch — when the bridge
+		// initialized SUCCESSFULLY, /acp/ and /api/v1/trust/ never
+		// mounted and 404'd. The blocks are now below, outside the
+		// branch.
 		log.Printf("Warning: Failed to create platform bridge: %v - continuing without bridge", bridgeErr)
 		log.Println("Continuing without bridge - LLM calls won't be routed through AegisGate")
 	} else {
 		defer platformBridge.Close()
 		log.Println("Bridge initialized: AegisGuard LLM calls routed through AegisGate")
 	}
+
+
+	// ============================================================
+	// Component 5: ACP (Agent Communication Protocol) Guard
+	// ============================================================
+	// Gated on cfg.ACP.Enabled (D14: parity with A2A / lens / siem)
+	if cfg != nil && cfg.ACP.Enabled {
+		var acpMiddleware *acp.Middleware
+
+		// Load ACP configuration from file or environment
+		acpConfigPath := cfg.ACP.ConfigFile
+		if acpConfigPath == "" {
+			acpConfigPath = "configs/acp.yaml"
+		}
+		var acpCfg *acp.ACPGuardConfig
+
+		if _, err := os.Stat(acpConfigPath); err == nil {
+			loader := acp.NewConfigLoader()
+			acpCfg, err = loader.LoadConfig(acpConfigPath)
+			if err != nil {
+				log.Printf("Warning: ACP config load failed (%v) - using defaults", err)
+				acpCfg = acp.DefaultACPGuardConfig()
+			}
+		} else {
+			acpCfg = acp.LoadConfigFromEnv()
+			log.Printf("ACP: No config file found, using env-based config")
+		}
+
+		// Create ACP scanner and middleware
+		acp.SetGuardEnabled(acpCfg.EnableHMAC || acpCfg.EnableRateLimiting)
+		acpMiddleware = acp.NewMiddlewareWithConfig(acpCfg)
+
+		// Register ACP endpoints
+		proxyMux.Handle("/acp/", acpMiddleware.WrapHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			//nolint:errcheck - ACP endpoint write errors are logged but non-fatal
+			if _, err := w.Write([]byte("{\"status\":\"acp-ok\",\"version\":\"" + version + "\"}")); err != nil {
+				log.Printf("Warning: Failed to write ACP response: %v", err)
+			}
+		})))
+
+		log.Printf("ACP: Guardrails active (hmac=%v, rate_limit=%v/min, burst=%d)",
+			acpCfg.EnableHMAC, acpCfg.RateLimitPerMinute, acpCfg.RateLimitBurst)
+	} else {
+		proxyMux.HandleFunc("/acp/", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			writeJSON(w, map[string]string{"status": "disabled", "reason": "acp not configured"})
+		})
+		log.Printf("ACP: Guardrails not enabled (set acp.enabled=true in config or AEGISGATE_ACP_ENABLED=true)")
+	}
+
+	// ============================================================
+	// Component 6: Trust Framework (6th pillar) HTTP API
+	// ============================================================
+	// Trust Framework is an enterprise feature. In the community
+	// edition, the API returns a disabled response.
+	proxyMux.HandleFunc("/api/v1/trust/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		writeJSON(w, map[string]string{"status": "disabled", "reason": "trust framework requires enterprise build"})
+	})
+	log.Printf("Trust Framework: enterprise feature (not available in community build)")
+
 
 	// ============================================================
 	// Component 3: AegisGuard MCP Server / Scanner
