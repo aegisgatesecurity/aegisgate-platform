@@ -159,8 +159,10 @@ func WithTenantContext(ctx context.Context, pool *pgxpool.Pool, tenantID string,
 //   - Commits if fn returns nil, rolls back otherwise
 //
 // When tenantID is empty AND isAdmin is false:
-//   - Calls fn with the pool directly (RLS policies don't fire,
-//     but application-layer filtering handles isolation)
+//   - Runs inside an RLS transaction with an empty tenant context
+//     (P0 fix 2026-11-29): NULL-tenant rows remain visible (single-tenant
+//     deployments unchanged) but tenant-scoped rows are NOT — previously
+//     this case ran on the raw pool with no RLS at all.
 //
 // This design ensures backward compatibility for single-tenant
 // deployments while providing defense-in-depth for multi-tenant ones.
@@ -168,13 +170,18 @@ func WithTenantContextOrPool(ctx context.Context, pool *pgxpool.Pool, tenantID s
 	if pool == nil {
 		return fmt.Errorf("WithTenantContextOrPool: pgxpool.Pool is nil — database not initialized")
 	}
-	if tenantID == "" && !isAdmin {
-		// No tenant context — use pool directly. RLS policies won't
-		// fire (table owner bypasses RLS anyway until FORCE is applied),
-		// but application-layer filtering handles isolation.
-		return fn(pool)
-	}
-	// Tenant context provided — wrap in transaction with RLS context.
+	// P0 fix (audit 2026-11-29): previously an empty tenantID with
+	// isAdmin=false ran fn on the RAW POOL — no RLS context at all, and
+	// the comment's claimed "application-layer filtering" was proven not
+	// to exist for JWT/SSO users (handleJWT/handleSSOToken never set a
+	// tenant ID), so every human user queried cross-tenant.
+	//
+	// Fail closed instead: always run inside an RLS transaction. With an
+	// empty tenant context the policies (tenant_id IS NULL OR
+	// tenant_id = current_setting(...)) still expose NULL-tenant rows —
+	// single-tenant deployments see identical behavior — while
+	// tenant-scoped rows are no longer visible to contextless callers.
+	// Callers that legitimately need cross-tenant access pass isAdmin=true.
 	return WithTenantContext(ctx, pool, tenantID, isAdmin, func(tx pgx.Tx) error {
 		return fn(tx)
 	})

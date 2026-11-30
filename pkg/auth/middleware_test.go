@@ -597,8 +597,11 @@ func TestAdminOnly_ProfessionalTierAllowed(t *testing.T) {
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusOK {
-		t.Errorf("AdminOnly with professional tier: expected 200, got %d", rec.Code)
+	// P0 fix (2026-11-29): AdminOnly is ROLE-based, not tier-based. A
+	// professional-tier JWT carries a viewer role by default and must be
+	// DENIED admin access — the old tier-string check granted it.
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("AdminOnly with professional-tier viewer role: expected 403, got %d", rec.Code)
 	}
 }
 
@@ -626,8 +629,37 @@ func TestAdminOnly_EnterpriseTierAllowed(t *testing.T) {
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
+	// P0 fix (2026-11-29): same role-based contract for enterprise tier.
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("AdminOnly with enterprise-tier viewer role: expected 403, got %d", rec.Code)
+	}
+}
+
+// TestAdminOnly_AdminRoleAllowed verifies the admin ROLE (not the tier
+// string) grants AdminOnly access (P0 fix 2026-11-29).
+func TestAdminOnly_AdminRoleAllowed(t *testing.T) {
+	testKey := []byte("test-jwt-key-32bytes-long-key")
+	cfg := &Config{
+		JWTSigningKey:    testKey,
+		APIAuthToken:     "test-api-token",
+		TokenExpiryHours: 24,
+		RequireAuth:      true,
+		ScopedTokens:     map[string]ScopedToken{ "scoped-admin": {Token: "scoped-admin", Role: rbac.UserRoleAdmin, Tier: "enterprise"} },
+	}
+	m := NewMiddleware(cfg)
+
+	handler := m.AdminOnly(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+
+	req := httptest.NewRequest("GET", "/admin", nil)
+	// A scoped token configured with the ADMIN role must pass AdminOnly.
+	req.Header.Set("Authorization", "Token scoped-admin")
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
 	if rec.Code != http.StatusOK {
-		t.Errorf("AdminOnly with enterprise tier: expected 200, got %d", rec.Code)
+		t.Errorf("AdminOnly with admin role: expected 200, got %d", rec.Code)
 	}
 }
 

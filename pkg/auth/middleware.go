@@ -227,6 +227,11 @@ func parseScopedTokens(s string) map[string]ScopedToken {
 type Claims struct {
 	UserID string `json:"user_id"`
 	Tier   string `json:"tier"`
+	// TenantID scopes the token to a tenant (P0 fix 2026-11-29: previously
+	// no tenant claim existed, so JWT users queried with an EMPTY tenant
+	// context — with the old raw-pool fallback this silently disabled
+	// tenant RLS for every human user).
+	TenantID string `json:"tenant_id,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -432,6 +437,13 @@ func (m *Middleware) handleSSOToken(w http.ResponseWriter, r *http.Request, next
 	// Set auth context with SSO type
 	ctx := context.WithValue(r.Context(), ContextKeyUserID, userID)
 	ctx = context.WithValue(ctx, ContextKeyAuthType, "sso")
+
+	// P0 fix (2026-11-29): propagate a tenant scope from the SSO session
+	// when present (session.TenantID), so SSO users run tenant-scoped
+	// queries under RLS like JWT users with a tenant claim.
+	if session.TenantID != "" {
+		ctx = context.WithValue(ctx, ContextKeyTenantID, session.TenantID)
+	}
 	ctx = SetUserRole(ctx, platformRole)
 
 	// Set permissions based on user role
@@ -473,6 +485,12 @@ func (m *Middleware) handleJWT(w http.ResponseWriter, r *http.Request, tokenStri
 	ctx := context.WithValue(r.Context(), ContextKeyUserID, claims.UserID)
 	ctx = context.WithValue(ctx, ContextKeyTier, claims.Tier)
 	ctx = context.WithValue(ctx, ContextKeyAuthType, AuthTypeJWT)
+	// P0 fix (2026-11-29): carry the tenant claim into the request
+	// context so tenant-scoped queries run with RLS instead of an
+	// empty tenant context.
+	if claims.TenantID != "" {
+		ctx = context.WithValue(ctx, ContextKeyTenantID, claims.TenantID)
+	}
 
 	// Set RBAC role and permissions from JWT claims
 	userRole := rbac.ParseUserRole(claims.Tier)
@@ -669,7 +687,17 @@ func (m *Middleware) unauthorized(w http.ResponseWriter, message string) {
 }
 
 // GenerateToken creates a new JWT token for a user
+// GenerateTokenWithTenant issues a JWT carrying a tenant claim (P0 fix
+// 2026-11-29). Single-tenant deployments keep using GenerateToken.
+func (m *Middleware) GenerateTokenWithTenant(userID, tier, tenantID string) (string, error) {
+	return m.generateTokenClaims(userID, tier, tenantID)
+}
+
 func (m *Middleware) GenerateToken(userID, tier string) (string, error) {
+	return m.generateTokenClaims(userID, tier, "")
+}
+
+func (m *Middleware) generateTokenClaims(userID, tier, tenantID string) (string, error) {
 	claims := Claims{
 		UserID: userID,
 		Tier:   tier,
@@ -725,8 +753,13 @@ func (m *Middleware) ReadOnly(next http.HandlerFunc) http.HandlerFunc {
 // AdminOnly allows only admin/enterprise tier users
 func (m *Middleware) AdminOnly(next http.HandlerFunc) http.HandlerFunc {
 	return m.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
-		tier := GetTier(r.Context())
-		if tier != "enterprise" && tier != "professional" {
+		// P0 fix (audit 2026-11-29): AdminOnly previously granted access to
+		// ANY request whose JWT tier claim was enterprise/professional —
+		// a self-asserted string, not an RBAC role. A professional-tier
+		// viewer could export/erase DSAR data. Now requires the request
+		// context to carry the admin ROLE (set by the auth handlers from
+		// verified credentials), not a tier string.
+		if GetUserRole(r.Context()) != rbac.UserRoleAdmin {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusForbidden)
 			//nolint:errcheck // encode errors after WriteHeader are typically client disconnects

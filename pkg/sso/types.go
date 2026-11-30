@@ -165,6 +165,10 @@ type SSOSession struct {
 	User           *SSOUser
 	UserID         string
 	SessionID      string
+	// TenantID scopes the session to a tenant when the IdP asserts one
+	// (P0 fix 2026-11-29) — propagated into the request context by the
+	// auth middleware so SSO users run tenant-scoped queries under RLS.
+	TenantID       string
 	Provider       SSOProvider
 	ProviderName   string
 	CreatedAt      time.Time
