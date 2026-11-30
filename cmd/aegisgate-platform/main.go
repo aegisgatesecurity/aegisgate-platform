@@ -1995,6 +1995,11 @@ func main() {
 	log.Printf("[COMPLIANCE] Loaded %d default Rego policies into policy engine", len(compliance.DefaultPolicies()))
 	complianceAPI.SetPolicyEngine(policyEngine)
 
+	// SDK-BUILDS-SERVER (2026-11-30): policies read API + incidents
+	// trailing-slash alias + honest 410 Gone for the withdrawn ml/* API.
+	wirePoliciesHandlers(dashMux, authMiddleware, policyEngine)
+	log.Printf("[POLICIES] HTTP read API enabled at /api/v1/policies; ml/* returns 410 (WITHDRAWN)")
+
 	evidenceCollector := compliance.NewEvidenceCollector()
 	complianceAPI.SetEvidenceCollector(evidenceCollector)
 
@@ -2225,6 +2230,12 @@ func main() {
 
 	// Wire legal hold checking into the persistence manager's prune cycle.
 	persistenceMgr.SetLegalHoldChecker(legalHoldSvc)
+
+	// SDK-BUILDS-SERVER (2026-11-30): mount the legal-hold HTTP surface
+	// the shipped SDKs call (POST/GET /api/v1/legal-holds, GET/DELETE
+	// /{id}, GET /check/{entityID}). Wire contract: sdk/go/types.go.
+	wireLegalHoldHandlers(dashMux, authMiddleware, legalHoldSvc)
+	log.Printf("[LEGALHOLD] HTTP API enabled at /api/v1/legal-holds")
 
 	wireLegalHoldHandlers(dashMux, authMiddleware, legalHoldSvc)
 	log.Printf("[LEGALHOLD] Legal hold API enabled at /api/v1/legal-holds")

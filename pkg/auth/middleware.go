@@ -516,6 +516,16 @@ func (m *Middleware) handleJWT(w http.ResponseWriter, r *http.Request, tokenStri
 }
 
 // handleAPIToken validates static API tokens
+// safeTokenPrefix returns up to the first 8 chars of a credential for
+// anomaly-correlation labels without panicking on short values (found by
+// TestLegalHoldHTTPRoundTrip, 2026-11-30: token[:8] crashed on 7-char tokens).
+func safeTokenPrefix(tok string) string {
+	if len(tok) > 8 {
+		return tok[:8]
+	}
+	return tok
+}
+
 func (m *Middleware) handleAPIToken(w http.ResponseWriter, r *http.Request, token string, next http.HandlerFunc) {
 	// Use constant-time comparison to prevent timing attacks
 	expectedToken := m.config.APIAuthToken
@@ -542,7 +552,7 @@ func (m *Middleware) handleAPIToken(w http.ResponseWriter, r *http.Request, toke
 					ctx = context.WithValue(ctx, ContextKeyTenantID, scoped.TenantID)
 					ctx = context.WithValue(ctx, ContextKeyIsAdmin, false)
 				}
-				m.recordAndCheckAnomaly(r, "api-scoped:"+token[:8])
+				m.recordAndCheckAnomaly(r, "api-scoped:"+safeTokenPrefix(token))
 				next(w, r.WithContext(ctx))
 				return
 			}
@@ -566,7 +576,7 @@ func (m *Middleware) handleAPIToken(w http.ResponseWriter, r *http.Request, toke
 				ctx = context.WithValue(ctx, ContextKeyTenantID, scoped.TenantID)
 				ctx = context.WithValue(ctx, ContextKeyIsAdmin, false)
 			}
-			m.recordAndCheckAnomaly(r, "api-scoped:"+expectedToken[:8])
+			m.recordAndCheckAnomaly(r, "api-scoped:"+safeTokenPrefix(expectedToken))
 			next(w, r.WithContext(ctx))
 			return
 		}

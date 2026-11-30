@@ -1,95 +1,122 @@
 // SPDX-License-Identifier: Apache-2.0
-// AegisGate Platform — Legal Hold HTTP Endpoints (v4.3.1)
+// =========================================================================
+// Legal Hold HTTP API — SDK-BUILDS-SERVER workstream (2026-11-30).
 //
-// legalhold_http.go wires pkg/legalhold into the HTTP API as:
-//   - POST   /api/v1/legal-holds           (create hold)
-//   - GET    /api/v1/legal-holds           (list holds)
-//   - GET    /api/v1/legal-holds/{id}      (get hold)
-//   - DELETE /api/v1/legal-holds/{id}      (release hold)
-//   - GET    /api/v1/legal-holds/check/{entityID} (check if under hold)
+// The shipped Go/Python SDKs call /api/v1/legal-holds (create/list/get/
+// release/check); the engine (pkg/legalhold Service, Postgres-backed
+// when available, already enforcing the retention prune cycle) existed
+// but had no HTTP surface. Wire contract: sdk/go/types.go LegalHold —
+// field-for-field identical to legalhold.Hold JSON tags.
 //
-// All endpoints require authentication. Creating/releasing holds
-// requires admin role (enforced by auth middleware tier gating).
+// Post/Release are AdminOnly (role-based, P0 batch B2); get/list/check
+// require authentication.
+// =========================================================================
 
 package main
 
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/auth"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/rbac"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/legalhold"
 )
 
-// wireLegalHoldHandlers registers the /api/v1/legal-holds/* HTTP routes.
+// wireLegalHoldHandlers mounts the legal-hold SDK endpoints.
 func wireLegalHoldHandlers(mux *http.ServeMux, authMW *auth.Middleware, svc *legalhold.Service) {
-	if svc == nil {
-		return
+	mux.HandleFunc("/api/v1/legal-holds", authMW.RequireAuth(handleLegalHoldCollection(svc)))
+	mux.HandleFunc("/api/v1/legal-holds/", authMW.RequireAuth(handleLegalHoldItem(svc)))
+}
+
+func handleLegalHoldCollection(svc *legalhold.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet: // list
+			holds := svc.ListHolds(r.Context())
+			writeJSON(w, map[string]any{"holds": holds})
+		case http.MethodPost: // create
+			var req struct {
+				EntityID   string `json:"entity_id"`
+				EntityType string `json:"entity_type"`
+				Reason     string `json:"reason"`
+				IssuedBy   string `json:"issued_by"`
+			}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				writeJSON(w, map[string]string{"error": "invalid request: " + err.Error()})
+				return
+			}
+			if auth.GetUserRole(r.Context()) != rbac.UserRoleAdmin {
+				w.WriteHeader(http.StatusForbidden)
+				writeJSON(w, map[string]string{"error": "admin role required to place legal holds"})
+				return
+			}
+			if strings.TrimSpace(req.EntityID) == "" || strings.TrimSpace(req.Reason) == "" {
+				w.WriteHeader(http.StatusBadRequest)
+				writeJSON(w, map[string]string{"error": "entity_id and reason are required"})
+				return
+			}
+			hold, err := svc.CreateHold(r.Context(), req.EntityID, req.EntityType, req.Reason, req.IssuedBy)
+			if err != nil {
+				w.WriteHeader(http.StatusInternalServerError)
+				writeJSON(w, map[string]string{"error": err.Error()})
+				return
+			}
+			writeJSON(w, hold)
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			writeJSON(w, map[string]string{"error": "method not allowed"})
+		}
 	}
+}
 
-	// Create hold
-	mux.HandleFunc("POST /api/v1/legal-holds", authMW.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		var req struct {
-			EntityID   string `json:"entity_id"`
-			EntityType string `json:"entity_type"`
-			Reason     string `json:"reason"`
-			IssuedBy   string `json:"issued_by"`
+func handleLegalHoldItem(svc *legalhold.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		rest := strings.TrimPrefix(r.URL.Path, "/api/v1/legal-holds/")
+		switch {
+		case strings.HasPrefix(rest, "check/"): // GET /check/{entityID}
+			if r.Method != http.MethodGet {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			entityID := strings.TrimPrefix(rest, "check/")
+			if entityID == "" {
+				w.WriteHeader(http.StatusBadRequest)
+				writeJSON(w, map[string]string{"error": "entity id required"})
+				return
+			}
+			writeJSON(w, map[string]bool{"under_hold": svc.IsUnderHold(r.Context(), entityID)})
+		case rest == "": // collection on trailing slash
+			handleLegalHoldCollection(svc)(w, r)
+		default: // GET/DELETE /{id}
+			holdID := rest
+			switch r.Method {
+			case http.MethodGet:
+				hold, err := svc.GetHold(r.Context(), holdID)
+				if err != nil {
+					w.WriteHeader(http.StatusNotFound)
+					writeJSON(w, map[string]string{"error": err.Error()})
+					return
+				}
+				writeJSON(w, hold)
+			case http.MethodDelete:
+				if auth.GetUserRole(r.Context()) != rbac.UserRoleAdmin {
+					w.WriteHeader(http.StatusForbidden)
+					writeJSON(w, map[string]string{"error": "admin role required to release legal holds"})
+					return
+				}
+				if err := svc.ReleaseHold(r.Context(), holdID); err != nil {
+					w.WriteHeader(http.StatusNotFound)
+					writeJSON(w, map[string]string{"error": err.Error()})
+					return
+				}
+				writeJSON(w, map[string]string{"status": "released"})
+			default:
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				writeJSON(w, map[string]string{"error": "method not allowed"})
+			}
 		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid JSON"})
-			return
-		}
-		hold, err := svc.CreateHold(r.Context(), req.EntityID, req.EntityType, req.Reason, req.IssuedBy)
-		if err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
-			return
-		}
-		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(hold)
-	}))
-
-	// List holds
-	mux.HandleFunc("GET /api/v1/legal-holds", authMW.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		holds := svc.ListHolds(r.Context())
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(holds)
-	}))
-
-	// Get hold by ID
-	mux.HandleFunc("GET /api/v1/legal-holds/{id}", authMW.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		hold, err := svc.GetHold(r.Context(), r.PathValue("id"))
-		if err != nil {
-			w.WriteHeader(http.StatusNotFound)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(hold)
-	}))
-
-	// Release hold
-	mux.HandleFunc("DELETE /api/v1/legal-holds/{id}", authMW.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if err := svc.ReleaseHold(r.Context(), r.PathValue("id")); err != nil {
-			w.WriteHeader(http.StatusNotFound)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(map[string]string{"status": "released"})
-	}))
-
-	// Check if entity is under hold
-	mux.HandleFunc("GET /api/v1/legal-holds/check/{entityID}", authMW.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		entityID := r.PathValue("entityID")
-		underHold := svc.IsUnderHold(r.Context(), entityID)
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(map[string]bool{"under_hold": underHold})
-	}))
+	}
 }
