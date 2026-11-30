@@ -362,6 +362,14 @@ func (m *Middleware) RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 		// Extract and validate auth header for JWT/API token
 		authHeader := r.Header.Get("Authorization")
 		if authHeader == "" {
+			// P0 fix (audit 2026-11-29): the shipped SDKs authenticate
+			// with the X-API-Key header, which the server never read —
+			// every SDK call was 401 (SDK auth-dead). Accept it here as
+			// an API-token credential with the same validation path.
+			if apiKey := r.Header.Get("X-API-Key"); apiKey != "" {
+				m.handleAPIToken(w, r, apiKey, next)
+				return
+			}
 			m.unauthorized(w, "missing authorization header")
 			return
 		}

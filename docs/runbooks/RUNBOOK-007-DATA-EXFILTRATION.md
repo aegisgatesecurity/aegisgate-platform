@@ -240,18 +240,24 @@ ORDER BY large_uploads DESC;
 
 For breach notification or audits:
 ```bash
-aegisgate-platform report incidents \
-  --category data_exfiltration \
-  --severity high,critical \
-  --period 2026-01-01:2026-12-31 \
-  --format pdf \
-  --output exfil-incidents-2026.pdf
+# Corrected 2026-11-30 (audit batch E): the previous commands
+# (`report compliance`, `report incidents`) do not exist in the CLI.
+# Real paths: compliance-evidence API (Professional+) + report pdf.
 
-aegisgate-platform export evidence \
-  --incident-id INC-2026-00123 \
-  --include-logs,prompts,user-session \
-  --format zip \
-  --output evidence-package-00123.zip
+# 1. Build a signed evidence manifest from the audit ring:
+curl -s -X POST -H "Authorization: Token $AEGISGATE_API_TOKEN" \
+  https://localhost:8080/api/v1/compliance/evidence
+
+# 2. List and fetch stored manifests:
+curl -s -H "Authorization: Token $AEGISGATE_API_TOKEN" \
+  https://localhost:8080/api/v1/compliance/evidence        # list
+curl -s -H "Authorization: Token $AEGISGATE_API_TOKEN" \
+  https://localhost:8080/api/v1/compliance/evidence/:id   # fetch
+
+# 3. Render the audit PDF report with the CLI writer:
+aegisgate-platform report pdf \
+  --title "Audit evidence report" \
+  --data-file manifest.json
 ```
 
 ---

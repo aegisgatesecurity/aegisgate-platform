@@ -3616,8 +3616,14 @@ func main() {
 		dashHandler = csrfMiddleware.Handler(dashHandler)
 	}
 
+	// P0 fix (audit 2026-11-29): the dashboard previously ignored
+	// Dashboard.BindAddr and hardcoded :port (all interfaces). The
+	// configured bind address is honored; empty keeps :port for
+	// backward compatibility.
+	dashBind := cfg.Dashboard.BindAddr
+	dashAddr := fmt.Sprintf("%s:%d", dashBind, *dashPort)
 	dashHTTPServer := &http.Server{
-		Addr:         fmt.Sprintf(":%d", *dashPort),
+		Addr:         dashAddr,
 		Handler:      dashHandler,
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 15 * time.Second,
@@ -3633,7 +3639,7 @@ func main() {
 			return
 		}
 		dashReady <- nil
-		log.Printf("Dashboard/API server listening on :%d", *dashPort)
+		log.Printf("Dashboard/API server listening on %s", dashAddr)
 		if err := dashHTTPServer.Serve(dashListener); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("Dashboard server error: %v", err)
 		}

@@ -33,11 +33,13 @@ func TestNewAttestationNilConfig(t *testing.T) {
 	if att.config == nil {
 		t.Error("config should not be nil after initialization")
 	}
-	if !att.config.RequireCRL {
-		t.Error("RequireCRL should default to true")
+	// P0 fix (audit 2026-11-29): defaults are now FALSE — the old TRUE
+	// defaults were a fake control (checkRevocation passed unconditionally).
+	if att.config.RequireCRL {
+		t.Error("RequireCRL should default to false (honest: not enforced)")
 	}
-	if !att.config.RequireOCSP {
-		t.Error("RequireOCSP should default to true")
+	if att.config.RequireOCSP {
+		t.Error("RequireOCSP should default to false (honest: not enforced)")
 	}
 	if att.config.CRLCheckTimeout != 5*time.Second {
 		t.Errorf("CRLCheckTimeout should be 5s, got %v", att.config.CRLCheckTimeout)
