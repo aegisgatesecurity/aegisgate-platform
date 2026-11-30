@@ -57,7 +57,11 @@ func (b *BackdoorPrevention) DetectBackdoor(cert *x509.Certificate) (bool, strin
 		return true, "certificate validity starts in the future", nil
 	}
 
-	if now.After(cert.NotAfter.Add(365 * 24 * time.Hour)) {
+	// P0 fix (audit 2026-11-29): this previously compared NOW against
+	// NotAfter+1y — i.e., it only flagged certificates that had been
+	// EXPIRED for over a year, while a rogue 10-year cert passed.
+	// The check is on the validity SPAN, as the message always claimed.
+	if cert.NotAfter.Sub(cert.NotBefore) > 365*24*time.Hour {
 		return true, "certificate validity period exceeds one year", nil
 	}
 
