@@ -148,10 +148,12 @@ func (s *TrustService) ComplianceCheck(ctx context.Context) (*TrustComplianceRes
 type ScanService struct{ client *Client }
 
 // Scan initiates a new scan.
-// POST /api/v1/scan
+// Scan scans an artifact's content. NOTE (2026-11-30 drift fix): the
+// previous path /api/v1/scan does not exist; the server exposes
+// /api/v1/scan/artifact (content) and /api/v1/scan/directory (fs).
 func (s *ScanService) Scan(ctx context.Context, req *ScanRequest) (*ScanResult, error) {
 	var resp ScanResult
-	err := s.client.do(ctx, "POST", "/api/v1/scan", req, &resp)
+	err := s.client.do(ctx, "POST", "/api/v1/scan/artifact", req, &resp)
 	return &resp, err
 }
 
