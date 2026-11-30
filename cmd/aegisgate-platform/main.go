@@ -60,6 +60,7 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/incident"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/legalhold"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/userstore"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/lensbackend"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/license"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/logging"
@@ -2235,6 +2236,20 @@ func main() {
 	// the shipped SDKs call (POST/GET /api/v1/legal-holds, GET/DELETE
 	// /{id}, GET /check/{entityID}). Wire contract: sdk/go/types.go.
 	wireLegalHoldHandlers(dashMux, authMiddleware, legalHoldSvc)
+	
+	// SDK-BUILDS-SERVER (2026-11-30): /auth/users — local API-account
+	// management, the SDK's exact two verbs, admin-role-gated.
+	userSvc := userstore.NewService()
+	if pgStore != nil {
+		us := userstore.NewPostgresStore(pgStore.Pool())
+		userSvc.SetStore(us)
+		if err := us.EnsureSchema(context.Background()); err != nil {
+			log.Printf("[USERS] schema ensure failed (continuing in-memory): %v", err)
+		} else {
+			log.Printf("[USERS] PostgreSQL-backed local user store")
+		}
+	}
+	wireUsersHandlers(dashMux, authMiddleware, userSvc)
 	log.Printf("[LEGALHOLD] HTTP API enabled at /api/v1/legal-holds")
 
 	wireLegalHoldHandlers(dashMux, authMiddleware, legalHoldSvc)
