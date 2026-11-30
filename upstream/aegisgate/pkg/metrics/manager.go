@@ -8,6 +8,7 @@
 package metrics
 
 import (
+	"strconv"
 	"context"
 	"log/slog"
 	"net/http"
@@ -70,23 +71,23 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Output Prometheus format
 	_, _ = w.Write([]byte("# HELP aegisgate_requests_total Total requests\n"))
 	_, _ = w.Write([]byte("# TYPE aegisgate_requests_total counter\n"))
-	_, _ = w.Write([]byte("aegisgate_requests_total " + string(rune(stats.Requests)) + "\n"))
+	_, _ = w.Write([]byte("aegisgate_requests_total " + strconv.FormatInt(int64(stats.Requests), 10) + "\n"))
 
 	w.Write([]byte("# HELP aegisgate_responses_total Total responses\n"))
 	w.Write([]byte("# TYPE aegisgate_responses_total counter\n"))
-	w.Write([]byte("aegisgate_responses_total " + string(rune(stats.Responses)) + "\n"))
+	w.Write([]byte("aegisgate_responses_total " + strconv.FormatInt(int64(stats.Responses), 10) + "\n"))
 
 	w.Write([]byte("# HELP aegisgate_blocked_total Total blocked requests\n"))
 	w.Write([]byte("# TYPE aegisgate_blocked_total counter\n"))
-	w.Write([]byte("aegisgate_blocked_total " + string(rune(stats.Blocked)) + "\n"))
+	w.Write([]byte("aegisgate_blocked_total " + strconv.FormatInt(int64(stats.Blocked), 10) + "\n"))
 
 	w.Write([]byte("# HELP aegisgate_violations_total Total violations\n"))
 	w.Write([]byte("# TYPE aegisgate_violations_total counter\n"))
-	w.Write([]byte("aegisgate_violations_total " + string(rune(stats.Violations)) + "\n"))
+	w.Write([]byte("aegisgate_violations_total " + strconv.FormatInt(int64(stats.Violations), 10) + "\n"))
 
 	w.Write([]byte("# HELP aegisgate_errors_total Total errors\n"))
 	w.Write([]byte("# TYPE aegisgate_errors_total counter\n"))
-	w.Write([]byte("aegisgate_errors_total " + string(rune(stats.Errors)) + "\n"))
+	w.Write([]byte("aegisgate_errors_total " + strconv.FormatInt(int64(stats.Errors), 10) + "\n"))
 }
 
 // GetCollector returns the underlying collector

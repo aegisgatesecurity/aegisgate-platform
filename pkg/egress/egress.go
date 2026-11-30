@@ -381,17 +381,34 @@ func isRawIP(host string) bool {
 }
 
 // findLargeBase64 searches content for base64-encoded blobs longer than maxLen.
+// isValidBase64Any reports whether blob decodes under any of the common
+// base64 alphabets (std / URL-safe / raw variants, padded or not).
+// P0 fix (audit 2026-11-29): previously StdEncoding-only.
+func isValidBase64Any(blob string) bool {
+	for _, enc := range []*base64.Encoding{
+		base64.StdEncoding, base64.URLEncoding,
+		base64.RawStdEncoding, base64.RawURLEncoding,
+	} {
+		if _, err := enc.DecodeString(blob); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
 func findLargeBase64(content string, maxLen int) string {
 	// Look for sequences of base64 chars (A-Z, a-z, 0-9, +, /, =) longer than maxLen
 	var current strings.Builder
 	for _, c := range content {
-		if (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '/' || c == '=' {
+		if (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '/' || c == '=' || c == '-' || c == '_' {
 			current.WriteRune(c)
 		} else {
 			if current.Len() > maxLen {
 				blob := current.String()
-				// Verify it's valid base64
-				if _, err := base64.StdEncoding.DecodeString(blob); err == nil {
+				// Verify it's valid base64 — accept ALL common alphabets.
+				// P0 fix (audit 2026-11-29): StdEncoding-only validation
+				// let URL-safe (-/_) and unpadded exfil through untouched.
+				if isValidBase64Any(blob) {
 					return blob
 				}
 			}
@@ -400,7 +417,7 @@ func findLargeBase64(content string, maxLen int) string {
 	}
 	if current.Len() > maxLen {
 		blob := current.String()
-		if _, err := base64.StdEncoding.DecodeString(blob); err == nil {
+		if isValidBase64Any(blob) {
 			return blob
 		}
 	}

@@ -55,7 +55,16 @@ type AttestationConfig struct {
 type Attestation struct {
 	config *AttestationConfig
 	cache  *AttestationCache
+	// ocsp, when set, provides OCSP status lookups for
+	// checkRevocation (P0 fix, audit 2026-11-29).
+	ocsp *OCSPManager
+	// lastIssuer is the issuer of the most recently attested
+	// certificate, used for OCSP lookups.
+	lastIssuer *x509.Certificate
 }
+
+// SetOCSPManager wires an OCSP manager for revocation checking.
+func (a *Attestation) SetOCSPManager(om *OCSPManager) { a.ocsp = om }
 
 // AttestationCache provides caching for attestation results
 type AttestationCache struct {
@@ -72,8 +81,12 @@ type AttestationCache struct {
 func NewAttestation(config *AttestationConfig) (*Attestation, error) {
 	if config == nil {
 		config = &AttestationConfig{
-			RequireCRL:       true,
-			RequireOCSP:      true,
+			// P0 fix (audit 2026-11-29): these defaulted to TRUE while
+			// checkRevocation passed unconditionally — a fake control.
+			// Defaults are now FALSE (honest: not enforced); operators
+			// who REQUIRE checks get fail-closed behavior.
+			RequireCRL:       false,
+			RequireOCSP:      false,
 			CRLCheckTimeout:  5 * time.Second,
 			OCSPCheckTimeout: 5 * time.Second,
 			VerifyChain:      true,
@@ -205,11 +218,30 @@ func (a *Attestation) checkRevocation(cert *x509.Certificate) (bool, string, err
 			break
 		}
 	}
+	// P0 fix (audit 2026-11-29): previously RequireCRL/RequireOCSP were
+	// satisfied by debug logs and an unconditional pass — a fake control.
+	// Explicitly REQUIRED checks that cannot actually run now FAIL CLOSED.
 	if a.config.RequireCRL {
-		slog.Debug("CRL checking not yet implemented")
+		return false, "CRL checking required but not implemented (fail closed)", nil
 	}
 	if a.config.RequireOCSP {
-		slog.Debug("OCSP checking not yet implemented")
+		if a.ocsp == nil {
+			return false, "OCSP checking required but no OCSP manager wired (fail closed)", nil
+		}
+		issuer := a.lastIssuer
+		if issuer == nil {
+			return false, "OCSP checking required but issuer certificate unavailable (fail closed)", nil
+		}
+		status, err := a.ocsp.CheckCertificateStatus(cert, issuer)
+		if err != nil {
+			return false, "OCSP check failed: " + err.Error(), nil
+		}
+		if status == OCSPStatusRevoked {
+			return false, "certificate revoked per OCSP", nil
+		}
+		if status != OCSPStatusGood {
+			return false, "OCSP status not good (fail closed)", nil
+		}
 	}
 	return true, "revocation check passed", nil
 }

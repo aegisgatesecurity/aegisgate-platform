@@ -184,7 +184,9 @@ func (es *EmbeddedServer) SetGuardrails(guardrails *GuardrailMiddleware, respons
 					"session_id", sessionID,
 					"error", err,
 				)
-				return resp // fail-open on scanner error
+				// P0 fix (audit 2026-11-29): was fail-open. Fail CLOSED —
+				// a scanner that cannot run cannot clear content.
+				return mcpBlockedPromptResult(req.ID, "Response guard unavailable (fail closed)")
 			}
 
 			if !allowed {
@@ -422,7 +424,8 @@ func guardResourceResponse(
 				"content_index", i,
 				"error", err,
 			)
-			return resp // fail-open on scanner error
+			// P0 fix (audit 2026-11-29): was fail-open. Fail CLOSED.
+			return mcpBlockedResourceResult(req.ID, "Response guard unavailable (fail closed)")
 		}
 
 		if !allowed {

@@ -160,13 +160,31 @@ WHERE category LIKE 'pii_%'
 
 ### Evidence Export
 
-For audits, export from Platform:
+For audits, Platform provides the evidence-manifest API and the PDF
+report writer. (Corrected 2026-11-30, audit batch E: this section
+previously documented a nonexistent `report compliance` verb — the CLI
+supports `report pdf`; framework evidence lives behind the
+compliance-evidence API, Professional+ tier.)
+
+1. Build a signed evidence manifest from the audit ring:
 ```bash
-aegisgate-platform report compliance \
-  --framework HIPAA \
-  --period 2026-01-01:2026-12-31 \
-  --format pdf \
-  --output hipaa-evidence-2026.pdf
+curl -s -X POST -H "Authorization: Token $AEGISGATE_API_TOKEN" \
+  https://localhost:8080/api/v1/compliance/evidence
+```
+
+2. List and fetch stored manifests:
+```bash
+curl -s -H "Authorization: Token $AEGISGATE_API_TOKEN" \
+  https://localhost:8080/api/v1/compliance/evidence          # list
+curl -s -H "Authorization: Token $AEGISGATE_API_TOKEN" \
+  https://localhost:8080/api/v1/compliance/evidence/:id       # fetch
+```
+
+3. Render the audit PDF report with the CLI writer:
+```bash
+aegisgate-platform report pdf \
+  --title "HIPAA evidence" \
+  --data-file manifest.json
 ```
 
 ---

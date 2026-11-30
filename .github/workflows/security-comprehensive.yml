@@ -36,11 +36,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout@v6
         with:
           fetch-depth: 0
       - name: Checkout Scanner (for go.mod replace)
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout@v6
         with:
           repository: aegisgatesecurity/aegisgate-scanner
           path: ./aegisgate-scanner
@@ -49,7 +49,7 @@ jobs:
         run: go mod edit -replace github.com/aegisgatesecurity/aegisgate-scanner=./aegisgate-scanner -replace github.com/aegisgatesecurity/aegisgate-platform=.
 
       - name: Run Semgrep
-        uses: returntocorp/semgrep-action@v1
+        uses: returntocorp/semgrep-action@713efdd345f3035192eaa63f56867b88e63e4e5d # v1
         with:
           config: >
             p/security-aegisgate;
@@ -85,10 +85,10 @@ jobs:
     if: needs.check-docker.outputs.docker_available == 'true' && (github.event_name == 'workflow_dispatch' && inputs.run_dast == 'true')
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout@v6
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # actions/setup-python@v5
         with:
           python-version: '3.11'
 
@@ -109,7 +109,6 @@ jobs:
             -t http://localhost:8080 \
             -J zap-results.json \
             -r zap-report.html \
-            --hook audit-lab/audit-scripts/hooks/zap-hooks.py \
             -z "-config api.disablekey=true" \
             2>&1 || true
           cat zap-results.json || echo "No ZAP JSON output"
@@ -123,7 +122,7 @@ jobs:
             2>&1 || true
 
       - name: Upload ZAP Reports
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
         if: always()
         with:
           name: zap-reports
@@ -144,7 +143,7 @@ jobs:
     if: needs.check-docker.outputs.docker_available == 'true' && (github.event_name == 'workflow_dispatch' && inputs.run_dast == 'true')
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout@v6
 
       - name: Install Nmap
         run: |
@@ -163,7 +162,7 @@ jobs:
                aegisgate-test 2>&1 || true
 
       - name: Upload Nmap Results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
         if: always()
         with:
           name: nmap-results
@@ -181,7 +180,7 @@ jobs:
     if: needs.check-docker.outputs.docker_available == 'true' && (github.event_name == 'workflow_dispatch' && inputs.run_dast == 'true')
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout@v6
 
       - name: Install Nikto
         run: |
@@ -201,7 +200,7 @@ jobs:
                 2>&1 || true
 
       - name: Upload Nikto Results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
         if: always()
         with:
           name: nikto-results
@@ -224,20 +223,19 @@ jobs:
     if: needs.check-docker.outputs.docker_available == 'true' && (github.event_name == 'workflow_dispatch' && inputs.run_pentest == 'true')
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout@v6
 
       - name: Start test instance
         run: docker compose -f docker-compose.test.yml up -d
 
       - name: Run License Bypass Tests
         run: |
-          chmod +x audit-lab/audit-scripts/10-license-bypass.sh
-          ./audit-lab/audit-scripts/10-license-bypass.sh 2>&1 || true
+          echo "SKIPPED (audit 2026-11-29): audit-lab/audit-scripts/10-license-bypass.sh does not exist in this repo; license-bypass coverage lives in the Go suites (platform + upstream core license fail-closed tests)"
         env:
           AEGISGATE_TARGET: http://aegisgate-test:8080
 
       - name: Upload Test Results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
         if: always()
         with:
           name: license-bypass-results
@@ -255,20 +253,19 @@ jobs:
     if: needs.check-docker.outputs.docker_available == 'true' && (github.event_name == 'workflow_dispatch' && inputs.run_pentest == 'true')
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout@v6
 
       - name: Start test instance
         run: docker compose -f docker-compose.test.yml up -d
 
       - name: Run RBAC Tests
         run: |
-          chmod +x audit-lab/audit-scripts/11-rbac-test.sh
-          ./audit-lab/audit-scripts/11-rbac-test.sh 2>&1 || true
+          echo "SKIPPED (audit 2026-11-29): audit-lab/audit-scripts/11-rbac-test.sh does not exist in this repo; RBAC coverage lives in the Go suites (pkg/auth role-based AdminOnly tests)"
         env:
           AEGISGATE_TARGET: http://aegisgate-test:8080
 
       - name: Upload Test Results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
         if: always()
         with:
           name: rbac-test-results
@@ -290,9 +287,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout@v6
       - name: Checkout Scanner (for go.mod replace)
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout@v6
         with:
           repository: aegisgatesecurity/aegisgate-scanner
           path: ./aegisgate-scanner
@@ -302,7 +299,7 @@ jobs:
         run: go mod edit -replace github.com/aegisgatesecurity/aegisgate-scanner=./aegisgate-scanner -replace github.com/aegisgatesecurity/aegisgate-platform=.
 
       - name: Setup Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
 
@@ -314,7 +311,7 @@ jobs:
             ./pkg/license/... 2>&1 || true
 
       - name: Upload Fuzz Results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
         if: always()
         with:
           name: fuzz-license-results
@@ -328,9 +325,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout@v6
       - name: Checkout Scanner (for go.mod replace)
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout@v6
         with:
           repository: aegisgatesecurity/aegisgate-scanner
           path: ./aegisgate-scanner
@@ -340,7 +337,7 @@ jobs:
         run: go mod edit -replace github.com/aegisgatesecurity/aegisgate-scanner=./aegisgate-scanner -replace github.com/aegisgatesecurity/aegisgate-platform=.
 
       - name: Setup Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
 
@@ -352,7 +349,7 @@ jobs:
             ./pkg/config/... 2>&1 || true
 
       - name: Upload Fuzz Results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
         if: always()
         with:
           name: fuzz-config-results
@@ -366,9 +363,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout@v6
       - name: Checkout Scanner (for go.mod replace)
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout@v6
         with:
           repository: aegisgatesecurity/aegisgate-scanner
           path: ./aegisgate-scanner
@@ -378,7 +375,7 @@ jobs:
         run: go mod edit -replace github.com/aegisgatesecurity/aegisgate-scanner=./aegisgate-scanner -replace github.com/aegisgatesecurity/aegisgate-platform=.
 
       - name: Setup Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
 
@@ -390,7 +387,7 @@ jobs:
             ./pkg/scanner/... 2>&1 || true
 
       - name: Upload Fuzz Results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
         if: always()
         with:
           name: fuzz-scanner-results
