@@ -331,6 +331,16 @@ func bootstrapIOCs(store *ioc.Store, bundlePath string) error {
 			Count:       att.Count,
 			Source:      "bootstrap",
 		}
+		// Infrastructure IOCs (ARTEX bundle): carry the indicator value
+		// (IP/domain) through into the store's Pattern field.
+		if att.Value != "" {
+			newIOC.Pattern = att.Value
+		}
+		// Infrastructure IOCs (ARTEX bundle): carry the indicator value
+		// (IP/domain) through into the store's Pattern field.
+		if att.Value != "" {
+			newIOC.Pattern = att.Value
+		}
 		if _, err := store.Observe(newIOC); err != nil {
 			// Log and continue — one bad IOC shouldn't abort the bootstrap.
 			log.Printf("IOC bootstrap: skip attestation %s: %v", att.Fingerprint[:16], err)

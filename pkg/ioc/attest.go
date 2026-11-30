@@ -154,7 +154,11 @@ type IOCAttestation struct {
 	// Signature is the ECDSA P-256 signature over the canonicalized
 	// JSON of the attestation MINUS this field.
 	Signature SignatureEnvelope `json:"signature"`
+	// Value carries the indicator value for infrastructure IOCs
+	// (IP / domain; empty for detection fingerprints).
+	Value string `json:"value,omitempty"`
 }
+
 
 // AttestationPayload returns the JSON bytes that the signature
 // covers. This is the canonicalized JSON of the attestation with

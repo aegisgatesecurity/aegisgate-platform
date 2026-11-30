@@ -1686,6 +1686,26 @@ func main() {
 		egressChecker := egress.NewEgressChecker(egress.DefaultPolicy())
 		mcpGuardrails.SetEgressChecker(egressChecker)
 
+		// ARTEX infrastructure IOCs (founder-approved 2026-11-30): feed
+		// ingested infrastructure indicators (infrastructure_ip /
+		// infrastructure_domain) into the egress checker's dynamic
+		// deny list. Monitor-tier: matches are recorded as findings.
+		if iocW != nil && iocW.Store != nil {
+			var infraIPs, infraDomains []string
+			for _, ind := range iocW.Store.Snapshot() {
+				switch ind.Type {
+				case ioc.IOCTypeInfrastructureIP:
+					infraIPs = append(infraIPs, ind.Pattern)
+				case ioc.IOCTypeInfrastructureDomain:
+					infraDomains = append(infraDomains, ind.Pattern)
+				}
+			}
+			if n := len(infraIPs) + len(infraDomains); n > 0 {
+				egressChecker.RegisterDynamicDeny(infraIPs, infraDomains)
+				log.Printf("ARTEX infrastructure IOCs: %d indicators loaded into egress dynamic deny list (monitor-tier)", n)
+			}
+		}
+
 		log.Printf("Tool boundary scanner active (Guard 7+8): canary registry=%d tokens", canaryRegistry.Count())
 		log.Printf("Egress destination policy active (Guard 9): %d deny-list entries", len(egress.DefaultDenyList))
 
