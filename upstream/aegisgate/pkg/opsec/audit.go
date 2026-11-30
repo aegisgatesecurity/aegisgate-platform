@@ -7,6 +7,7 @@
 package opsec
 
 import (
+	"log/slog"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
@@ -743,9 +744,17 @@ func (cal *ComplianceAuditLog) LogComplianceEvent(
 	cal.LogAudit(entry)
 
 	// Persist to storage if available
+	// P1 fix (audit 2026-11-30): storage-write failures were swallowed
+	// with fmt.Printf and a nil return — a compliance-audit entry that
+	// failed to persist was reported as logged. The error now propagates;
+	// callers that log to the file backend first still have the entry
+	// on disk via Write (which returned nil above).
 	if cal.storage != nil {
 		if err := cal.storage.Write(ctx, entry); err != nil {
-			fmt.Printf("Failed to persist audit entry: %v\n", err)
+			slog.Error("compliance audit persistence failed",
+				"event_type", entry.EventType,
+				"error", err)
+			return fmt.Errorf("persist audit entry: %w", err)
 		}
 	}
 

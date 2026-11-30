@@ -480,7 +480,12 @@ func (m *Middleware) handleJWT(w http.ResponseWriter, r *http.Request, tokenStri
 	})
 
 	if err != nil || !token.Valid {
-		m.unauthorized(w, "invalid or expired token")
+		// P1 fix (audit 2026-11-30): the shipped platform SDK sends
+		// "Authorization: Bearer <API-token>"; this path previously
+		// hard-failed on JWT parse, so every SDK call was 401
+		// (SDK auth-dead). Fall through to the API-token validator —
+		// fail-closed is preserved (an invalid token on BOTH paths 401s).
+		m.handleAPIToken(w, r, string(tokenBytes), next)
 		return
 	}
 

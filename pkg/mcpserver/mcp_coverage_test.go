@@ -124,8 +124,8 @@ func TestNewMCPEmbeddedServer_NilConfig(t *testing.T) {
 	}
 
 	// Should use default config
-	if server.config.Address != ":8081" {
-		t.Errorf("expected default address :8081, got %s", server.config.Address)
+	if server.config.Address != "127.0.0.1:8081" {
+		t.Errorf("expected default address 127.0.0.1:8081, got %s", server.config.Address)
 	}
 }
 

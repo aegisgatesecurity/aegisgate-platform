@@ -28,8 +28,8 @@ func TestDefaultConfig(t *testing.T) {
 		t.Fatal("DefaultConfig() returned nil")
 	}
 
-	if cfg.Address != ":8081" {
-		t.Errorf("expected Address ':8081', got %q", cfg.Address)
+	if cfg.Address != "127.0.0.1:8081" {
+		t.Errorf("expected Address '127.0.0.1:8081' (P1 loopback default), got %q", cfg.Address)
 	}
 	if cfg.ReadTimeout != 30*time.Second {
 		t.Errorf("expected ReadTimeout 30s, got %v", cfg.ReadTimeout)
@@ -78,8 +78,8 @@ func TestNewEmbeddedServer_WithNilConfig(t *testing.T) {
 		t.Fatal("server.config is nil")
 	}
 
-	if cfg.Address != ":8081" {
-		t.Errorf("expected default address ':8081', got %q", cfg.Address)
+	if cfg.Address != "127.0.0.1:8081" {
+		t.Errorf("expected default address '127.0.0.1:8081' (P1 loopback default), got %q", cfg.Address)
 	}
 	if cfg.ReadTimeout != 30*time.Second {
 		t.Errorf("expected default read timeout 30s, got %v", cfg.ReadTimeout)

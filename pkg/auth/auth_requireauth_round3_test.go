@@ -257,13 +257,27 @@ func TestRequireAuth_WithAPIWrongScheme(t *testing.T) {
 	m := NewMiddleware(cfg)
 
 	req := httptest.NewRequest("GET", "/", nil)
+	// P1 fix (audit 2026-11-30): Bearer-held API tokens are now VALID
+	// (the shipped SDK sends them; JWT-parse failure falls through to
+	// the API-token validator). The scheme check is superseded — an
+	// INVALID token on either path still 401s (fail-closed preserved).
 	req.Header.Set("Authorization", "Bearer my-api-key-123")
 	rr := httptest.NewRecorder()
 	m.RequireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})).ServeHTTP(rr, req)
-	if rr.Code == http.StatusOK {
-		t.Errorf("expected non-200 for API token with Bearer scheme, got %d", rr.Code)
+	if rr.Code != http.StatusOK {
+		t.Errorf("Bearer-held valid API token must authenticate via fallthrough; got %d", rr.Code)
+	}
+
+	req2 := httptest.NewRequest("GET", "/", nil)
+	req2.Header.Set("Authorization", "Bearer not-the-token")
+	rr2 := httptest.NewRecorder()
+	m.RequireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})).ServeHTTP(rr2, req2)
+	if rr2.Code == http.StatusOK {
+		t.Errorf("invalid token on both paths must be denied; got %d", rr2.Code)
 	}
 }
 
