@@ -9,6 +9,8 @@
 package auth
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"context"
 	"crypto/subtle"
 	"encoding/base64"
@@ -69,9 +71,24 @@ type ScopedToken struct {
 }
 
 // Config holds authentication configuration
+// generateRandomSecret returns a 256-bit random hex secret.
+// P0 fix (audit 2026-11-29): replaces shipped default credentials.
+func generateRandomSecret() string {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		// rand.Read practically never fails on Linux; if it does, fail
+		// loudly rather than serve a weak secret.
+		panic("auth: crypto/rand unavailable: " + err.Error())
+	}
+	return hex.EncodeToString(b)
+}
+
 type Config struct {
 	JWTSigningKey    []byte
 	APIAuthToken     string
+	// generatedDefaults is true when Config came from DefaultConfig()
+	// with per-process generated secrets (P0 fix 2026-11-29).
+	generatedDefaults bool
 	TokenExpiryHours int
 	RequireAuth      bool
 
@@ -93,8 +110,16 @@ func DefaultSSOConfig() *sso.SSOConfig {
 // DefaultConfig returns development-safe config (RequireAuth=false)
 func DefaultConfig() *Config {
 	return &Config{
-		JWTSigningKey:    []byte("dev-key-change-in-production"),
-		APIAuthToken:     "dev-token-change-in-production",
+		// P0 fix (audit 2026-11-29): previously the defaults were the
+		// repo-public literals dev-key/dev-token-change-in-production —
+		// a stock install shipped guessable admin credentials. Defaults
+		// are now generated per-process (crypto/rand); operators set
+		// JWT_SIGNING_KEY / API_AUTH_TOKEN env vars or config for real
+		// deployments. The first-run generated token is printed once at
+		// startup by the caller.
+		JWTSigningKey:    []byte(generateRandomSecret()),
+		APIAuthToken:     generateRandomSecret(),
+		generatedDefaults: true,
 		TokenExpiryHours: 24,
 		RequireAuth:      true, // Security-first: auth enabled by default
 	}
@@ -109,6 +134,19 @@ func (c *Config) IsUsingDefaultKeys() bool {
 
 // ValidateProduction checks if the config is safe for production use.
 // Returns an error if default keys are being used in a production environment.
+// UsingGeneratedDefaults reports whether the credentials were generated
+// per-process at startup (P0 fix 2026-11-29).
+func (c *Config) UsingGeneratedDefaults() bool { return c.generatedDefaults }
+
+// FirstRunToken returns the API token only when it was generated at
+// startup (for the one-time first-run log line); empty otherwise.
+func (c *Config) FirstRunToken() string {
+	if c.generatedDefaults {
+		return c.APIAuthToken
+	}
+	return ""
+}
+
 func (c *Config) ValidateProduction() error {
 	env := strings.ToLower(os.Getenv("AEGISGATE_ENV"))
 	if env == "production" || env == "prod" {

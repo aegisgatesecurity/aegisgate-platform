@@ -411,6 +411,12 @@ func main() {
 		}
 	}
 
+	// P0 fix (audit 2026-11-29): RequireTier/RequireFeature existed but were
+	// mounted on ZERO routes — paid tiers were enforced by the honor system.
+	// The middleware is now constructed once and mounted on the
+	// unambiguous paid-tier routes below (feature mapping per pkg/tier).
+	licenseMw := license.NewLicenseMiddleware(licenseMgr)
+
 	// Resolve license key: flag > env var > empty (Community)
 	resolvedLicenseKey := *licenseKey
 	if resolvedLicenseKey == "" {
@@ -1706,8 +1712,23 @@ func main() {
 
 	// SECURITY: Refuse to start in production with insecure default keys.
 	// This prevents accidental deployment with the dev/test signing keys.
+	// P0 fix (audit 2026-11-29): the guard previously keyed ONLY off the
+	// AEGISGATE_ENV env var — a stock install running the DEFAULT
+	// --mode=production without that env var never triggered it. Key it
+	// off the same normalized --mode the TLS check uses, keeping the env
+	// var as an additional trigger.
 	if err := authConfig.ValidateProduction(); err != nil {
 		log.Fatalf("🚨 SECURITY: %v", err)
+	}
+	if normalizedMode == "production" {
+		if err := authConfig.ValidateProduction(); err != nil {
+			log.Fatalf("🚨 SECURITY (mode=production): %v", err)
+		}
+	}
+	if authConfig.UsingGeneratedDefaults() {
+		log.Printf("⚠️  AUTH: per-process credentials were generated at startup. "+
+			"Set JWT_SIGNING_KEY and API_AUTH_TOKEN env vars (or config) for a stable deployment. "+
+			"First-run API token: %s", authConfig.FirstRunToken())
 	}
 
 	// SECURITY: Refuse to start in production mode with TLS disabled.
@@ -1877,7 +1898,7 @@ func main() {
 	}
 	// Cluster health endpoint — requires auth to prevent unauthenticated
 	// disclosure of node topology, hostname, and version information.
-	dashMux.HandleFunc("/api/v1/cluster/health", authMiddleware.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
+	dashMux.HandleFunc("/api/v1/cluster/health", licenseMw.RequireFeature(tier.FeatureClustering)(func(w http.ResponseWriter, r *http.Request) {
 		cluster.ClusterHealthHandler(clusterNode, clusterMode, nil, nil).ServeHTTP(w, r)
 	}))
 
@@ -1990,7 +2011,7 @@ func main() {
 	if evErr != nil {
 		log.Printf("[EVIDENCE] Failed to initialize evidence API: %v", evErr)
 	} else {
-		dashMux.Handle("/api/v1/compliance/evidence", authMiddleware.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
+		dashMux.Handle("/api/v1/compliance/evidence", licenseMw.RequireFeature(tier.FeatureEvidence)(func(w http.ResponseWriter, r *http.Request) {
 			evidenceHandler.ServeHTTP(w, r)
 		}))
 		// Well-known public key handler. Mounted on the dashboard
@@ -2896,7 +2917,7 @@ func main() {
 
 	// SIEM status endpoint — shows dispatcher stats and platform config.
 	// Requires authentication (dashboard mux, not proxy mux).
-	dashMux.HandleFunc("/api/v1/siem/status", authMiddleware.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
+	dashMux.HandleFunc("/api/v1/siem/status", licenseMw.RequireFeature(tier.FeatureSIEM)(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		siemStatus := map[string]interface{}{
 			"enabled": siemEnabledFlag,
@@ -3089,7 +3110,7 @@ func main() {
 		tenantHandler = tenantMgr.Handler()
 	}
 
-	dashMux.Handle("/api/v1/tenants", authMiddleware.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
+	dashMux.Handle("/api/v1/tenants", licenseMw.RequireFeature(tier.FeatureMultiTenant)(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			permissions := auth.GetPermissions(r.Context())
 			required := rbac.Permission{Resource: rbac.ResourceUser, Action: rbac.ActionManage}
@@ -3109,7 +3130,7 @@ func main() {
 		}
 		tenantHandler.ServeHTTP(w, r)
 	}))
-	dashMux.Handle("/api/v1/tenants/", authMiddleware.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
+	dashMux.Handle("/api/v1/tenants/", licenseMw.RequireFeature(tier.FeatureMultiTenant)(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			permissions := auth.GetPermissions(r.Context())
 			required := rbac.Permission{Resource: rbac.ResourceUser, Action: rbac.ActionManage}

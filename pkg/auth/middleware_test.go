@@ -23,11 +23,16 @@ func TestDefaultConfig(t *testing.T) {
 	if cfg.TokenExpiryHours != 24 {
 		t.Errorf("TokenExpiryHours expected 24, got %d", cfg.TokenExpiryHours)
 	}
-	if string(cfg.JWTSigningKey) != "dev-key-change-in-production" {
-		t.Error("JWTSigningKey mismatch")
+	// P0 fix (2026-11-29): defaults are generated per-process, never the
+	// repo-public literals.
+	if string(cfg.JWTSigningKey) == "dev-key-change-in-production" || len(cfg.JWTSigningKey) < 32 {
+		t.Error("JWTSigningKey must be a generated 256-bit secret")
 	}
-	if cfg.APIAuthToken != "dev-token-change-in-production" {
-		t.Error("APIAuthToken mismatch")
+	if cfg.APIAuthToken == "dev-token-change-in-production" || len(cfg.APIAuthToken) < 32 {
+		t.Error("APIAuthToken must be a generated 256-bit secret")
+	}
+	if !cfg.generatedDefaults {
+		t.Error("generatedDefaults flag not set")
 	}
 }
 
@@ -56,8 +61,8 @@ func TestConfigFromEnv(t *testing.T) {
 			envJWT:      "",
 			envAPI:      "",
 			wantRequire: true, // Security-first: auth required by default
-			wantJWT:     "dev-key-change-in-production",
-			wantAPI:     "dev-token-change-in-production",
+			wantJWT:     "", // "" = generated per-process (P0 fix 2026-11-29)
+			wantAPI:     "",
 		},
 		{
 			name:        "development mode (REQUIRE_AUTH=false)",
@@ -65,8 +70,8 @@ func TestConfigFromEnv(t *testing.T) {
 			envJWT:      "",
 			envAPI:      "",
 			wantRequire: false, // Explicit opt-out
-			wantJWT:     "dev-key-change-in-production",
-			wantAPI:     "dev-token-change-in-production",
+			wantJWT:     "", // "" = generated per-process (P0 fix 2026-11-29)
+			wantAPI:     "",
 		},
 		{
 			name:        "production mode - uppercase TRUE",
@@ -101,10 +106,20 @@ func TestConfigFromEnv(t *testing.T) {
 			if cfg.RequireAuth != tt.wantRequire {
 				t.Errorf("RequireAuth: got %v, want %v", cfg.RequireAuth, tt.wantRequire)
 			}
-			if string(cfg.JWTSigningKey) != tt.wantJWT {
+			if tt.wantJWT == "" {
+				// "" = generated per-process: must be non-empty, 256-bit,
+				// and NOT the repo-public literal.
+				if len(cfg.JWTSigningKey) < 32 || string(cfg.JWTSigningKey) == "dev-key-change-in-production" {
+					t.Errorf("JWTSigningKey: expected generated secret, got %q", string(cfg.JWTSigningKey))
+				}
+			} else if string(cfg.JWTSigningKey) != tt.wantJWT {
 				t.Errorf("JWTSigningKey: got %q, want %q", string(cfg.JWTSigningKey), tt.wantJWT)
 			}
-			if cfg.APIAuthToken != tt.wantAPI {
+			if tt.wantAPI == "" {
+				if len(cfg.APIAuthToken) < 32 || cfg.APIAuthToken == "dev-token-change-in-production" {
+					t.Errorf("APIAuthToken: expected generated secret, got %q", cfg.APIAuthToken)
+				}
+			} else if cfg.APIAuthToken != tt.wantAPI {
 				t.Errorf("APIAuthToken: got %q, want %q", cfg.APIAuthToken, tt.wantAPI)
 			}
 
