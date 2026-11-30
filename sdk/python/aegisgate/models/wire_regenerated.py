@@ -367,3 +367,19 @@ class Incident:
             resolved_at=data.get("resolved_at", ""),
             closed_at=data.get("closed_at", ""),
         )
+
+
+@dataclass
+class AIBOMResult:
+    """AIBOM endpoint responses. The server's generate endpoint returns
+    a CycloneDX SBOM document and verify returns a verify envelope;
+    until per-endpoint models are authored, the raw wire payload is
+    preserved losslessly (P2 import fix, 2026-11-30)."""
+    raw: Dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "AIBOMResult":
+        return cls(raw=data)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return self.raw
