@@ -10,10 +10,14 @@ import (
 
 // TestPhase1bIsUsingDefaultKeys checks both default and custom key states.
 func TestPhase1bIsUsingDefaultKeys(t *testing.T) {
-	// Default config should have default keys
+	// P0 fix (2026-11-29): DefaultConfig now GENERATES per-process secrets
+	// (generatedDefaults=true) instead of shipping repo-public literals.
 	cfg := DefaultConfig()
-	if !cfg.IsUsingDefaultKeys() {
-		t.Fatal("expected default config to use default keys")
+	if cfg.IsUsingDefaultKeys() {
+		t.Fatal("expected default config to use generated keys, not the repo-public literals")
+	}
+	if len(cfg.JWTSigningKey) < 32 || len(cfg.APIAuthToken) < 32 {
+		t.Fatal("expected generated 256-bit secrets")
 	}
 
 	// Custom keys should not be default
@@ -23,18 +27,12 @@ func TestPhase1bIsUsingDefaultKeys(t *testing.T) {
 		t.Fatal("expected custom config to not use default keys")
 	}
 
-	// Only JWT default
+	// Hardcoded literals reintroduced by a regression must still be flagged.
 	cfg2 := DefaultConfig()
-	cfg2.APIAuthToken = "custom"
+	cfg2.JWTSigningKey = []byte("dev-key-change-in-production")
+	cfg2.APIAuthToken = "dev-token-change-in-production"
 	if !cfg2.IsUsingDefaultKeys() {
-		t.Fatal("expected IsUsingDefaultKeys=true when only JWT is default")
-	}
-
-	// Only API token default
-	cfg3 := DefaultConfig()
-	cfg3.JWTSigningKey = []byte("custom-key")
-	if !cfg3.IsUsingDefaultKeys() {
-		t.Fatal("expected IsUsingDefaultKeys=true when only API token is default")
+		t.Fatal("expected IsUsingDefaultKeys=true when the repo-public literals are present (regression tripwire)")
 	}
 }
 
@@ -43,10 +41,17 @@ func TestPhase1bValidateProduction_DefaultKeys(t *testing.T) {
 	os.Setenv("AEGISGATE_ENV", "production")
 	defer os.Unsetenv("AEGISGATE_ENV")
 
+	// DefaultConfig secrets are generated and safe; the literal keys must
+	// still be rejected if a regression reintroduces them.
 	cfg := DefaultConfig()
+	cfg.JWTSigningKey = []byte("dev-key-change-in-production")
+	cfg.APIAuthToken = "dev-token-change-in-production"
 	err := cfg.ValidateProduction()
 	if err == nil {
-		t.Fatal("expected error for default keys in production")
+		t.Fatal("expected error for repo-public literal keys in production")
+	}
+	if cfg2 := DefaultConfig(); cfg2.ValidateProduction() != nil {
+		t.Fatal("generated per-process secrets must pass production validation")
 	}
 }
 
@@ -102,9 +107,10 @@ func TestPhase1bValidateProduction_ProdEnv(t *testing.T) {
 	defer os.Unsetenv("AEGISGATE_ENV")
 
 	cfg := DefaultConfig()
+	cfg.JWTSigningKey = []byte("dev-key-change-in-production")
 	err := cfg.ValidateProduction()
 	if err == nil {
-		t.Fatal("expected error for default keys in prod env")
+		t.Fatal("expected error for repo-public literal keys in prod env")
 	}
 }
 
