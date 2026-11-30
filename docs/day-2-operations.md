@@ -41,13 +41,13 @@ Key metrics to monitor:
 
 | Metric | Type | Description |
 |--------|------|-------------|
-| `aegisgate_requests_total` | Counter | Total requests processed |
-| `aegisgate_requests_blocked_total` | Counter | Requests blocked by detection |
-| `aegisgate_requests_allowed_total` | Counter | Requests allowed through |
+| `aegisgate_http_requests_total` | Counter | Total requests processed |
+| `aegisgate_security_blocks_total` | Counter | Requests blocked by detection |
+| `aegisgate_audit_events_total` | Counter | Audit events recorded |
 | `aegisgate_detection_latency_seconds` | Histogram | Time spent scanning |
 | `aegisgate_proxy_latency_seconds` | Histogram | End-to-end proxy latency |
-| `aegisgate_compliance_checks_total` | Counter | Compliance checks executed |
-| `aegisgate_compliance_failures_total` | Counter | Compliance checks that failed |
+| `aegisgate_security_scans_total` | Counter | Security scans executed |
+| `aegisgate_rate_limit_hits_total` | Counter | Requests rejected by rate limiting |
 | `aegisgate_siem_events_forwarded_total` | Counter | Events sent to SIEM |
 | `aegisgate_siem_events_dropped_total` | Counter | Events dropped by SIEM |
 
@@ -65,11 +65,12 @@ Import the AegisGate dashboard template for visualization of:
 #### Generate a Compliance Report
 
 ```bash
-# Generate a HIPAA compliance report
-./aegisgate-platform report --framework hipaa --format json --output hipaa-report.json
+# Generate a PDF report from collected data
+./aegisgate-platform report pdf --title=... --data-file=...
 
-# Generate SOC 2 evidence package
-./aegisgate-platform soc2-audit --period "2026-01-01:2026-06-30"
+# SOC 2 audit package (real subcommand: audit-soc2)
+./aegisgate-platform audit-soc2 generate --org my-org --auditor my-auditor
+./aegisgate-platform audit-soc2 evidence --org my-org --start 2026-01-01 --end 2026-06-30
 ```
 
 #### Scheduled Compliance Scans
@@ -77,11 +78,13 @@ Import the AegisGate dashboard template for visualization of:
 Compliance checks run continuously as part of the scanning pipeline. To export results:
 
 ```bash
-# Export all framework statuses as JSON
-curl http://localhost:8443/api/v1/compliance/status | jq .
+# Export all framework statuses as JSON (real routes)
+curl http://localhost:8443/api/v1/compliance | jq .
+curl http://localhost:8443/api/v1/compliance/live | jq .
 
-# Export a specific framework's evidence
-curl http://localhost:8443/api/v1/compliance/hipaa/evidence | jq .
+# Collect / verify evidence packages
+curl -X POST http://localhost:8443/api/v1/compliance/evidence/collect | jq .
+curl -X POST http://localhost:8443/api/v1/compliance/evidence/verify | jq .
 ```
 
 #### Evidence Packages
@@ -134,14 +137,11 @@ The validator checks:
 - Persistence backend validity
 - A2A configuration consistency
 
-#### Hot Reload (SIGHUP)
+#### Hot Reload
 
-Some configuration changes can be applied without restart:
-
-```bash
-# Send SIGHUP to reload capabilities and certain config values
-kill -HUP $(pgrep aegisgate-platform)
-```
+Not currently supported — AegisGate handles SIGINT/SIGTERM for graceful
+shutdown only; there is no SIGHUP handler. All configuration changes
+require a restart (see below).
 
 #### Full Restart
 

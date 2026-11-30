@@ -1283,12 +1283,19 @@ func main() {
 			capsFile := filepath.Join(cfg.Persistence.DataDir, "a2a_caps.json")
 			capsEnforcer, err = a2a.NewPersistentCapEnforcer(capsFile)
 			if err != nil {
-				log.Printf("Warning: A2A persistent caps init failed (%v) — falling back to in-memory", err)
-				capsEnforcer, _ = a2a.NewPersistentCapEnforcer(capsFile)
+				// P2 fix (2026-11-30 audit): this was a retry-then-discard —
+				// if the retry also failed, capsEnforcer stayed nil and the
+				// LoadFromYAML call below dereferenced it (startup panic).
+				// Now: retry once; if it still fails, use a non-persistent
+				// path (temp file) so the enforcer is never nil.
+				capsEnforcer, err = a2a.NewPersistentCapEnforcer(filepath.Join(os.TempDir(), "aegisgate-a2a-caps.json"))
+				if err != nil {
+					log.Printf("Warning: A2A caps enforcer init failed twice (%v) — A2A capability enforcement disabled", err)
+				}
 			}
 
 			// Load from YAML config on first startup (seeds the persistent store)
-			if cfg.A2A.CapsFile != "" {
+			if capsEnforcer != nil && cfg.A2A.CapsFile != "" {
 				if err := capsEnforcer.LoadFromYAML(cfg.A2A.CapsFile); err != nil {
 					log.Printf("Warning: A2A YAML caps load failed (%v) — using persisted capabilities", err)
 				}

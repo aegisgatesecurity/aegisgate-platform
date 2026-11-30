@@ -546,6 +546,14 @@ func (e *Engine) ResolveIncident(ctx context.Context, id string, resolution stri
 		return nil, fmt.Errorf("incident: ResolveIncident: incident %s not found", id)
 	}
 
+	// Resolve guard (P2 fix, 2026-11-30 audit): double-resolve and
+	// resolve-after-close were silently permitted, overwriting the
+	// original resolution and reopening semantics. Terminal states
+	// are rejected with a conflict error.
+	if incident.Status == StatusResolved || incident.Status == StatusClosed {
+		return nil, fmt.Errorf("incident: ResolveIncident: incident %s already in terminal state %q", id, incident.Status)
+	}
+
 	now := time.Now().UTC()
 	incident.Status = StatusResolved
 	incident.ResolvedAt = now

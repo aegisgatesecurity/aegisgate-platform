@@ -7,11 +7,11 @@ Deploy profiles are predefined configuration presets that eliminate the need to 
 
 | Profile | Tier | TLS | Rate Limit | Persistence | Best For |
 |---------|------|-----|-----------|-------------|----------|
-| **quickstart** | Community | Off | 60 RPM | In-memory | First run, demos, evaluation |
-| **small-team** | Community | Auto-gen | 300 RPM | File-backed | 5-50 users, small orgs |
+| **quickstart** | Community | Off | 60 RPM | File-backed (`/data`) | First run, demos, evaluation |
+| **small-team** | Community | Off (auto-gen ready) | 300 RPM | File-backed | 5-50 users, small orgs |
 | **production** | Developer | 1.3 (bring certs) | 1,000 RPM | File-backed | Production deployment |
 | **high-security** | Enterprise | mTLS + FIPS | 5,000 RPM | File-backed + FIPS | Regulated industries |
-| **air-gapped** | Enterprise | 1.3 (bring certs) | 1,000 RPM | File-backed | Isolated networks, no internet |
+| **air-gapped** | Enterprise | 1.3 (auto-gen) | 500 RPM | File-backed | Isolated networks, no internet |
 
 ---
 
@@ -38,7 +38,7 @@ Are you just trying AegisGate for the first time?
 → Use `quickstart`. No TLS, no config files, auto-generated certs. Runs in 30 seconds.
 
 **"We have a small team using AI tools and need basic protection."**
-→ Use `small-team`. TLS is auto-generated, audit logs are saved to disk, rate limits are moderate. Good for a small company or dev team.
+→ Use `small-team`. Enable TLS with `--tls` (self-signed certs are auto-generated on first start), audit logs are saved to disk, rate limits are moderate. Good for a small company or dev team.
 
 **"We're putting this in production."**
 → Use `production`. TLS 1.3 is required (you bring your own certs), CSRF protection is on, audit logging is detailed. This is the baseline for any real deployment.
@@ -104,15 +104,15 @@ if err != nil {
 | Tier | Community |
 | TLS | Disabled |
 | Rate limit | 60 RPM |
-| Persistence | In-memory (not persisted) |
-| Dashboard | Enabled, port 8443, bind 0.0.0.0 |
+| Persistence | File-backed (`/data`, 6h prune) |
+| Dashboard | Enabled, port 8443, bind 127.0.0.1 (default) |
 | CSRF | Off |
 | Audit middleware | On |
 | A2A / ACP / Trust | Off |
 | SIEM / SOAR | Off |
 | Security headers | On |
 
-**Use when:** You're evaluating AegisGate, running a demo, or just want to see it work. Zero configuration needed. Data is not persisted — restart loses audit logs.
+**Use when:** You're evaluating AegisGate, running a demo, or just want to see it work. Zero configuration needed. Audit data IS persisted to `/data` (pruned every 6 hours) — the profile is tuned for trials, not for retention.
 
 **Switch to small-team when:** You're ready to keep audit logs, need TLS, or have more than a few users.
 
@@ -121,10 +121,10 @@ if err != nil {
 | Setting | Value |
 |---------|-------|
 | Tier | Community |
-| TLS | Enabled, auto-generate |
+| TLS | Off by default (enable with `--tls`; self-signed auto-gen) |
 | Rate limit | 300 RPM |
-| Persistence | File-backed (`./data`) |
-| Dashboard | Enabled, port 8443, bind 0.0.0.0 |
+| Persistence | File-backed (`/data`) |
+| Dashboard | Enabled, port 8443, bind 127.0.0.1 (default) |
 | CSRF | On |
 | Audit middleware | On |
 | A2A | Off |
@@ -133,7 +133,7 @@ if err != nil {
 | SIEM / SOAR | Off |
 | Security headers | On |
 
-**Use when:** You have a small team (5-50 users) using AI tools and need basic protection with persistent audit logs. TLS certs are auto-generated on first start.
+**Use when:** You have a small team (5-50 users) using AI tools and need basic protection with persistent audit logs. TLS is off by default; enable it with `--tls` and self-signed certs are auto-generated on first start.
 
 **Switch to production when:** You need bring-your-own TLS certs, higher rate limits, or A2A/ACP guardrails.
 
@@ -142,15 +142,15 @@ if err != nil {
 | Setting | Value |
 |---------|-------|
 | Tier | Developer |
-| TLS | Enabled, min 1.3, bring your own certs |
-| Rate limit | 1,000 RPM |
+| TLS | Enabled, min 1.3, self-signed auto-generated (no external CA in an air-gap) |
+| Rate limit | 500 RPM |
 | Persistence | File-backed (`/data`) |
-| Dashboard | Enabled, port 8443, bind 0.0.0.0 |
+| Dashboard | Enabled, port 8443, bind 127.0.0.1 (default) |
 | CSRF | On |
 | Audit middleware | On |
 | A2A | Enabled |
 | ACP | Enabled |
-| Trust | Enabled (requires Professional+ license) |
+| Trust | Off (enable when licensed — Professional+) |
 | SIEM | Off (enable when ready) |
 | SOAR | Off (enable when ready) |
 | Security headers | On |
@@ -170,7 +170,7 @@ if err != nil {
 | TLS | Enabled, min 1.3, mTLS required |
 | Rate limit | 5,000 RPM |
 | Persistence | File-backed (`/data`) with FIPS 140-2 |
-| Dashboard | Enabled, port 8443, bind 0.0.0.0 |
+| Dashboard | Enabled, port 8443, bind 127.0.0.1 (default) |
 | CSRF | On |
 | Audit middleware | On |
 | A2A | Enabled |
@@ -195,8 +195,8 @@ if err != nil {
 | Setting | Value |
 |---------|-------|
 | Tier | Enterprise |
-| TLS | Enabled, min 1.3, bring your own certs |
-| Rate limit | 1,000 RPM |
+| TLS | Enabled, min 1.3, self-signed auto-generated (no external CA in an air-gap) |
+| Rate limit | 500 RPM |
 | Persistence | File-backed (`/data`) |
 | Dashboard | Enabled, port 8443, bind 127.0.0.1 (localhost only) |
 | CSRF | On |
@@ -213,7 +213,6 @@ if err != nil {
 **Use when:** Your network has no internet access. All connections are local. The upstream AI service is a local LLM (e.g., Ollama at `localhost:11434`). No external calls of any kind.
 
 **Prerequisites:**
-- TLS certificate and key files (cannot auto-generate in air-gapped mode)
 - Local LLM service running (e.g., Ollama, vLLM, text-generation-webui)
 - Enterprise tier license
 

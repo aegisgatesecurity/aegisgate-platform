@@ -178,6 +178,30 @@ func (e *Engine) registerDefaultPatterns() {
 	}
 }
 
+// cloneEvent returns a deep copy of an Event (P2 fix, 2026-11-30 audit:
+// the engine stored and returned shared *Event pointers — callers could
+// mutate engine state in place; the incident-store defensive-copy
+// pattern is applied here too).
+func cloneEvent(e *Event) *Event {
+	if e == nil {
+		return nil
+	}
+	cp := *e
+	if e.Data != nil {
+		cp.Data = make(map[string]interface{}, len(e.Data))
+		for k, v := range e.Data {
+			cp.Data[k] = v
+		}
+	}
+	if e.Metadata != nil {
+		cp.Metadata = make(map[string]string, len(e.Metadata))
+		for k, v := range e.Metadata {
+			cp.Metadata[k] = v
+		}
+	}
+	return &cp
+}
+
 // RecordEvent records a security event for correlation
 func (e *Engine) RecordEvent(ctx context.Context, event *Event) error {
 	if event == nil {
@@ -189,7 +213,7 @@ func (e *Engine) RecordEvent(ctx context.Context, event *Event) error {
 
 	// Store event
 	key := event.AgentID + ":" + event.SessionID
-	e.events[key] = append(e.events[key], event)
+	e.events[key] = append(e.events[key], cloneEvent(event))
 
 	// Cleanup old events periodically
 	if time.Since(e.lastCleanup) > 5*time.Minute {
@@ -259,7 +283,7 @@ func (e *Engine) ListEventsBySession(_ context.Context, sessionID string) ([]*Ev
 	for _, events := range e.events {
 		for _, evt := range events {
 			if evt.SessionID == sessionID {
-				result = append(result, evt)
+				result = append(result, cloneEvent(evt))
 			}
 		}
 	}
@@ -279,7 +303,7 @@ func (e *Engine) ListEventsByAgent(_ context.Context, agentID string) ([]*Event,
 	for _, events := range e.events {
 		for _, evt := range events {
 			if evt.AgentID == agentID {
-				result = append(result, evt)
+				result = append(result, cloneEvent(evt))
 			}
 		}
 	}
