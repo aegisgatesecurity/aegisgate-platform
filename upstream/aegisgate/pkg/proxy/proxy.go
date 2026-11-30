@@ -79,6 +79,13 @@ type Options struct {
 	// entries because the block paths never reached the audit logger.
 	OnSecurityBlock func(reason, client, path, detail string)
 
+	// OnSecurityMonitor fires on response-side scanner/ATLAS findings that
+	// are detected but NOT enforced (monitor mode, founder ruling
+	// 2026-11-29). These findings never block; they feed the audit trail,
+	// correlation, and SIEM pipelines as security.monitor events and
+	// measure the real response-side FP rate ahead of v6.1 blocking.
+	OnSecurityMonitor func(reason, client, path, detail string)
+
 	// DisableDetectorAdapter controls the vendored scanner detector adapter
 	// (514 patterns across 21 categories). Default: enabled. Set to true to
 	// disable (e.g., in tests that need to isolate the ML threat detector).
@@ -289,6 +296,21 @@ func (p *Proxy) recordBlock(reason string, req *http.Request, detail string) {
 			path = req.URL.Path
 		}
 		p.options.OnSecurityBlock(reason, client, path, detail)
+	}
+}
+
+// recordMonitor records a response-side detection that is NOT enforced
+// (monitor mode). Mirrors recordBlock without the enforcement: the event
+// flows to the audit/SIEM/correlation pipelines as a security.monitor
+// event; the response is always passed through.
+func (p *Proxy) recordMonitor(reason string, req *http.Request, detail string) {
+	if p.options.OnSecurityMonitor != nil {
+		client, path := "", ""
+		if req != nil {
+			client = req.RemoteAddr
+			path = req.URL.Path
+		}
+		p.options.OnSecurityMonitor(reason, client, path, detail)
 	}
 }
 
@@ -1259,32 +1281,23 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 			bmCacheHit = true
 			bmFindings = len(entry.findings)
 			// Use cached findings — no need to re-scan
-			// Response-side L1/L2 blocking disabled — LLM output triggers FPs on
-			// legitimate security/AI terminology. ResponseGuard (alert-only) handles
-			// PII/secrets/XSS in responses. See Phase 1 FP reduction.
-			if false && entry.shouldBlock {
+			// Response-side L1/L2 is MONITOR mode (founder ruling 2026-11-29):
+			// findings are recorded as security.monitor events (audit +
+			// SIEM + correlation) but NEVER block — LLM output triggers FPs
+			// on legitimate security/AI terminology. ResponseGuard handles
+			// PII/secrets/XSS response enforcement. The monitor telemetry
+			// measures the real response-side FP rate ahead of v6.1
+			// profile-based blocking. (Previously: dead code behind
+			// `if false &&` — computed, then silently discarded.)
+			if entry.shouldBlock {
 				violationNames := p.scanner.GetViolationNames(entry.findings)
-				slog.Error("Critical data found in response (cached)",
-					"path", resp.Request.URL.Path,
-					"status", resp.StatusCode,
-					"patterns", strings.Join(violationNames, ", "),
-				)
-				p.recordBlock(metrics.ReasonSecrets, resp.Request, "secrets/critical data detected")
-				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: sensitive data detected (%s)"}`,
-					strings.Join(violationNames, ", ")))
-				return nil
+				p.recordMonitor(metrics.ReasonSecrets, resp.Request,
+					"response findings (cached): "+strings.Join(violationNames, ", "))
 			}
-			if false && entry.shouldBlockAtlas {
+			if entry.shouldBlockAtlas {
 				techniqueIDs := p.getAtlasTechniqueIDs(entry.atlasFindings)
-				slog.Error("Response blocked: MITRE ATLAS threat detected (cached)",
-					"path", resp.Request.URL.Path,
-					"status", resp.StatusCode,
-					"techniques", strings.Join(techniqueIDs, ", "),
-				)
-				p.recordBlock(metrics.ReasonAtlas, resp.Request, strings.Join(techniqueIDs, ", "))
-				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: ATLAS violation detected (%s)"}`,
-					strings.Join(techniqueIDs, ", ")))
-				return nil
+				p.recordMonitor(metrics.ReasonAtlas, resp.Request,
+					"response ATLAS findings (cached): "+strings.Join(techniqueIDs, ", "))
 			}
 		} else {
 			p.scanCacheMiss.Add(1)
@@ -1386,33 +1399,27 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 				}
 			}
 
-			// Block the response if any detection layer found blocking-level threats.
-			// This fixes the original bug where scanner findings and ATLAS findings
-			// in responses were logged but never acted on — sensitive data was
-			// passed through to the client.
-			if false && blocked {
+			// Response-side scanner findings are MONITOR mode (founder ruling
+			// 2026-11-29): recorded as security.monitor events (audit + SIEM
+			// + correlation), NEVER blocked. LLM output triggers FPs on
+			// legitimate security/AI terminology; ResponseGuard handles
+			// PII/secrets/XSS response enforcement. The monitor telemetry
+			// measures the real response-side FP rate ahead of v6.1
+			// profile-based blocking. (Previously: dead code behind
+			// `if false &&` — computed, then silently discarded.)
+			if blocked {
 				violationNames := p.scanner.GetViolationNames(findings)
-				slog.Error("Critical data found in response",
-					"path", resp.Request.URL.Path,
-					"status", resp.StatusCode,
-					"patterns", strings.Join(violationNames, ", "),
-				)
-				p.recordBlock(metrics.ReasonSecrets, resp.Request, "secrets/critical data detected")
-				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: sensitive data detected (%s)"}`,
-					strings.Join(violationNames, ", ")))
-				return nil
+				p.recordMonitor(metrics.ReasonSecrets, resp.Request,
+					"response findings: "+strings.Join(violationNames, ", "))
 			}
-			if false && atlasBlocked {
+			if atlasBlocked {
+				// MONITOR mode (founder ruling 2026-11-29): ATLAS findings in
+				// model output are recorded, never blocked. A compromised or
+				// poisoned model emitting attack content now generates
+				// security.monitor telemetry instead of passing silently.
 				techniqueIDs := p.getAtlasTechniqueIDs(atlasFindings)
-				slog.Error("Response blocked: MITRE ATLAS threat detected",
-					"path", resp.Request.URL.Path,
-					"status", resp.StatusCode,
-					"techniques", strings.Join(techniqueIDs, ", "),
-				)
-				p.recordBlock(metrics.ReasonAtlas, resp.Request, strings.Join(techniqueIDs, ", "))
-				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: ATLAS violation detected (%s)"}`,
-					strings.Join(techniqueIDs, ", ")))
-				return nil
+				p.recordMonitor(metrics.ReasonAtlas, resp.Request,
+					"response ATLAS findings: "+strings.Join(techniqueIDs, ", "))
 			}
 			if rgBlocked {
 				p.recordBlock(metrics.ReasonSecrets, resp.Request, "secrets/critical data detected")
