@@ -2250,6 +2250,11 @@ func main() {
 		}
 	}
 	wireUsersHandlers(dashMux, authMiddleware, userSvc)
+
+	// SDK-BUILDS-SERVER (2026-11-30): guardrails content-check — the SDK
+	// contract {allowed, reason, rules, metadata} had no server endpoint.
+	wireGuardrailsCheckHandlers(dashMux, authMiddleware)
+	log.Printf("[GUARDRAILS] content-check API enabled at /api/v1/guardrails/check")
 	log.Printf("[LEGALHOLD] HTTP API enabled at /api/v1/legal-holds")
 
 	wireLegalHoldHandlers(dashMux, authMiddleware, legalHoldSvc)
