@@ -1029,6 +1029,55 @@ func main() {
 		// Enforcement events must be RECORDED, not just counted (12h GHOSTS
 		// burn-in finding, 2026-11-29: 2,170 blocks, zero audit entries).
 		// Wire every proxy block to the compliance audit log + counter.
+		OnSecurityMonitor: func(reason, client, path, detail string) {
+			// Monitor mode (founder ruling 2026-11-29): response-side
+			// scanner/ATLAS findings are recorded but never blocked.
+			// Feeds the same three pipelines as blocks: audit trail,
+			// correlation, SIEM — as security.monitor events. Measures
+			// the real response-side FP rate ahead of v6.1 profile-based
+			// blocking.
+			if auditLog := persistenceMgr.AuditLog(); auditLog != nil {
+				if err := auditLog.LogComplianceEvent(context.Background(),
+					opsec.AuditLevelWarning, "security.monitor",
+					fmt.Sprintf("response findings (%s): %s", reason, detail),
+					nil,
+					map[string]interface{}{
+						"reason":    reason,
+						"client":    client,
+						"path":      path,
+						"detail":    detail,
+						"direction": "proxy",
+					}); err != nil {
+					log.Printf("Warning: audit write for monitor event failed: %v", err)
+				}
+			}
+			corrEvent := correlation.NewEvent("http", "security_monitor", "proxy", "")
+			corrEvent.Severity = "medium"
+			corrEvent.Decision = "monitor"
+			corrEvent.Data = map[string]interface{}{
+				"reason": reason,
+				"client": client,
+				"path":   path,
+				"detail": detail,
+			}
+			if cs := persistenceMgr.CorrelationStore(); cs != nil {
+				if err := cs.RecordEvent(context.Background(), corrEvent); err != nil {
+					log.Printf("Warning: correlation write for monitor event failed: %v", err)
+				}
+			}
+			if sharedCorrelationEngine != nil {
+				_ = sharedCorrelationEngine.RecordEvent(context.Background(), corrEvent)
+			}
+			logging.Record(logging.Event{
+				Type:       "security_monitor",
+				Action:     "monitor",
+				Severity:   logging.SeverityMedium,
+				Message:    fmt.Sprintf("response findings (%s): %s", reason, detail),
+				SourceIP:   client,
+				ThreatType: reason,
+				Pattern:    path,
+			})
+		},
 		OnSecurityBlock: func(reason, client, path, detail string) {
 			auditLog := persistenceMgr.AuditLog()
 			if auditLog == nil {
