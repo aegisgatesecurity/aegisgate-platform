@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/big"
+	"sync"
 	"time"
 )
 
@@ -58,6 +59,10 @@ type Attestation struct {
 
 // AttestationCache provides caching for attestation results
 type AttestationCache struct {
+	// P0 fix (audit 2026-11-29): the results map was accessed with NO
+	// locking — concurrent attestations raced on the map (Go maps are
+	// not safe for concurrent read/write; a live crash vector).
+	mu          sync.RWMutex
 	results     map[string]*AttestationResult
 	cacheTTL    time.Duration
 	lastUpdated time.Time
@@ -97,7 +102,10 @@ func (a *Attestation) AttestCertificate(cert *x509.Certificate) (*AttestationRes
 	}
 
 	cacheKey := cert.SerialNumber.String()
-	if cached, ok := a.cache.results[cacheKey]; ok {
+	a.cache.mu.RLock()
+	cached, ok := a.cache.results[cacheKey]
+	a.cache.mu.RUnlock()
+	if ok {
 		if time.Since(a.cache.lastUpdated) < a.cache.cacheTTL {
 			return cached, nil
 		}
@@ -140,7 +148,9 @@ func (a *Attestation) AttestCertificate(cert *x509.Certificate) (*AttestationRes
 
 	result.Valid = true
 	result.Reason = "certificate attested successfully"
+	a.cache.mu.Lock()
 	a.cache.results[cacheKey] = result
+	a.cache.mu.Unlock()
 	a.cache.lastUpdated = time.Now()
 	slog.Info("Certificate attestation successful",
 		"serial", cert.SerialNumber.String(),
@@ -298,7 +308,9 @@ func (a *Attestation) RevokeTrustAnchor(certID string) error {
 
 // clearCache clears the attestation cache
 func (a *Attestation) clearCache() {
+	a.cache.mu.Lock()
 	a.cache.results = make(map[string]*AttestationResult)
+	a.cache.mu.Unlock()
 	a.cache.lastUpdated = time.Time{}
 }
 

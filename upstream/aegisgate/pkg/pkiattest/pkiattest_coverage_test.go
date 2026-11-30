@@ -987,7 +987,9 @@ func createTestCACertificate(t *testing.T, key *rsa.PrivateKey) *x509.Certificat
 		SerialNumber:          serialNumber,
 		Subject:               pkix.Name{CommonName: "Test CA"},
 		NotBefore:             time.Now().Add(-1 * time.Hour),
-		NotAfter:              time.Now().Add(365 * 24 * time.Hour),
+		// P0 fix fixture (audit 2026-11-29): keep the span strictly under
+		// the 1-year backdoor-detection ceiling (old fixture was 365d+1h).
+		NotAfter:              time.Now().Add(364 * 24 * time.Hour),
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign | x509.KeyUsageDigitalSignature,
 		BasicConstraintsValid: true,
 		IsCA:                  true,

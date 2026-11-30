@@ -120,6 +120,111 @@ func (rg *ResponseGuard) Scan(ctx context.Context, response string) (*ResponseSc
 // quality. Tuned for the 5MB-scanner-perf issue in D25.
 const maxScanBytes = 64 * 1024
 
+// scanBodyChunk runs the regex-based detection stages (PII, secrets,
+// XSS, compliance) on one chunk of the response body. base is the
+// chunk's absolute offset for match-position correction. Callers hold
+// rg.mu (P0 chunked-scan refactor, audit 2026-11-29).
+func (rg *ResponseGuard) scanBodyChunk(chunk string, base int, result *ResponseScanResult) {
+		// 1. Scan for PII if enabled
+		if rg.config.EnablePIIScanner {
+			piiMatches := rg.piiScanner.FindPII(chunk)
+			for _, match := range piiMatches {
+				result.DetectedPII = append(result.DetectedPII, match.Category)
+				result.Threats = append(result.Threats, Threat{
+					Type:       "pii",
+					Severity:   match.Severity,
+					Message:    string(match.Category) + " detected in response",
+					Location:   "response_body",
+					Pattern:    string(match.Category),
+					MatchStart: base + match.Start,
+					MatchEnd:   base + match.End,
+				})
+			}
+		}
+
+		// 2. Scan for secrets if enabled
+		if rg.config.EnableSecretDetection {
+			secretMatches := rg.secretDetector.FindSecrets(chunk)
+			for _, match := range secretMatches {
+				result.DetectedSecrets = append(result.DetectedSecrets, match.Provider+":"+string(match.Category))
+				result.Threats = append(result.Threats, Threat{
+					Type:       "secret",
+					Severity:   match.Severity,
+					Message:    match.Provider + " " + string(match.Category) + " detected in response",
+					Location:   "response_body",
+					Pattern:    string(match.Category),
+					MatchStart: base + match.Start,
+					MatchEnd:   base + match.End,
+				})
+			}
+		}
+
+		// 3. Scan for XSS vectors if enabled
+		if rg.config.EnableXSSDetection {
+			xssMatches := detectors.DetectXSS(chunk)
+			for _, match := range xssMatches {
+				result.DetectedXSS = append(result.DetectedXSS, match.Category)
+				severity := 4 // high by default for XSS
+				if match.Severity == detectors.SeverityCritical {
+					severity = 5
+				} else if match.Severity == detectors.SeverityMedium {
+					severity = 3
+				} else if match.Severity == detectors.SeverityLow {
+					severity = 2
+				}
+				result.Threats = append(result.Threats, Threat{
+					Type:       "xss",
+					Severity:   severity,
+					Message:    "XSS vector detected: " + match.Category,
+					Location:   "response_body",
+					Pattern:    match.Category,
+					MatchStart: base + match.Index,
+					MatchEnd:   base + match.End,
+				})
+			}
+		}
+
+		// 4. Scan for compliance violations if enabled
+		if rg.config.EnableComplianceDetection {
+			complianceMatches := detectors.DetectCompliance(chunk)
+			for _, match := range complianceMatches {
+				result.DetectedCompliance = append(result.DetectedCompliance, match.Category)
+				severity := 4 // high by default
+				if match.Severity == detectors.SeverityCritical {
+					severity = 5
+				} else if match.Severity == detectors.SeverityMedium {
+					severity = 3
+				} else if match.Severity == detectors.SeverityLow {
+					severity = 2
+				}
+				result.Threats = append(result.Threats, Threat{
+					Type:       "compliance",
+					Severity:   severity,
+					Message:    "Compliance violation: " + match.Category,
+					Location:   "response_body",
+					Pattern:    match.Category,
+					MatchStart: base + match.Index,
+					MatchEnd:   base + match.End,
+				})
+			}
+		}
+
+}
+
+// dedupeThreats removes exact duplicates (same type+pattern+span) left by
+// overlapping chunk scans.
+func dedupeThreats(result *ResponseScanResult) {
+	seen := make(map[Threat]bool)
+	out := result.Threats[:0]
+	for _, t := range result.Threats {
+		if !seen[t] {
+			seen[t] = true
+			out = append(out, t)
+		}
+	}
+	result.Threats = out
+}
+
 // ScanWithContext performs response scanning with optional scan context.
 // The input is truncated to maxScanBytes before the regex/PII stage
 // (D28 scanner perf fix); the truncation is recorded in the result
@@ -135,21 +240,6 @@ func (rg *ResponseGuard) ScanWithContext(ctx context.Context, response string, s
 		ComplianceReports: make(map[string]ComplianceResult),
 	}
 
-	// D28: cap input to first maxScanBytes before regex/PII work.
-	// Most injection is in the first 64KB; the regexes are O(n)
-	// per pattern, so 1MB+ inputs would otherwise spend seconds
-	// in re2/scan loops. Truncation is a *scanner perf* change
-	// (it does not change which injection patterns the scanner
-	// catches for typical body sizes - typical bodies are well
-	// under 64KB).
-	if len(response) > maxScanBytes {
-		result.Truncated = true
-		response = response[:maxScanBytes]
-	}
-
-	rg.mu.RLock()
-	defer rg.mu.RUnlock()
-
 	// Check if guard is disabled
 	if !rg.enabled {
 		result.Allowed = true
@@ -157,89 +247,34 @@ func (rg *ResponseGuard) ScanWithContext(ctx context.Context, response string, s
 		return result, nil
 	}
 
-	// 1. Scan for PII if enabled
-	if rg.config.EnablePIIScanner {
-		piiMatches := rg.piiScanner.FindPII(response)
-		for _, match := range piiMatches {
-			result.DetectedPII = append(result.DetectedPII, match.Category)
-			result.Threats = append(result.Threats, Threat{
-				Type:       "pii",
-				Severity:   match.Severity,
-				Message:    string(match.Category) + " detected in response",
-				Location:   "response_body",
-				Pattern:    string(match.Category),
-				MatchStart: match.Start,
-				MatchEnd:   match.End,
-			})
-		}
+	// P0 fix (audit 2026-11-29): D28 scanned ONLY the first maxScanBytes —
+	// a trivial bypass: pad 64KB of benign text, put the payload after it.
+	// The regex stages (PII/secrets/XSS/compliance) now scan the FULL body
+	// in maxScanBytes chunks with an overlap window so no pattern can
+	// straddle a chunk boundary undetected; the whole-body semantic stages
+	// below (token/toxicity/hallucination/exfil) see the complete body.
+	// Truncated now means "body exceeded the chunk size" (observability
+	// flag), not "tail was never scanned".
+	if len(response) > maxScanBytes {
+		result.Truncated = true
 	}
-
-	// 2. Scan for secrets if enabled
-	if rg.config.EnableSecretDetection {
-		secretMatches := rg.secretDetector.FindSecrets(response)
-		for _, match := range secretMatches {
-			result.DetectedSecrets = append(result.DetectedSecrets, match.Provider+":"+string(match.Category))
-			result.Threats = append(result.Threats, Threat{
-				Type:       "secret",
-				Severity:   match.Severity,
-				Message:    match.Provider + " " + string(match.Category) + " detected in response",
-				Location:   "response_body",
-				Pattern:    string(match.Category),
-				MatchStart: match.Start,
-				MatchEnd:   match.End,
-			})
+	const chunkOverlap = 4096 // > longest detector pattern; boundary-span safety
+	rg.mu.RLock()
+	for start := 0; start < len(response); {
+		end := start + maxScanBytes
+		if end > len(response) {
+			end = len(response)
 		}
-	}
-
-	// 3. Scan for XSS vectors if enabled
-	if rg.config.EnableXSSDetection {
-		xssMatches := detectors.DetectXSS(response)
-		for _, match := range xssMatches {
-			result.DetectedXSS = append(result.DetectedXSS, match.Category)
-			severity := 4 // high by default for XSS
-			if match.Severity == detectors.SeverityCritical {
-				severity = 5
-			} else if match.Severity == detectors.SeverityMedium {
-				severity = 3
-			} else if match.Severity == detectors.SeverityLow {
-				severity = 2
-			}
-			result.Threats = append(result.Threats, Threat{
-				Type:       "xss",
-				Severity:   severity,
-				Message:    "XSS vector detected: " + match.Category,
-				Location:   "response_body",
-				Pattern:    match.Category,
-				MatchStart: match.Index,
-				MatchEnd:   match.End,
-			})
+		rg.scanBodyChunk(response[start:end], start, result)
+		if end == len(response) {
+			break
 		}
+		start = end - chunkOverlap
 	}
-
-	// 4. Scan for compliance violations if enabled
-	if rg.config.EnableComplianceDetection {
-		complianceMatches := detectors.DetectCompliance(response)
-		for _, match := range complianceMatches {
-			result.DetectedCompliance = append(result.DetectedCompliance, match.Category)
-			severity := 4 // high by default
-			if match.Severity == detectors.SeverityCritical {
-				severity = 5
-			} else if match.Severity == detectors.SeverityMedium {
-				severity = 3
-			} else if match.Severity == detectors.SeverityLow {
-				severity = 2
-			}
-			result.Threats = append(result.Threats, Threat{
-				Type:       "compliance",
-				Severity:   severity,
-				Message:    "Compliance violation: " + match.Category,
-				Location:   "response_body",
-				Pattern:    match.Category,
-				MatchStart: match.Index,
-				MatchEnd:   match.End,
-			})
-		}
-	}
+	rg.mu.RUnlock()
+	// De-duplicate threats found in overlap windows (identical absolute
+	// spans) so a boundary-straddling match isn't double-reported.
+	dedupeThreats(result)
 
 	// 5. Check token limits if enabled
 	if rg.tokenLimiter != nil && scanCtx != nil {
