@@ -170,6 +170,20 @@ func (e *EgressChecker) CheckDestination(destURL string) EgressResult {
 		return result
 	}
 
+	// P0 fix (audit 2026-11-29): a non-HTTP(S) scheme (file://, gopher://,
+	// data:, unix://...) previously sailed through the host checks —
+	// file:///etc/passwd parses with an EMPTY host, so no deny entry
+	// matched. Egress is HTTP(S)-only; everything else is blocked.
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		result.Allowed = false
+		result.Blocked = true
+		result.Reason = fmt.Sprintf("egress scheme %q blocked (only http/https allowed)", parsed.Scheme)
+		result.Flags = append(result.Flags, "scheme")
+		atomic.AddInt64(&e.stats.TotalBlocked, 1)
+		atomic.AddInt64(&e.stats.DestBlocked, 1)
+		return result
+	}
+
 	host := normalizeHost(parsed.Hostname())
 
 	// Check allow list first (overrides deny)
@@ -179,12 +193,15 @@ func (e *EgressChecker) CheckDestination(destURL string) EgressResult {
 		return result // allowed
 	}
 
-	// Check deny list
-	if e.policy.denyList[host] {
+	// Check deny list — exact match or domain suffix (P0 fix, audit
+	// 2026-11-29: previously EXACT-hostname only, so denying "evil.com"
+	// left cdn.evil.com wide open; the sandbox documented subdomain
+	// blocking but never implemented it).
+	if d, blocked := e.matchDenyList(host); blocked {
 		e.policy.mu.RUnlock()
 		result.Allowed = false
 		result.Blocked = true
-		result.Reason = fmt.Sprintf("destination %s is on egress deny list", host)
+		result.Reason = fmt.Sprintf("destination %s matches egress deny entry %s", host, d)
 		result.Flags = append(result.Flags, "deny_list")
 		atomic.AddInt64(&e.stats.TotalBlocked, 1)
 		atomic.AddInt64(&e.stats.DestBlocked, 1)
@@ -308,6 +325,27 @@ func (e *EgressChecker) Stats() EgressStats {
 // --- Helpers ---
 
 // normalizeHost lowercases and strips port from a hostname.
+// matchDenyList reports the deny entry matching host, if any. A deny
+// entry matches on exact hostname or any subdomain ("evil.com" matches
+// "cdn.evil.com" but NOT "notevil.com"). Callers must hold policy.mu.RLock.
+func (e *EgressChecker) matchDenyList(host string) (string, bool) {
+	if e.policy.denyList[host] {
+		return host, true
+	}
+	// Walk parent labels: a.b.evil.com -> b.evil.com -> evil.com
+	for host != "" {
+		dot := strings.Index(host, ".")
+		if dot < 0 {
+			return "", false
+		}
+		host = host[dot+1:]
+		if host != "" && e.policy.denyList[host] {
+			return host, true
+		}
+	}
+	return "", false
+}
+
 func normalizeHost(host string) string {
 	host = strings.ToLower(strings.TrimSpace(host))
 	// Strip port if present
