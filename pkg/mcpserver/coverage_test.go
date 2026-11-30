@@ -33,8 +33,8 @@ func TestConfig_AllFields(t *testing.T) {
 
 func TestConfig_DefaultValues(t *testing.T) {
 	cfg := DefaultConfig()
-	if cfg.Address != ":8081" {
-		t.Error("Default address should be :8081")
+	if cfg.Address != "127.0.0.1:8081" {
+		t.Error("Default address should be loopback (P1 fix 2026-11-30)")
 	}
 	if cfg.ReadTimeout != 30*time.Second {
 		t.Error("Default read timeout should be 30s")

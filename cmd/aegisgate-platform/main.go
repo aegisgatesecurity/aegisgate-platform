@@ -529,6 +529,25 @@ func main() {
 	}
 	defer persistenceMgr.Close()
 
+	// P1 fix (audit 2026-11-30): Manager.VerifyIntegrity existed but was
+	// never called in production. Run it at startup and surface tamper
+	// evidence loudly (not fatal — the operator decides; the SIEM/audit
+	// trail records it).
+	if ok, violations, err := persistenceMgr.VerifyIntegrity(context.Background()); err != nil {
+		log.Printf("⚠️  PERSISTENCE INTEGRITY CHECK FAILED TO RUN: %v", err)
+	} else if !ok {
+		log.Printf("🚨 PERSISTENCE INTEGRITY VIOLATIONS DETECTED (%d):", len(violations))
+		for i, v := range violations {
+			if i >= 10 {
+				log.Printf("🚨   ... %d more violations", len(violations)-10)
+				break
+			}
+			log.Printf("🚨   %s", v)
+		}
+	} else {
+		log.Printf("Persistence: integrity verified (%d entries checked)", len(violations))
+	}
+
 	log.Printf("Persistence: audit_dir=%s, retention=%d days",
 		persistenceCfg.AuditDir, platformTier.LogRetentionDays())
 

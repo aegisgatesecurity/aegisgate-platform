@@ -215,7 +215,18 @@ func (r *retentionState) purgeStore(ctx context.Context, shouldRemove func(ts ti
 			return purged
 		}
 	}
-	_ = tmp.Close() // #nosec G104 -- close before rename; the rename is the real durability boundary
+	// P1 fix (audit 2026-11-30): the close error was IGNORED (`_ =`) —
+	// close is what flushes the buffered writer, so a failed close (disk
+	// full, I/O error) meant a TRUNCATED file was renamed over the
+	// events log, destroying intact history. Close errors now abort the
+	// rewrite and keep the original file untouched.
+	if err := tmp.Close(); err != nil {
+		r.logger.Error("lens_retention_close_failed",
+			slog.String("err", err.Error()),
+		)
+		_ = os.Remove(tmpPath) // #nosec G104 -- best-effort cleanup
+		return purged
+	}
 	if err := os.Rename(tmpPath, eventsPath); err != nil {
 		r.logger.Error("lens_retention_rename_failed",
 			slog.String("err", err.Error()),

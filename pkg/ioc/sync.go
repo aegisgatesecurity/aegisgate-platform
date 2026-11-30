@@ -46,6 +46,7 @@
 package ioc
 
 import (
+	"log/slog"
 	"context"
 	"crypto/ecdsa"
 	"encoding/json"
@@ -165,6 +166,10 @@ type SyncConfig struct {
 //   - main.go: go sync.RunReceiver(ctx)
 type Sync struct {
 	cfg SyncConfig
+
+	// logger surfaces receiver errors that were previously discarded
+	// (P1 fix, audit 2026-11-30). Defaults to slog.Default().
+	logger *slog.Logger
 
 	// mu guards the live mutable flags (EnableShare, EnableReceive).
 	// The receiver run state is also guarded by mu so a future
@@ -625,13 +630,32 @@ func (s *Sync) CanReceive() (bool, error) {
 //
 // The interval is hard-coded to 5 minutes; a future iteration
 // will make it configurable.
+// getLogger returns the sync service logger (default slog).
+func (s *Sync) getLogger() *slog.Logger {
+	if s.logger != nil {
+		return s.logger
+	}
+	return slog.Default()
+}
+
+// errString renders an error for logging; empty for nil.
+func errString(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
 func (s *Sync) RunReceiver(ctx context.Context) {
 	ok, err := s.CanReceive()
 	if !ok {
-		// Log via the existing platform path. The IOC library
-		// does not have its own logger; the caller is expected
-		// to wire this up via an admin endpoint or similar.
-		_ = err // reserved for future logging wiring
+		// P1 fix (audit 2026-11-30): the error was discarded under a
+		// comment claiming future wiring; a receiver that cannot start
+		// failed silently. Logged now via slog (default logger).
+		s.getLogger().Error("ioc_receiver_cannot_start",
+			slog.Bool("ok", ok),
+			slog.String("err", errString(err)),
+		)
 		return
 	}
 	interval := s.cfg.GossipInterval
@@ -648,7 +672,16 @@ func (s *Sync) RunReceiver(ctx context.Context) {
 			return
 		case <-ticker.C:
 			for _, peer := range s.cfg.Peers {
-				_, _ = s.FetchPeer(ctx, peer) // errors logged by caller
+				// P1 fix (audit 2026-11-30): peer fetch failures were
+				// discarded with a comment claiming the caller logs
+				// them — but this IS the background loop; there is no
+				// caller. A stale/failed federated peer was invisible.
+				if _, err := s.FetchPeer(ctx, peer); err != nil {
+					s.getLogger().Error("ioc_peer_fetch_failed",
+						slog.String("peer", peer),
+						slog.String("err", err.Error()),
+					)
+				}
 			}
 		}
 	}

@@ -377,12 +377,18 @@ func DefaultConfig() *Config {
 		Agent: *agconfig.DefaultConfig(),
 		Dashboard: DashboardConfig{
 			Enabled:  true,
-			BindAddr: "0.0.0.0",
+			// P1 fix (audit 2026-11-30): loopback by default — remote
+			// dashboard exposure is an explicit operator decision.
+			BindAddr: "127.0.0.1",
 			Port:     8443,
 			UIDir:    "ui/frontend",
 		},
 		TLS: TLSConfig{
-			Enabled:      false,
+			// P1 fix (audit 2026-11-30): TLS on by default — AutoGenerate
+			// self-issues certs on first startup (the documented
+			// behavior), so nothing breaks; plaintext-by-default was an
+			// audit finding.
+			Enabled:      true,
 			CertDir:      "./certs",
 			AutoGenerate: true,
 			MinVersion:   "1.2",

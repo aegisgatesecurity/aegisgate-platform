@@ -44,7 +44,9 @@ type Config struct {
 // DefaultConfig returns default MCP server configuration
 func DefaultConfig() *Config {
 	return &Config{
-		Address:      ":8081",
+		// P1 fix (audit 2026-11-30): loopback by default; binding an
+		// MCP server to all interfaces is an explicit operator decision.
+		Address:      "127.0.0.1:8081",
 		ReadTimeout:  30 * time.Second,
 		WriteTimeout: 30 * time.Second,
 		IdleTimeout:  5 * time.Minute,

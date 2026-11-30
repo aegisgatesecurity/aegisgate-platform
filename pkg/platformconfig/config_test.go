@@ -25,8 +25,8 @@ func TestDefaultConfig(t *testing.T) {
 	if config.Dashboard.Port == 0 {
 		t.Error("Dashboard.Port should not be 0")
 	}
-	if config.TLS.Enabled {
-		t.Error("TLS.Enabled should be false by default")
+	if !config.TLS.Enabled {
+		t.Error("TLS.Enabled should be true by default (P1 fix 2026-11-30: auto-generated certs make TLS-on safe)")
 	}
 	if config.Persistence.DataDir == "" {
 		t.Error("Persistence.DataDir should not be empty")

@@ -28,6 +28,7 @@
 package auditcrypto
 
 import (
+	"log/slog"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -334,6 +335,13 @@ type EncryptedFileBackend struct {
 	entries     map[string]*opsec.AuditEntry
 	encryptor   *Encryptor
 	file        *os.File
+
+	// quarantine records per-line skip reasons from the most recent Load
+	// (P1 fix, audit 2026-11-30). Guarded by mu.
+	quarantine []string
+	// lastLoadQuarantined is the count of lines skipped by the most
+	// recent Load.
+	lastLoadQuarantined int
 }
 
 // compile-time interface conformance check.
@@ -429,7 +437,16 @@ func (b *EncryptedFileBackend) Write(ctx context.Context, entry *opsec.AuditEntr
 	}
 	if info, err := b.file.Stat(); err == nil && info.Size() > b.maxFileSize {
 		if err := b.rotate(); err != nil {
-			_ = err // don't block the audit write
+			// P1 fix (audit 2026-11-30): the rotation error was discarded
+			// under "don't block the audit write" — meaning the audit log
+			// silently grew past its retention cap forever (or failed to
+			// rotate at all) with no trace. The audit write itself still
+			// proceeds (append-only durability first), but the failure is
+			// now recorded via slog so operators see a stuck rotation.
+			slog.Error("audit_rotation_failed",
+				slog.String("path", b.logPath()),
+				slog.String("err", err.Error()),
+			)
 		}
 	}
 	if _, err := b.file.Write(line); err != nil {
@@ -570,25 +587,61 @@ func (b *EncryptedFileBackend) Load(path, passphrase string) error {
 	dec := NewDecryptor(passphrase)
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	// Reset quarantine state for this Load (P1 fix, audit 2026-11-30).
+	b.quarantine = nil
+	b.lastLoadQuarantined = 0
+	// P1 fix (audit 2026-11-30): Load previously ABORTED on the first bad
+	// line — a kill -9 torn tail made the entire audit log un-loadable at
+	// startup, contradicting the quarantine semantics RecoverExport has
+	// implemented since 2026-11-27. Load now quarantines bad lines, loads
+	// every intact entry, and reports the skipped count.
+	var quarantined, loaded, nonEmpty int
 	for i, line := range splitLines(data) {
 		if len(line) == 0 {
 			continue
 		}
+		nonEmpty++
 		var enc EncryptedEntry
 		if err := json.Unmarshal(line, &enc); err != nil {
-			return fmt.Errorf("line %d: parse: %w", i+1, err)
+			quarantined++
+			b.quarantine = append(b.quarantine, fmt.Sprintf("line %d: parse: %v", i+1, err))
+			continue
 		}
 		plaintext, err := dec.DecryptEntry(enc)
 		if err != nil {
-			return fmt.Errorf("line %d: %w", i+1, err)
+			quarantined++
+			b.quarantine = append(b.quarantine, fmt.Sprintf("line %d: %v", i+1, err))
+			continue
 		}
 		var entry opsec.AuditEntry
 		if err := json.Unmarshal(plaintext, &entry); err != nil {
-			return fmt.Errorf("line %d: entry: %w", i+1, err)
+			quarantined++
+			b.quarantine = append(b.quarantine, fmt.Sprintf("line %d: entry: %v", i+1, err))
+			continue
 		}
 		b.entries[entry.ID] = &entry
+		loaded++
+	}
+	if quarantined > 0 {
+		b.lastLoadQuarantined = quarantined
+	}
+	// Nothing readable at all (wrong passphrase, wrong key, or wholesale
+	// corruption) is still a hard error — quarantine only applies when at
+	// least one intact entry survived.
+	if nonEmpty > 0 && loaded == 0 {
+		return fmt.Errorf("audit load: 0 of %d entries readable (%d quarantined; wrong passphrase or corrupt file?)", nonEmpty, quarantined)
 	}
 	return nil
+}
+
+// QuarantinedLines returns the per-line reasons skipped by the most recent
+// Load (torn/corrupt tail entries), for logging by the caller.
+func (b *EncryptedFileBackend) QuarantinedLines() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := make([]string, len(b.quarantine))
+	copy(out, b.quarantine)
+	return out
 }
 
 // LogPath returns the encrypted log file path (exported for callers that

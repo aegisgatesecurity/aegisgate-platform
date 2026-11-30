@@ -135,10 +135,31 @@ func TestBackend_LoadDecryptErrors(t *testing.T) {
 	_ = b.Write(context.Background(), mkEntry("l1", time.Now().UTC(), opsec.AuditLevelInfo, "ev", "t", nil))
 
 	// Line parses as JSON but is not a valid encrypted entry (decrypt fails).
+	// P1 fix (audit 2026-11-30): Load QUARANTINES bad lines instead of
+	// aborting — success + reported quarantine is the contract.
+	// Torn-tail scenario (P1 fix, audit 2026-11-30): one intact entry +
+	// one undecryptable line -> Load succeeds, bad line quarantined.
+	good, err := b.encryptor.Encrypt(mustEntryJSON(t, "g1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	goodLine, _ := json.Marshal(good)
 	p := dir + "/partial.jsonl"
-	_ = os.WriteFile(p, []byte(`{"v":1,"n":"AAAA"}`+"\n"), 0600)
-	if err := b.Load(p, "p"); err == nil {
-		t.Error("Load undecryptable line: want error")
+	content := append(goodLine, '\n')
+	content = append(content, []byte(`{"v":1,"n":"AAAA"}`)...)
+	content = append(content, '\n')
+	_ = os.WriteFile(p, content, 0600)
+	if err := b.Load(p, "p"); err != nil {
+		t.Errorf("Load torn tail: want quarantine-success, got %v", err)
+	}
+	if q := b.QuarantinedLines(); len(q) != 1 {
+		t.Errorf("torn tail should be quarantined, got %v", q)
+	}
+	// A file with ONLY bad lines still fails hard (wrong passphrase class).
+	pOnly := dir + "/onlybad.jsonl"
+	_ = os.WriteFile(pOnly, []byte(`{"v":1,"n":"AAAA"}`+"\n"), 0600)
+	if err := b.Load(pOnly, "p"); err == nil {
+		t.Error("Load all-bad file: want hard error")
 	}
 
 	// Decrypted plaintext is not a valid AuditEntry (entry-unmarshal fails):
@@ -155,6 +176,17 @@ func TestBackend_LoadDecryptErrors(t *testing.T) {
 	p2 := dir + "/notentry.jsonl"
 	_ = os.WriteFile(p2, line, 0600)
 	if err := b.Load(p2, "p"); err == nil {
-		t.Error("Load non-entry plaintext: want error")
+		t.Error("Load non-entry-only file: want hard error (nothing readable)")
 	}
+}
+
+// mustEntryJSON marshals a minimal AuditEntry for torn-tail fixtures.
+func mustEntryJSON(t *testing.T, id string) []byte {
+	t.Helper()
+	e := opsec.AuditEntry{ID: id, Timestamp: time.Now().UTC(), Level: opsec.AuditLevelInfo, EventType: "test", Message: "m"}
+	j, err := json.Marshal(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return j
 }
