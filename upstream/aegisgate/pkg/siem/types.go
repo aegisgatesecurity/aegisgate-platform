@@ -490,7 +490,18 @@ func NewHTTPClient(platform Platform, tlsConfig TLSConfig) (*HTTPClient, error) 
 func (c *HTTPClient) DoRequest(ctx context.Context, req *http.Request, retryCfg RetryConfig) (*http.Response, error) {
 	var lastErr error
 
-	for attempt := 0; attempt < retryCfg.MaxAttempts || !retryCfg.Enabled; attempt++ {
+	// P0 fix (audit 2026-11-29): the previous loop condition
+	// `attempt < MaxAttempts || !Enabled` had two failure modes:
+	// (a) Enabled=true with MaxAttempts=0 never executed the body and
+	//     fell through to `return nil, lastErr` with lastErr=nil — a
+	//     (nil, nil) return that nil-derefs every caller;
+	// (b) Enabled=false made the condition permanently true — an
+	//     infinite loop under persistent network failure.
+	maxAttempts := retryCfg.MaxAttempts
+	if !retryCfg.Enabled || maxAttempts < 1 {
+		maxAttempts = 1
+	}
+	for attempt := 0; attempt < maxAttempts; attempt++ {
 		if attempt > 0 {
 			// Calculate backoff
 			backoff := retryCfg.InitialBackoff

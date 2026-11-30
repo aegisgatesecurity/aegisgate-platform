@@ -435,7 +435,14 @@ func (b *EncryptedFileBackend) Write(ctx context.Context, entry *opsec.AuditEntr
 	if _, err := b.file.Write(line); err != nil {
 		return fmt.Errorf("write encrypted audit entry: %w", err)
 	}
-	_ = b.file.Sync() // durability: audit entries must survive a crash
+	// P0 fix (audit 2026-11-29): the Sync error was discarded while the
+	// comment claimed crash durability — a failed fsync (ENOSPC/EIO)
+	// silently voided that guarantee and callers believed the audit entry
+	// was durable. Propagate: an audit write that is not durable is a
+	// failed write.
+	if err := b.file.Sync(); err != nil {
+		return fmt.Errorf("fsync encrypted audit entry (durability): %w", err)
+	}
 
 	b.entries[entry.ID] = entry
 	return nil

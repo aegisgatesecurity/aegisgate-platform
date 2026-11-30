@@ -201,13 +201,22 @@ func NewManager(config *Config) *Manager {
 	}
 
 	// Load public key if provided
+	// P0 fix (audit 2026-11-29): a malformed PEM previously disabled offline
+	// signature verification SILENTLY. Surface it loudly; validateRemote
+	// then fails closed for signed-license deployments.
 	if config.PublicKeyPEM != "" {
-		_ = m.setPublicKey([]byte(config.PublicKeyPEM))
+		if err := m.setPublicKey([]byte(config.PublicKeyPEM)); err != nil {
+			log.Printf("[LICENSE] ERROR: configured PublicKeyPEM is invalid — offline signature verification DISABLED: %v", err)
+		}
 	}
 
 	// Validate license on startup
 	if config.LicenseKey != "" {
-		_, _ = m.Validate(context.Background())
+		if _, err := m.Validate(context.Background()); err != nil {
+			// P0 fix (audit 2026-11-29): a startup validation failure was
+			// silently ignored, starting the manager unvalidated.
+			log.Printf("[LICENSE] ERROR: startup validation failed: %v", err)
+		}
 	} else {
 		log.Println("[LICENSE] No license key configured, using Community tier")
 	}
@@ -260,6 +269,14 @@ func (m *Manager) Validate(ctx context.Context) (*License, error) {
 		return nil, fmt.Errorf("invalid license: %s", result.Message)
 	}
 
+	// P0 fix (audit 2026-11-29): expired licenses were never rejected at
+	// validation time — a past expires_at in the server response (or a
+	// stale cache) kept StatusValid indefinitely. Honor only the explicit
+	// grace mechanism.
+	if !result.License.ExpiresAt.IsZero() && time.Now().After(result.License.ExpiresAt) {
+		m.status = StatusExpired
+		return nil, fmt.Errorf("license expired at %s", result.License.ExpiresAt.Format(time.RFC3339))
+	}
 	m.license = result.License
 	m.status = StatusValid
 	m.validatedAt = time.Now()
