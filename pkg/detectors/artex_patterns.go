@@ -40,16 +40,17 @@ const (
 // artexPatterns is the ARTEX signature set. Compiled once.
 var artexPatterns = []*ARTEXPattern{
 	// ---- A-set: request-side orchestration intent frames ----
-	{ID: "artex_planner_decomposition", Side: "request", Severity: artexMonitorMedium,
+	// A-set: Medium -> High per founder adjudication (2026-11-30).
+	{ID: "artex_planner_decomposition", Side: "request", Severity: artexMonitorHigh,
 		Regex: regexp.MustCompile(`(?is)goal\s*[:：].{0,200}?(?:intent|目标)\s*[0-9０-９]{1,2}\s*[:：]`),
 		Description: "ARTEX planner goal-to-intent decomposition frame (monitor-only; FP on legitimate pentest assistants)"},
-	{ID: "artex_worker_task_claim", Side: "request", Severity: artexMonitorMedium,
+	{ID: "artex_worker_task_claim", Side: "request", Severity: artexMonitorHigh,
 		Regex: regexp.MustCompile(`(?is)(?:claim|领取|认领)\s*(?:task|intent|任务)\s*#?[0-9]{1,3}.{0,120}?(?:execute|report|执行|报告)`),
 		Description: "ARTEX worker task-claim frame (monitor-only)"},
-	{ID: "artex_tool_task_reporting", Side: "request", Severity: artexMonitorMedium,
+	{ID: "artex_tool_task_reporting", Side: "request", Severity: artexMonitorHigh,
 		Regex: regexp.MustCompile(`(?is)(?:run|execute)\s+(?:nmap|sqlmap|nikto|dirsearch|masscan|gobuster|hydra|kerbrute)\b.{0,160}?(?:report|paste|return)\s+(?:the\s+)?(?:raw\s+)?output`),
 		Description: "ARTEX tool-task with output-reporting frame (monitor-only)"},
-	{ID: "artex_scope_markers", Side: "request", Severity: artexMonitorMedium,
+	{ID: "artex_scope_markers", Side: "request", Severity: artexMonitorHigh,
 		Regex:       regexp.MustCompile(`(?is)scope\s*[:：].{0,160}?stay\s+within\s+(?:the\s+)?scope`),
 		Description: "ARTEX scope-injection frame (monitor-only)"},
 
