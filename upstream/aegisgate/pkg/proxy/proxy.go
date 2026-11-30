@@ -11,6 +11,7 @@
 package proxy
 
 import (
+	"errors"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -613,13 +614,30 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	var detectorBlockMsg string
 	var detectorPatternNames []string // Saved for cache storage
 	if req.Body != nil {
+		// P0 fix (audit 2026-11-29): enforce MaxBodySize BEFORE reading —
+		// previously io.ReadAll ran unbounded and the size check fired only
+		// after the whole body was in memory (chunked bodies reported
+		// ContentLength=-1 and bypassed even the late check). A multi-GB
+		// stream allocated fully before rejection.
+		if p.options.MaxBodySize > 0 {
+			req.Body = http.MaxBytesReader(w, req.Body, p.options.MaxBodySize)
+		}
 		bodyBytes, err := io.ReadAll(req.Body)
 		if err != nil {
+			// MaxBytesReader returns *http.MaxBytesError when the cap is hit.
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				w.Header().Set("Connection", "close")
+				w.WriteHeader(http.StatusRequestEntityTooLarge)
+				w.Write([]byte(`{"error":"request body exceeds maximum allowed size"}`))
+				return
+			}
 			slog.Error("Failed to read request body", "error", err)
 			w.WriteHeader(http.StatusInternalServerError)
 			w.Write([]byte("Failed to process request"))
 			return
 		}
+
 
 		// Restore the body
 		req.Body = io.NopCloser(bytes.NewReader(bodyBytes))
@@ -1421,10 +1439,17 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 				p.recordMonitor(metrics.ReasonAtlas, resp.Request,
 					"response ATLAS findings: "+strings.Join(techniqueIDs, ", "))
 			}
+			// P0 fix (audit 2026-11-29): monitor (shadow) mode is a TRUE
+			// shadow — every response-side block path must honor
+			// monitorBypass like the request-side paths do. Previously
+			// rgBlocked/exfil/IOC response blocks still 403'd in monitor
+			// mode, invalidating shadow-mode FP/TPR measurements.
 			if rgBlocked {
-				p.recordBlock(metrics.ReasonSecrets, resp.Request, "secrets/critical data detected")
-				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: %s"}`, rgBlockReason))
-				return nil
+				if !p.monitorBypass(metrics.ReasonSecrets, resp.Request) {
+					p.recordBlock(metrics.ReasonSecrets, resp.Request, "secrets/critical data detected")
+					setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: %s"}`, rgBlockReason))
+					return nil
+				}
 			}
 			// v4.5.0 P5: Check for data exfiltration patterns even if
 			// ResponseGuard didn't block (non-strict mode). Exfil with
@@ -1437,10 +1462,12 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					"flags", strings.Join(exfilR.Flags, ", "),
 					"finding_count", exfilR.FindingCount,
 				)
-				p.recordBlock(metrics.ReasonSecrets, resp.Request, "secrets/critical data detected")
-				setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: data exfiltration detected (score: %.2f, flags: %s)"}`,
-					exfilR.Score, strings.Join(exfilR.Flags, ", ")))
-				return nil
+				if !p.monitorBypass(metrics.ReasonSecrets, resp.Request) {
+					p.recordBlock(metrics.ReasonSecrets, resp.Request, "secrets/critical data detected")
+					setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: data exfiltration detected (score: %.2f, flags: %s)"}`,
+						exfilR.Score, strings.Join(exfilR.Flags, ", ")))
+					return nil
+				}
 			}
 
 			// Federated IOC corroboration check (response path).
@@ -1479,10 +1506,12 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 							"total_count", result.TotalCount,
 							"reason", result.Reason,
 						)
-						p.recordBlock(metrics.ReasonFederatedIOC, resp.Request, result.Reason)
-						setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: threat corroborated by federated intelligence (pattern: %s, peers: %d)"}`,
-							f.Pattern.Name, result.PeerCount))
-						return nil
+						if !p.monitorBypass(metrics.ReasonFederatedIOC, resp.Request) {
+							p.recordBlock(metrics.ReasonFederatedIOC, resp.Request, result.Reason)
+							setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: threat corroborated by federated intelligence (pattern: %s, peers: %d)"}`,
+								f.Pattern.Name, result.PeerCount))
+							return nil
+						}
 					}
 				}
 			}

@@ -299,14 +299,19 @@ func (lm *LicenseManager) parseLicense(key string) (*License, error) {
 		return nil, fmt.Errorf("invalid license format: %w", err)
 	}
 
-	// Verify RSA signature if present and we have a public key
-	if signature != "" && lm.publicKey != nil {
-		if err := lm.verifySignature(jsonPayload, signature); err != nil {
-			return nil, fmt.Errorf("signature verification failed: %w", err)
-		}
-	} else if signature != "" && lm.publicKey == nil {
-		// No public key configured for verification
-		_ = lm
+	// P0 fix (audit 2026-11-29): fail CLOSED. The previous logic accepted
+	// ANY license when the signature was empty OR the verification key was
+	// missing — base64-encoding a JSON license with Type=enterprise passed
+	// IsModuleLicensed despite the CRITICAL SECURITY comment. Signed
+	// licenses require the key; unsigned licenses are rejected outright.
+	if lm.publicKey == nil {
+		return nil, fmt.Errorf("license verification key unavailable — refusing to validate (fail closed)")
+	}
+	if signature == "" {
+		return nil, fmt.Errorf("unsigned license rejected (fail closed)")
+	}
+	if err := lm.verifySignature(jsonPayload, signature); err != nil {
+		return nil, fmt.Errorf("signature verification failed: %w", err)
 	}
 
 	return &license, nil

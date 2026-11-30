@@ -10,8 +10,8 @@
 package response
 
 import (
-	"net"
 	"context"
+	"net"
 	"regexp"
 	"strings"
 	"sync"

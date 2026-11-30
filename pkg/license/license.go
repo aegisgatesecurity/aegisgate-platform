@@ -495,11 +495,15 @@ func (m *Manager) decodeLicense(licenseKey string) (*LicensePayload, error) {
 		return nil, fmt.Errorf("JSON parse failed: %w", err)
 	}
 
-	// Verify signature if we have a public key
-	if m.publicKey != nil {
-		if err := m.verifySignature(&keyFormat); err != nil {
-			return nil, fmt.Errorf("signature verification failed: %w", err)
-		}
+	// P0 fix (audit 2026-11-29): fail CLOSED. Previously a nil public key
+	// skipped verification entirely — any base64-encoded payload with
+	// tier=enterprise validated (forged licenses). Without a verification
+	// key, licenses cannot be validated at all.
+	if m.publicKey == nil {
+		return nil, fmt.Errorf("license verification key unavailable — refusing to validate (fail closed)")
+	}
+	if err := m.verifySignature(&keyFormat); err != nil {
+		return nil, fmt.Errorf("signature verification failed: %w", err)
 	}
 
 	return &keyFormat.Payload, nil

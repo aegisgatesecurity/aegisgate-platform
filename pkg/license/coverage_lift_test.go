@@ -756,12 +756,15 @@ func TestValidate_NilPublicKey_NoSignature(t *testing.T) {
 	lkBytes, _ := json.Marshal(lk)
 	licenseKey := base64.StdEncoding.EncodeToString(lkBytes)
 
+	// P0 fix (audit 2026-11-29): fail CLOSED. A nil verification key must
+	// REFUSE validation — the old behavior (any payload validates when the
+	// embedded key is missing) allowed forged enterprise licenses.
 	result := mgr.Validate(licenseKey)
-	if !result.Valid {
-		t.Errorf("nil public key should skip verification: %v", result.Error)
+	if result.Valid {
+		t.Errorf("nil public key must refuse validation (fail closed) — got Valid=true tier=%v", result.Tier)
 	}
-	if result.Tier != tier.TierDeveloper {
-		t.Errorf("expected developer tier, got %v", result.Tier)
+	if result.Error == nil {
+		t.Errorf("expected an explicit error explaining the refused validation")
 	}
 }
 
@@ -909,12 +912,12 @@ func TestDecodeLicense_NilPublicKey(t *testing.T) {
 	lkBytes, _ := json.Marshal(lk)
 	licenseKey := base64.StdEncoding.EncodeToString(lkBytes)
 
+	// P0 fix (audit 2026-11-29): fail CLOSED. With no verification key,
+	// decodeLicense must reject the license rather than returning the
+	// unverified payload (which previously granted tier=enterprise).
 	decoded, err := mgr.decodeLicense(licenseKey)
-	if err != nil {
-		t.Errorf("nil publicKey should skip signature check: %v", err)
-	}
-	if decoded.Tier != "enterprise" {
-		t.Errorf("expected enterprise tier, got %s", decoded.Tier)
+	if err == nil {
+		t.Errorf("nil publicKey must refuse to decode (fail closed) — got payload tier=%s", decoded.Tier)
 	}
 }
 
