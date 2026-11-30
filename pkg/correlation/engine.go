@@ -160,6 +160,22 @@ func (e *Engine) registerDefaultPatterns() {
 		Indicators:  []string{"graph_recon_query", "oauth_app_registration"},
 		TimeWindow:  30 * time.Minute,
 	}
+
+	// Probe-retry iteration loop (ARTEX-DETECTION-EXPANSION-2026-11-30, C1).
+	// Mandiant's key ARTEX differentiator: "forensically noisy, rapid
+	// iterative trial-and-error" — high-rate probing with repeated
+	// failure-feedback adjustments inside a single session. Composes with
+	// artex_rapid_recon (whose indicator predicates were fixed for the
+	// P2 precedence bug the same day).
+	e.patterns["artex_probe_retry_loop"] = &ThreatPattern{
+		ID:          "artex_probe_retry_loop",
+		Name:        "ARTEX Probe-Retry Iteration Loop",
+		Description: "Machine-speed probe-fail-adjust retry cadence in one session — AI-driven iterative trial-and-error consistent with ARTEX workers",
+		Severity:    "high",
+		Weight:      0.8,
+		Indicators:  []string{"endpoint_probe", "multi_endpoint_scan", "auth_failure_burst"},
+		TimeWindow:  10 * time.Minute,
+	}
 }
 
 // RecordEvent records a security event for correlation
@@ -351,15 +367,21 @@ func (e *Engine) eventMatchesIndicator(event *Event, indicator string) bool {
 	case "endpoint_probe":
 		return event.Protocol == "http" && (event.EventType == "request" || event.EventType == "probe")
 	case "multi_endpoint_scan":
-		return event.Protocol == "http" && event.EventType == "scan" || (event.Metadata != nil && event.Metadata["scan_type"] == "multi_endpoint")
+		// P2 fix (2026-11-30): precedence bug — the metadata branch had no
+		// protocol constraint, so ANY-protocol events with matching
+		// metadata false-matched (e.g. non-HTTP scan_type=multi_endpoint).
+		return event.Protocol == "http" && (event.EventType == "scan" || (event.Metadata != nil && event.Metadata["scan_type"] == "multi_endpoint"))
 	case "auth_failure_burst":
 		return event.EventType == "auth_failure" || (event.EventType == "error" && event.Metadata != nil && event.Metadata["auth_failure"] == "true")
 	case "credential_stuffing":
 		return event.EventType == "credential_attack" || (event.Metadata != nil && event.Metadata["attack_type"] == "credential_stuffing")
 	case "parallel_agent_activity":
-		return event.Protocol == "a2a" && event.EventType == "coordination" || (event.Metadata != nil && event.Metadata["multi_agent"] == "true")
+		// P2 fix (2026-11-30): same precedence bug — metadata branch must
+		// stay inside the a2a protocol constraint.
+		return event.Protocol == "a2a" && (event.EventType == "coordination" || (event.Metadata != nil && event.Metadata["multi_agent"] == "true"))
 	case "cross_agent_handoff":
-		return event.Protocol == "a2a" && event.EventType == "handoff" || (event.Metadata != nil && event.Metadata["handoff"] == "true")
+		// P2 fix (2026-11-30): same precedence bug.
+		return event.Protocol == "a2a" && (event.EventType == "handoff" || (event.Metadata != nil && event.Metadata["handoff"] == "true"))
 	case "rapid_lateral_movement":
 		return event.EventType == "lateral_movement" || (event.Metadata != nil && event.Metadata["lateral"] == "true")
 	case "fast_privilege_escalation":
