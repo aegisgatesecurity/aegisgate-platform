@@ -9,7 +9,10 @@
 
 package aegisgate
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // =========================================================================
 // Health & Version
@@ -88,13 +91,37 @@ type ControlResult struct {
 }
 
 // ComplianceReport represents a detailed compliance report.
+// ComplianceReport mirrors the server compliance scan wire
+// (pkg/compliance/api.go: camelCase scan envelope — regenerated
+// 2026-11-30; the previous shape decoded zero fields of the real
+// response).
 type ComplianceReport struct {
-	ID          string          `json:"id"`
-	Framework   string          `json:"framework"`
-	Status      string          `json:"status"`
-	Score       float64         `json:"score"`
-	Controls    []ControlResult `json:"controls,omitempty"`
-	GeneratedAt string          `json:"generated_at,omitempty"`
+	CustomerTier        string                `json:"customerTier"`
+	CustomerModules     []string              `json:"customerModules"`
+	Frameworks          []FrameworkScanResult `json:"frameworks"`
+	OverallScore        float64               `json:"overallScore"`
+	OverallCompliancePct float64              `json:"overallCompliancePct"`
+	GeneratedAt         string                `json:"generatedAt"`
+	ScanDurationMs      int64                 `json:"scanDurationMs"`
+	HasLicense          bool                  `json:"hasLicense"`
+	LicenseValid        bool                  `json:"licenseValid"`
+}
+
+// FrameworkScanResult mirrors pkg/compliance/scanner.go.
+type FrameworkScanResult struct {
+	Framework           string  `json:"framework"`
+	DisplayName         string  `json:"displayName"`
+	Enforced            bool    `json:"enforced"`
+	Module              string  `json:"module,omitempty"`
+	Score               float64 `json:"score"`
+	ControlsTotal       int     `json:"controlsTotal"`
+	ControlsEnforced    int     `json:"controlsEnforced"`
+	CompliancePct       float64 `json:"compliancePct"`
+	ReasonEnforced      string  `json:"reasonEnforced,omitempty"`
+	ReasonNotEnforced   string  `json:"reasonNotEnforced,omitempty"`
+	MissingModules      []string `json:"missingModules,omitempty"`
+	UpgradeHint         string  `json:"upgradeHint,omitempty"`
+	ImplementationReady bool    `json:"implementationReady"`
 }
 
 // IntegrityResult represents a compliance integrity check.
@@ -161,29 +188,59 @@ type TrustComplianceResult struct {
 // =========================================================================
 
 // ScanRequest is the payload for POST /api/v1/scan.
+// ScanRequest is the body for POST /api/v1/scan/artifact, regenerated
+// from the server wire (cmd/aegisgate-platform/scan_http.go, 2026-11-30
+// type-drift alignment — the previous shape never matched the server).
 type ScanRequest struct {
-	Target  string            `json:"target"`
-	Type    string            `json:"type,omitempty"`
-	Options map[string]string `json:"options,omitempty"`
+	Content     string `json:"content"`
+	Path        string `json:"path"`
+	MinSeverity string `json:"min_severity,omitempty"`
 }
 
-// ScanResult represents a scan result.
+// ScanResult mirrors the server scan report wire (pkg/output/json.go):
+// {tool, scan, findings[], stats}.
 type ScanResult struct {
-	ID        string            `json:"id"`
-	Target    string            `json:"target"`
-	Status    string            `json:"status"`
-	Findings  []ScanFinding     `json:"findings,omitempty"`
-	StartedAt string            `json:"started_at,omitempty"`
-	EndedAt   string            `json:"ended_at,omitempty"`
-	Metadata  map[string]string `json:"metadata,omitempty"`
+	Tool     ScanToolInfo `json:"tool"`
+	Scan     ScanInfo     `json:"scan"`
+	Findings []ScanFinding `json:"findings"`
+	Stats    ScanStats     `json:"stats"`
 }
 
-// ScanFinding represents a single scan finding.
+// ScanToolInfo identifies the scanner.
+type ScanToolInfo struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+// ScanInfo is the scan metadata block.
+type ScanInfo struct {
+	Root      string `json:"root"`
+	Timestamp string `json:"timestamp"`
+	Duration  string `json:"duration"`
+}
+
+// ScanFinding mirrors pkg/output/json.go jsonFinding.
 type ScanFinding struct {
-	ID          string `json:"id"`
-	Severity    string `json:"severity"`
-	Description string `json:"description"`
-	Resource    string `json:"resource,omitempty"`
+	Artifact      string  `json:"artifact"`
+	ArtifactClass string  `json:"artifact_class"`
+	RuleID        string  `json:"rule_id"`
+	Category      string  `json:"category"`
+	Severity      string  `json:"severity"`
+	Confidence    float64 `json:"confidence"`
+	Message       string  `json:"message"`
+	Line          int     `json:"line"`
+	Column        int     `json:"column"`
+	EndLine       int     `json:"end_line"`
+}
+
+// ScanStats mirrors pkg/output/json.go jsonStats.
+type ScanStats struct {
+	FilesScanned      int            `json:"files_scanned"`
+	FilesWithFindings int            `json:"files_with_findings"`
+	TotalFindings     int            `json:"total_findings"`
+	MLInferences      int            `json:"ml_inferences"`
+	BySeverity        map[string]int `json:"by_severity"`
+	ByCategory        map[string]int `json:"by_category"`
 }
 
 // =========================================================================
@@ -309,20 +366,33 @@ type MLShadowMetrics struct {
 // =========================================================================
 
 // AuditEntry represents a single audit log entry.
+// AuditEntry mirrors the server audit search wire (pkg/logging/types.go
+// Event, regenerated 2026-11-30 — the previous shape used different key
+// names and never decoded real audit responses).
 type AuditEntry struct {
-	ID        string            `json:"id"`
-	Action    string            `json:"action"`
-	Actor     string            `json:"actor,omitempty"`
-	Resource  string            `json:"resource,omitempty"`
-	Timestamp string            `json:"timestamp"`
-	Metadata  map[string]string `json:"metadata,omitempty"`
+	ID          string `json:"id"`
+	Time        string `json:"time,omitempty"`
+	Type        string `json:"type"`
+	Action      string `json:"action,omitempty"`
+	Severity    string `json:"severity"`
+	Message     string `json:"message"`
+	SourceIP    string `json:"sourceIP,omitempty"`
+	Destination string `json:"destination,omitempty"`
+	User        string `json:"user,omitempty"`
+	ClientID    string `json:"clientID,omitempty"`
+	ThreatType  string `json:"threatType,omitempty"`
+	Pattern     string `json:"pattern,omitempty"`
 }
 
-// AuditQueryResult represents the result of an audit query.
+// AuditQueryResult mirrors the server search response wire
+// (pkg/audit/handler.go: {events, total, limit, offset} — the previous
+// cursor-based shape never existed server-side).
 type AuditQueryResult struct {
-	Entries []AuditEntry `json:"entries,omitempty"`
+	Entries []AuditEntry `json:"entries"`
+	Events  []AuditEntry `json:"events"`
 	Total   int          `json:"total"`
-	Cursor  string       `json:"cursor,omitempty"`
+	Limit   int          `json:"limit"`
+	Offset  int          `json:"offset"`
 }
 
 // =========================================================================
@@ -374,33 +444,58 @@ type ClusterNode struct {
 // Bridge
 // =========================================================================
 
-// BridgeResult represents the bridge status.
+// BridgeResult mirrors the server bridge status wire
+// (cmd/aegisgate-platform/main.go:2721-2730 — {enabled, total_requests,
+// allowed, blocked}, with the degenerate {"enabled":false} when no
+// bridge. Regenerated 2026-11-30; the previous shape decoded zero
+// fields of the real response).
 type BridgeResult struct {
-	Connected bool              `json:"connected"`
-	Target    string            `json:"target,omitempty"`
-	Status    string            `json:"status"`
-	Metadata  map[string]string `json:"metadata,omitempty"`
+	Enabled       bool `json:"enabled"`
+	TotalRequests int  `json:"total_requests"`
+	Allowed       int  `json:"allowed"`
+	Blocked       int  `json:"blocked"`
 }
 
 // =========================================================================
 // Attestation
 // =========================================================================
 
-// AttestationRequest is the payload for attestation verification.
+// AttestationRequest is the body for POST /api/v1/attestation/verify —
+// the server expects the RAW signed attestation Envelope
+// (pkg/attestation/attestation.go), not a keyed request object.
+// Regenerated 2026-11-30; the previous shape failed verification.
 type AttestationRequest struct {
-	Artifact  string            `json:"artifact"`
-	PolicyID  string            `json:"policy_id,omitempty"`
-	Signature string            `json:"signature,omitempty"`
-	Metadata  map[string]string `json:"metadata,omitempty"`
+	ID        string             `json:"id"`
+	Type      string             `json:"type"`
+	IssuedAt  string             `json:"issued_at"`
+	Subject   string             `json:"subject"`
+	Issuer    string             `json:"issuer"`
+	Payload   json.RawMessage    `json:"payload"`
+	Signature AttestationSignature `json:"signature"`
 }
 
-// AttestationResult represents an attestation verification result.
+// AttestationSignature mirrors pkg/attestation attestation.Signature.
+type AttestationSignature struct {
+	Algorithm string `json:"algorithm"`
+	KeyID     string `json:"key_id"`
+	PublicKey []byte `json:"public_key"`
+	Value     []byte `json:"value"`
+	SignedAt  string `json:"signed_at"`
+}
+
+// AttestationResult mirrors the server verify response
+// (cmd/.../attestation_subcommand.go buildVerifyResultJSON).
+// Regenerated 2026-11-30; the previous shape expected five keys the
+// server never emits.
 type AttestationResult struct {
-	Valid       bool              `json:"valid"`
-	PolicyID    string            `json:"policy_id,omitempty"`
-	Claims      map[string]string `json:"claims,omitempty"`
-	Certificate string            `json:"certificate,omitempty"`
-	Timestamp   string            `json:"timestamp,omitempty"`
+	Valid     bool   `json:"valid"`
+	Type      string `json:"type"`
+	Subject   string `json:"subject"`
+	Issuer    string `json:"issuer"`
+	IssuedAt  string `json:"issued_at"`
+	ValidUntil string `json:"valid_until,omitempty"`
+	KeyID     string `json:"key_id"`
+	Reason    string `json:"reason,omitempty"`
 }
 
 // =========================================================================
@@ -493,28 +588,53 @@ type DigestResult struct {
 // Incident
 // =========================================================================
 
-// IncidentCreate is the payload for creating an incident.
+// IncidentCreate is the payload for POST /api/v1/incidents, regenerated
+// from the server wire (cmd/.../incident_http.go:179-187 — the server
+// accepts source, agent_id, session_id and SILENTLY DROPS assignee and
+// metadata, which the previous SDK shape sent).
 type IncidentCreate struct {
-	Title       string            `json:"title"`
-	Description string            `json:"description"`
-	Severity    string            `json:"severity"`
-	Assignee    string            `json:"assignee,omitempty"`
-	Tags        []string          `json:"tags,omitempty"`
-	Metadata    map[string]string `json:"metadata,omitempty"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	Severity    string   `json:"severity"`
+	Source      string   `json:"source,omitempty"`
+	AgentID     string   `json:"agent_id,omitempty"`
+	SessionID   string   `json:"session_id,omitempty"`
+	Tags        []string `json:"tags,omitempty"`
 }
 
-// Incident represents an incident.
+// Incident mirrors the FULL server wire (pkg/incident/types.go: 23
+// fields — regenerated 2026-11-30; the previous 10-field lossy subset
+// dropped correlation, playbook, escalation, and compliance data that
+// incident responders need).
 type Incident struct {
-	ID          string            `json:"id"`
-	Title       string            `json:"title"`
-	Description string            `json:"description,omitempty"`
-	Severity    string            `json:"severity"`
-	Status      string            `json:"status"`
-	Assignee    string            `json:"assignee,omitempty"`
-	Tags        []string          `json:"tags,omitempty"`
-	CreatedAt   string            `json:"created_at,omitempty"`
-	UpdatedAt   string            `json:"updated_at,omitempty"`
-	Metadata    map[string]string `json:"metadata,omitempty"`
+	ID                  string            `json:"id"`
+	Title               string            `json:"title"`
+	Description         string            `json:"description"`
+	Severity            string            `json:"severity"`
+	Status              string            `json:"status"`
+	Source              string            `json:"source"`
+	SessionID           string            `json:"session_id"`
+	AgentID             string            `json:"agent_id"`
+	CorrelationEventIDs []string          `json:"correlation_event_ids"`
+	ComplianceMappings  []ComplianceMapping `json:"compliance_mappings"`
+	PlaybookID          string            `json:"playbook_id"`
+	EscalationPolicyID  string            `json:"escalation_policy_id"`
+	EscalatedAt         string            `json:"escalated_at"`
+	EscalatedTo         string            `json:"escalated_to"`
+	Assignee            string            `json:"assignee"`
+	Tags                []string          `json:"tags"`
+	Metadata            map[string]string `json:"metadata"`
+	TenantID            string            `json:"tenant_id"`
+	CreatedAt           string            `json:"created_at"`
+	UpdatedAt           string            `json:"updated_at"`
+	ResolvedAt          string            `json:"resolved_at"`
+	ClosedAt            string            `json:"closed_at"`
+}
+
+// ComplianceMapping mirrors pkg/incident types.ComplianceMapping.
+type ComplianceMapping struct {
+	Framework string `json:"framework"`
+	Control    string `json:"control"`
 }
 
 // IncidentTriage is the payload for triaging an incident.
