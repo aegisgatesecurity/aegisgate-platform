@@ -1483,3 +1483,23 @@ __all__ = [
     "User",
     "ATLASThreat",
 ]
+# =========================================================================
+# 2026-11-30 type-drift alignment: regenerate the six drifted wire
+# families from the real server contracts. Imported LAST so these
+# definitions shadow the drifted ones above (which remain for reference
+# until the next SDK major version). Sources documented in the module.
+# =========================================================================
+from .wire_regenerated import (  # noqa: E402,F401
+    AuditEntry,
+    AuditQueryResult,
+    AttestationRequest,
+    AttestationResult,
+    BridgeResult,
+    ComplianceMapping,
+    ComplianceReport,
+    Incident,
+    IncidentCreate,
+    ScanFinding,
+    ScanRequest,
+    ScanResult,
+)
