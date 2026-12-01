@@ -30,6 +30,7 @@
 package main
 
 import (
+	"io"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -41,12 +42,13 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/scanner"
 )
 
-func main() {
-	outputFile := flag.String("o", "baseline-iocs.json", "output bundle file")
-	keyringFile := flag.String("keyring", "", "keyring JSON file for signing (optional)")
-	verbose := flag.Bool("v", false, "verbose output (list every IOC)")
-	flag.Parse()
-
+// run is the testable core of the seeder: it loads the scanner's real
+// default patterns, builds one attestation per pattern (deduped by
+// fingerprint), optionally signs with a keyring, and writes the
+// bundle. main() is a thin flag-parsing wrapper (coverage cycle,
+// 2026-11-30: the previous tests duplicated this logic in a test
+// helper and never executed the real path).
+func run(outputFile, keyringFile string, verbose bool) error {
 	now := time.Now().UTC()
 	instanceID := "aegisgate-baseline-seed"
 
@@ -107,12 +109,11 @@ func main() {
 	// Sign if keyring provided
 	signed := false
 	var kr *ioc.KeyRing
-	if *keyringFile != "" {
+	if keyringFile != "" {
 		var err error
-		kr, err = ioc.LoadKeyRing(*keyringFile)
+		kr, err = ioc.LoadKeyRing(keyringFile)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "error: loading keyring: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("loading keyring: %w", err)
 		}
 	}
 
@@ -121,8 +122,7 @@ func main() {
 	for i := range attestations {
 		if kr != nil {
 			if err := ioc.SignAttestationWithKeyRing(&attestations[i], kr); err != nil {
-				fmt.Fprintf(os.Stderr, "error: signing attestation %d: %v\n", i, err)
-				os.Exit(1)
+				return fmt.Errorf("signing attestation %d: %w", i, err)
 			}
 		}
 		bundle.Add(attestations[i])
@@ -131,8 +131,7 @@ func main() {
 	// Sign the bundle envelope if keyring is available.
 	if kr != nil {
 		if err := bundle.SignWithKeyRing(kr); err != nil {
-			fmt.Fprintf(os.Stderr, "error: signing bundle: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("signing bundle: %w", err)
 		}
 		signed = true
 	}
@@ -140,12 +139,10 @@ func main() {
 	// Write output
 	data, err := json.MarshalIndent(bundle, "", "  ")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: marshaling bundle: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("marshaling bundle: %w", err)
 	}
-	if err := os.WriteFile(*outputFile, data, 0600); err != nil { //nosec G306 -- IOC seed bundle may contain security indicators
-		fmt.Fprintf(os.Stderr, "error: writing %s: %v\n", *outputFile, err)
-		os.Exit(1)
+	if err := os.WriteFile(outputFile, data, 0600); err != nil { //nosec G306 -- IOC seed bundle may contain security indicators
+		return fmt.Errorf("writing %s: %w", outputFile, err)
 	}
 
 	// ── Summary ───────────────────────────────────────────────────
@@ -155,7 +152,7 @@ func main() {
 	fmt.Printf("Source: scanner.DefaultPatterns() — %d total patterns\n", len(patterns))
 	fmt.Printf("Unique IOCs (after fingerprint dedup): %d\n", len(attestations))
 	fmt.Printf("Signed: %v\n", signed)
-	fmt.Printf("Output: %s\n", *outputFile)
+	fmt.Printf("Output: %s\n", outputFile)
 	fmt.Println()
 
 	// Severity breakdown
@@ -211,7 +208,7 @@ func main() {
 		fmt.Printf("  %-25s %d patterns\n", c, categoryCounts[c])
 	}
 
-	if *verbose {
+	if verbose {
 		fmt.Println()
 		fmt.Printf("%-40s  %-10s  %-10s  %-20s  %s\n",
 			"Pattern Name", "Severity", "Category", "IOC Type", "Fingerprint")
@@ -231,6 +228,38 @@ func main() {
 				fp[:16])
 		}
 	}
+	return nil
+}
+
+// parseFlags parses the CLI arguments (testable; main() is a thin
+// wrapper over os.Args).
+func parseFlags(args []string) (outputFile, keyringFile string, verbose bool, err error) {
+	fs := flag.NewFlagSet("aegisgate-ioc-seed", flag.ContinueOnError)
+	o := fs.String("o", "baseline-iocs.json", "output bundle file")
+	k := fs.String("keyring", "", "keyring JSON file for signing (optional)")
+	v := fs.Bool("v", false, "verbose output (list every IOC)")
+	if err := fs.Parse(args); err != nil {
+		return "", "", false, err
+	}
+	return *o, *k, *v, nil
+}
+
+// seedCLI is the testable CLI entry (main() is a one-line wrapper).
+func seedCLI(args []string, stderr io.Writer) int {
+	outputFile, keyringFile, verbose, err := parseFlags(args)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	if err := run(outputFile, keyringFile, verbose); err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func main() {
+	os.Exit(seedCLI(os.Args[1:], os.Stderr))
 }
 
 // ── Mapping helpers ──────────────────────────────────────────────

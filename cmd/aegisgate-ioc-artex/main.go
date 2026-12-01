@@ -8,6 +8,8 @@
 package main
 
 import (
+	"io"
+	"errors"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -40,18 +42,14 @@ var approved = []struct {
 	{"xcai.pro", ioc.IOCTypeInfrastructureDomain},
 }
 
-func main() {
-	out := flag.String("o", "artex-iocs.json", "output bundle file")
-	keyringFile := flag.String("keyring", "", "keyring JSON for signing (required for publish)")
-	flag.Parse()
-	if *keyringFile == "" {
-		fmt.Fprintln(os.Stderr, "error: -keyring is required (published bundles must be signed)")
-		os.Exit(1)
+// run is the testable core (main() is a thin flag wrapper).
+func run(out, keyringFile string) error {
+	if keyringFile == "" {
+		return errors.New("-keyring is required (published bundles must be signed)")
 	}
-	kr, err := ioc.LoadKeyRing(*keyringFile)
+	kr, err := ioc.LoadKeyRing(keyringFile)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: keyring: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("keyring: %w", err)
 	}
 	now := time.Now().UTC()
 	instanceID := "aegisgate-artex-flash-20261113001"
@@ -69,8 +67,7 @@ func main() {
 			Value:       ind.Value,
 		}
 		if err := ioc.SignAttestationWithKeyRing(&att, kr); err != nil {
-			fmt.Fprintf(os.Stderr, "error: signing %s: %v\n", ind.Value, err)
-			os.Exit(1)
+			return fmt.Errorf("signing %s: %w", ind.Value, err)
 		}
 		bundle.Attestations = append(bundle.Attestations, att)
 	}
@@ -78,17 +75,35 @@ func main() {
 	// bundle body (mutating it after signing invalidates the signature).
 	bundle.Count = len(bundle.Attestations)
 	if err := bundle.SignWithKeyRing(kr); err != nil {
-		fmt.Fprintf(os.Stderr, "error: signing bundle: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("signing bundle: %w", err)
 	}
 	data, err := json.MarshalIndent(bundle, "", "  ")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: marshal: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("marshal: %w", err)
 	}
-	if err := os.WriteFile(*out, data, 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "error: write: %v\n", err)
-		os.Exit(1)
+	if err := os.WriteFile(out, data, 0o644); err != nil {
+		return fmt.Errorf("write: %w", err)
 	}
-	fmt.Printf("ARTEX bundle: %d indicators -> %s (signed, instance %s)\n", bundle.Count, *out, instanceID)
+	fmt.Printf("ARTEX bundle: %d indicators -> %s (signed, instance %s)\n", bundle.Count, out, instanceID)
+	return nil
+}
+
+// artexCLI is the testable CLI entry (main() is a one-line wrapper).
+func artexCLI(args []string, stderr io.Writer) int {
+	fs := flag.NewFlagSet("aegisgate-ioc-artex", flag.ContinueOnError)
+	out := fs.String("o", "artex-iocs.json", "output bundle file")
+	keyringFile := fs.String("keyring", "", "keyring JSON for signing (required for publish)")
+	if err := fs.Parse(args); err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	if err := run(*out, *keyringFile); err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func main() {
+	os.Exit(artexCLI(os.Args[1:], os.Stderr))
 }
