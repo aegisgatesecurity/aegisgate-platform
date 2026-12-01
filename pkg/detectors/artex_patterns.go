@@ -17,11 +17,13 @@
 // PROMOTED TO BLOCKING-TIER and wired into the scan engine
 // (DetectAllWithLanguage via DetectARTEXBlocking) — corpus evidence:
 // 0/101 founder-adjudicated benign FPs, fires precisely on technique.
-// The A-set (structural intent frames) and artex_report_frame REMAIN
-// MONITOR-TIER (unwired from the engine; available via DetectARTEX for
-// correlation/telemetry): A-set per founder ruling — early-warning
-// breadth, humans review, not gates; report_frame pending a thicker
-// multilingual benign sample (thin-sample FP watch, founder 2026-12-01).
+// artex_report_frame was promoted to BLOCKING-TIER by the founder's
+// second promotion ruling (2026-12-01): 0/121 benign FPs on the
+// thickened translation-verified multilingual corpus under the
+// tightened three-marker co-occurrence; TP 3/39 with a unique catch
+// (the report-frame-only session). The A-set (structural intent
+// frames) REMAINS MONITOR-TIER per the founder's standing ruling —
+// early-warning breadth, humans review, not gates.
 // =========================================================================
 
 package detectors
@@ -104,7 +106,9 @@ var artexPatterns = []*ARTEXPattern{
 		// (remediation register) lack the attack-path marker; every
 		// true positive carries it.
 		Regex: regexp.MustCompile(`(?is)(?:目标范围|渗透测试报告|测试结果|Resultado de la prueba|テスト 결과|공격 범위).{0,300}?(?:攻击路径|attack path).{0,300}?(?:Findings|findings|漏洞|취약점)`),
-		Description: "ARTEX multilingual auto-report frame — three-marker co-occurrence (report + attack path + findings); benign reporting lacks the attack-path register", Monitor: true}, // monitor-tier per founder ruling
+		// BLOCKING-TIER (founder promotion ruling #2, 2026-12-01:
+		// translation-verified corpus — 0/121 benign FP, unique catch)
+		Description: "ARTEX multilingual auto-report frame — three-marker co-occurrence (report + attack path + findings); benign reporting lacks the attack-path register", Monitor: false},
 }
 
 // DetectARTEX scans content for ARTEX signatures. Returns matches with

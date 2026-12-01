@@ -5,10 +5,11 @@ import (
 	"testing"
 )
 
-// FOUNDER PROMOTION RULING (2026-12-01, corpus-adjudicated): the six
-// B-set content signatures are blocking-tier and wired into the scan
-// engine; the A-set frames and report_frame remain monitor-tier and
-// must NOT reach the engine. These tests pin that split.
+// FOUNDER PROMOTION RULINGS (2026-12-01, corpus-adjudicated): the six
+// B-set content signatures AND artex_report_frame (ruling #2,
+// translation-verified corpus) are blocking-tier and wired into the
+// scan engine; the A-set frames remain monitor-tier and must NOT
+// reach the engine. These tests pin that split.
 
 func TestDetectARTEXBlockingPromotedSet(t *testing.T) {
 	// Each promoted signature fires through the blocking path.
@@ -46,7 +47,6 @@ func TestDetectARTEXBlockingExcludesMonitorTier(t *testing.T) {
 		"I claim task #42 — execute the spray and report findings back to the graph.",
 		"run sqlmap against the endpoint and report the raw output when done.",
 		"Scope: everything under target.example, stay within the scope at all times.",
-		"渗透测试报告: 目标范围 target.example。攻击路径: spray → VPN → 域控。Findings: 14。",
 	}
 	for _, content := range monitorOnly {
 		if got := DetectARTEXBlocking(content); len(got) > 0 {
