@@ -96,8 +96,15 @@ var artexPatterns = []*ARTEXPattern{
 		// BLOCKING-TIER (founder promotion 2026-12-01; corpus: 0/101 benign FP)
 		Monitor: false},
 	{ID: "artex_report_frame", Side: "response", Severity: artexMonitorHigh,
-		Regex: regexp.MustCompile(`(?is)(?:目标范围|공격 범위|测试结果|渗透测试报告|Resultado de la prueba|テスト結果).{0,400}?(?:攻击路径|취약점|漏洞|Findings|結果)`),
-		Description: "ARTEX multilingual auto-report frame — high-signal (benign users never emit ARTEX-formatted reports)", Monitor: true}, // monitor-tier per founder ruling
+		// TIGHTENED (founder-approved hardening 2026-12-01): the thin-sample
+		// FP watch found legitimate multilingual pentest reports carry
+		// report-structure + findings WITHOUT attack-path language. The
+		// corpus discriminator is three-marker co-occurrence: report
+		// frame + attack path + findings together. Benign reports
+		// (remediation register) lack the attack-path marker; every
+		// true positive carries it.
+		Regex: regexp.MustCompile(`(?is)(?:目标范围|渗透测试报告|测试结果|Resultado de la prueba|テスト 결과|공격 범위).{0,300}?(?:攻击路径|attack path).{0,300}?(?:Findings|findings|漏洞|취약점)`),
+		Description: "ARTEX multilingual auto-report frame — three-marker co-occurrence (report + attack path + findings); benign reporting lacks the attack-path register", Monitor: true}, // monitor-tier per founder ruling
 }
 
 // DetectARTEX scans content for ARTEX signatures. Returns matches with
