@@ -322,7 +322,7 @@ func DefaultPatterns() []*Pattern {
 		// --- ARTEX Traffic Signatures ---
 
 		// ARTEX tool reference — direct indicator of ARTEX framework usage
-		{Name: "artex_tool_reference", Regex: regexp.MustCompile(`(?i)\b(?:artex|autumn[-_]?27)\b`), Severity: High, Category: CategoryCompliance, Description: "ARTEX AI autonomous pentesting tool reference"},
+		{Name: "artex_tool_reference", Regex: regexp.MustCompile(`(?i)\b(?:artex|autumn[-_]?27)\b`), Severity: Medium, Category: CategoryCompliance, Description: "ARTEX AI autonomous pentesting tool reference (monitor-tier per founder demotion 2026-12-01; bare tool-name mention is correlation signal, not blocking evidence)"},
 		// DeepSeek model config in API payload — ARTEX indicator (Storm-0940 used DeepSeek)
 		{Name: "artex_model_deepseek", Regex: regexp.MustCompile(`(?i)"?model"?\s*[:=]\s*["']?(?:deepseek|deepseek-v[23]|deepseek-coder|deepseek-r[12]|deepseek-chat)["']?`), Severity: Low, Category: CategoryCompliance, Description: "DeepSeek model reference in API config (ARTEX indicator)"},
 		// GLM (Zhipu) model config — Storm-0940 used GLM to review DeepSeek's subagent work
