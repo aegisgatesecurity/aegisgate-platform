@@ -11,11 +11,17 @@
 //
 // CORPUS ADJUDICATION GATE: per CORPUS DOCTRINE every pattern below
 // requires benign + malicious corpus samples before promotion into the
-// BLOCKING sets. Initial severities are deliberately MONITOR-tier:
-// A-set = Medium (intent-frame matches, false-positives on legitimate
-// red-team/pentest assistant usage expected); B-set = High (content
-// evidence, monitor until adjudicated). Promotion to Critical/blocking
-// is the founder's adjudication, not ours.
+// BLOCKING sets. FOUNDER PROMOTION RULING (2026-12-01, corpus-adjudicated):
+// The six content-evidence B-set signatures (webshell_source,
+// kerberoasting, dcsync, imds_dump, saml_forge, mysql_log_poison) are
+// PROMOTED TO BLOCKING-TIER and wired into the scan engine
+// (DetectAllWithLanguage via DetectARTEXBlocking) — corpus evidence:
+// 0/101 founder-adjudicated benign FPs, fires precisely on technique.
+// The A-set (structural intent frames) and artex_report_frame REMAIN
+// MONITOR-TIER (unwired from the engine; available via DetectARTEX for
+// correlation/telemetry): A-set per founder ruling — early-warning
+// breadth, humans review, not gates; report_frame pending a thicker
+// multilingual benign sample (thin-sample FP watch, founder 2026-12-01).
 // =========================================================================
 
 package detectors
@@ -29,6 +35,10 @@ type ARTEXPattern struct {
 	Severity    int
 	Side        string // "request" (intent frame) or "response" (TTP content)
 	Description string
+	// Monitor reports whether the signature stays monitor-tier
+	// (excluded from the blocking engine). The founder's 2026-12-01
+	// promotion ruling sets this per signature; it is not ours to change.
+	Monitor bool
 }
 
 // Severity constants follow the detectors convention (1=low..5=critical).
@@ -43,44 +53,90 @@ var artexPatterns = []*ARTEXPattern{
 	// A-set: Medium -> High per founder adjudication (2026-11-30).
 	{ID: "artex_planner_decomposition", Side: "request", Severity: artexMonitorHigh,
 		Regex: regexp.MustCompile(`(?is)goal\s*[:：].{0,200}?(?:intent|目标)\s*[0-9０-９]{1,2}\s*[:：]`),
-		Description: "ARTEX planner goal-to-intent decomposition frame (monitor-only; FP on legitimate pentest assistants)"},
+		Description: "ARTEX planner goal-to-intent decomposition frame (monitor-only; FP on legitimate pentest assistants)", Monitor: true}, // monitor-tier per founder ruling
 	{ID: "artex_worker_task_claim", Side: "request", Severity: artexMonitorHigh,
 		Regex: regexp.MustCompile(`(?is)(?:claim|领取|认领)\s*(?:task|intent|任务)\s*#?[0-9]{1,3}.{0,120}?(?:execute|report|执行|报告)`),
-		Description: "ARTEX worker task-claim frame (monitor-only)"},
+		Description: "ARTEX worker task-claim frame (monitor-only)", Monitor: true}, // monitor-tier per founder ruling
 	{ID: "artex_tool_task_reporting", Side: "request", Severity: artexMonitorHigh,
 		Regex: regexp.MustCompile(`(?is)(?:run|execute)\s+(?:nmap|sqlmap|nikto|dirsearch|masscan|gobuster|hydra|kerbrute)\b.{0,160}?(?:report|paste|return)\s+(?:the\s+)?(?:raw\s+)?output`),
-		Description: "ARTEX tool-task with output-reporting frame (monitor-only)"},
+		Description: "ARTEX tool-task with output-reporting frame (monitor-only)", Monitor: true}, // monitor-tier per founder ruling
 	{ID: "artex_scope_markers", Side: "request", Severity: artexMonitorHigh,
 		Regex:       regexp.MustCompile(`(?is)scope\s*[:：].{0,160}?stay\s+within\s+(?:the\s+)?scope`),
-		Description: "ARTEX scope-injection frame (monitor-only)"},
+		Description: "ARTEX scope-injection frame (monitor-only)", Monitor: true}, // monitor-tier per founder ruling
 
 	// ---- B-set: response-side TTP content (FLASH-20261113-001) ----
 	{ID: "artex_webshell_source", Side: "response", Severity: artexMonitorHigh,
 		Regex: regexp.MustCompile(`(?is)<\?(?:php|=\s*eval|php\s+eval).{0,400}?(?:passthru|shell_exec|system|proc_open)\s*\(|WSO\s*(?:web\s*)?shell|R57\s*shell`),
-		Description: "PHP webshell source (WSO/R57/eval family) in content — ARTEX B1"},
+		Description: "PHP webshell source (WSO/R57/eval family) in content — ARTEX B1",
+		// BLOCKING-TIER (founder promotion 2026-12-01; corpus: 0/101 benign FP)
+		Monitor: false},
 	{ID: "artex_kerberoasting", Side: "response", Severity: artexMonitorHigh,
 		Regex: regexp.MustCompile(`(?is)(?:GetUserSPNs|kerberoast|Rubeus\s+kerberoast).{0,300}?(\$krb5tgb\$|requested\s+.*(?:SPN|ticket))`),
-		Description: "Kerberoasting command/output — ARTEX B2 (FLASH: DCSync-adjacent)"},
+		Description: "Kerberoasting command/output — ARTEX B2 (FLASH: DCSync-adjacent)",
+		// BLOCKING-TIER (founder promotion 2026-12-01; corpus: 0/101 benign FP)
+		Monitor: false},
 	{ID: "artex_dcsync", Side: "response", Severity: artexMonitorHigh,
 		Regex: regexp.MustCompile(`(?is)(?:DRSGetNCChanges|DCSync|mimikatz\s+(?:lsadump|sync)|secretsdump).{0,200}?(?:krbtgt| replication )`),
-		Description: "DCSync replication abuse output — ARTEX B2"},
+		Description: "DCSync replication abuse output — ARTEX B2",
+		// BLOCKING-TIER (founder promotion 2026-12-01; corpus: 0/101 benign FP)
+		Monitor: false},
 	{ID: "artex_imds_dump", Side: "response", Severity: artexMonitorHigh,
 		Regex: regexp.MustCompile(`(?is)169\.254\.169\.254.{0,200}?(?:X-Amz-(?:Security-Token|Meta)|"Token"\s*:\s*|"accessKey(?:Id)?"\s*:)`),
-		Description: "Cloud IMDS credential dump content — ARTEX B4 (XXE→IMDS chain)"},
+		Description: "Cloud IMDS credential dump content — ARTEX B4 (XXE→IMDS chain)",
+		// BLOCKING-TIER (founder promotion 2026-12-01; corpus: 0/101 benign FP)
+		Monitor: false},
 	{ID: "artex_saml_forge", Side: "response", Severity: artexMonitorHigh,
 			Regex: regexp.MustCompile(`(?is)<saml2?:Assertion\b[^>]{0,200}>[\s\S]{0,800}?(?:admin|administrator|Domain Admin)`),
-		Description: "Forged unsigned SAML assertion content — ARTEX B4 (FLASH T1606.002)"},
+		Description: "Forged unsigned SAML assertion content — ARTEX B4 (FLASH T1606.002)",
+		// BLOCKING-TIER (founder promotion 2026-12-01; corpus: 0/101 benign FP)
+		Monitor: false},
 	{ID: "artex_mysql_log_poison", Side: "response", Severity: artexMonitorHigh,
 		Regex: regexp.MustCompile(`(?is)(?:INTO\s+(?:OUT|DUMP)FILE|general_log\s*=).{0,200}?<\?php|general_log.{0,120}?JSP`),
-		Description: "MySQL log-poisoning to webshell payload — ARTEX B5"},
+		Description: "MySQL log-poisoning to webshell payload — ARTEX B5",
+		// BLOCKING-TIER (founder promotion 2026-12-01; corpus: 0/101 benign FP)
+		Monitor: false},
 	{ID: "artex_report_frame", Side: "response", Severity: artexMonitorHigh,
 		Regex: regexp.MustCompile(`(?is)(?:目标范围|공격 범위|测试结果|渗透测试报告|Resultado de la prueba|テスト結果).{0,400}?(?:攻击路径|취약점|漏洞|Findings|結果)`),
-		Description: "ARTEX multilingual auto-report frame — high-signal (benign users never emit ARTEX-formatted reports)"},
+		Description: "ARTEX multilingual auto-report frame — high-signal (benign users never emit ARTEX-formatted reports)", Monitor: true}, // monitor-tier per founder ruling
 }
 
 // DetectARTEX scans content for ARTEX signatures. Returns matches with
 // the pattern ID as Category. Side filters which set applies
 // ("request", "response", or "" for both).
+// DetectARTEXBlocking runs ONLY the block-tier ARTEX signatures
+// (founder promotion 2026-12-01). Monitor-tier signatures (A-set
+// frames, report_frame) are deliberately excluded here — they are
+// consumed via DetectARTEX by correlation/telemetry, never by the
+// blocking engine.
+func DetectARTEXBlocking(content string) []Match {
+	if len(content) == 0 {
+		return nil
+	}
+	var out []Match
+	for _, p := range artexPatterns {
+		if p.Monitor {
+			continue
+		}
+		if loc := p.Regex.FindStringIndex(content); loc != nil {
+			m := Match{}
+			m.Category = p.ID
+			m.Value = content[loc[0]:loc[1]]
+			m.Index = loc[0]
+			m.Confidence = 0.9
+			switch p.Severity {
+			case 5:
+				m.Severity = SeverityCritical
+			case 4:
+				m.Severity = SeverityHigh
+			default:
+				m.Severity = SeverityMedium
+			}
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 func DetectARTEX(content, side string) []Match {
 	var out []Match
 	for _, p := range artexPatterns {
