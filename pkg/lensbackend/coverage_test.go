@@ -1171,3 +1171,25 @@ func newLocalListener() (net.Listener, error) {
 func newRingBufferForTest() *logging.RingBuffer {
 	return logging.NewRingBuffer(10)
 }
+
+// Coverage 95% stretch: body-size bound path.
+
+func TestHandlers_HandleTelemetry_OversizedBody(t *testing.T) {
+	srv := newServerForTest(t, "test-token")
+	ts := httptest.NewServer(srv.Mux())
+	defer ts.Close()
+	// Body beyond the 4KB MaxBytesReader bound must fail as
+	// body_read_failed (400), not hang or panic.
+	big := strings.Repeat("a", 8192)
+	req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/v1/lens/telemetry", strings.NewReader(big))
+	req.Header.Set("Authorization", "Bearer test-token")
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("oversized body must be 400, got %d", resp.StatusCode)
+	}
+}
