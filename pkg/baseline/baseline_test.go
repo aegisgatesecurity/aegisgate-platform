@@ -540,3 +540,10 @@ func TestFromFindings_Save_Sorted(t *testing.T) {
 		t.Errorf("entries not sorted by artifact: %v", artifacts)
 	}
 }
+
+func TestSaveWriteError(t *testing.T) {
+	b := &Baseline{Entries: []Entry{{Artifact: "a", RuleID: "r", Line: 1}}}
+	if err := b.Save(t.TempDir()); err == nil {
+		t.Fatal("Save to a directory path must fail")
+	}
+}
