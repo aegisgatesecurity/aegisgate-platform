@@ -9,6 +9,7 @@ import (
 	"context"
 	"testing"
 	"time"
+	"strings"
 )
 
 func TestNewPIIScanner(t *testing.T) {
@@ -620,15 +621,18 @@ func TestScanWithTimeout(t *testing.T) {
 }
 
 func TestScanWithTimeoutExceeded(t *testing.T) {
-	// Use a pre-cancelled context instead of racing a 1ns timeout
-	// against a fast scan. On fast CI runners, FindPII on a tiny string
-	// can complete before a 1ns context expires, causing a flaky pass.
+	// DETERMINISM FIX (sibling of the batch-19 flake in
+	// TestPIIScannerScanWithTimeout): a pre-cancelled context is NOT
+	// sufficient — FindPII on a tiny string fills the done channel
+	// before the select runs, both cases are ready, and Go's select
+	// picks randomly (~50% flake under load). A payload large enough
+	// that the scan cannot finish makes the ctx win deterministic.
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	text := "SSN: 123-45-6789"
+	big := strings.Repeat("SSN: 123-45-6789 ", 400000) // ~10MB
 
-	_, err := ScanWithTimeout(ctx, text, 100*time.Millisecond)
+	_, err := ScanWithTimeout(ctx, big, 100*time.Millisecond)
 
 	if err == nil {
 		t.Error("expected context canceled error")
