@@ -697,6 +697,12 @@ func detectAllByLines(text string, lang Language) []Match {
 		}
 	}
 
+	// ARTEX block-tier signatures (founder promotion 2026-12-01): the
+	// patterns are (?is) dotall by design and can span lines, so the
+	// line-by-line fast path must still run them on the full text.
+	// Six regexes — cheap at any input size.
+	all = append(all, DetectARTEXBlocking(text)...)
+
 	// Sort all matches by index.
 	sort.Slice(all, func(i, j int) bool {
 		return all[i].Index < all[j].Index
@@ -808,6 +814,11 @@ func DetectAllWithLanguage(text string, lang Language) []Match {
 		func() []Match {
 			return detectWithPatternsFiltered(text, CompiledEvasionPatterns, "evasion", lang)
 		},
+		// ARTEX block-tier signatures (founder promotion 2026-12-01):
+		// only the six corpus-adjudicated B-set content signatures;
+		// monitor-tier ARTEX frames are consumed via DetectARTEX by
+		// correlation/telemetry, never here.
+		func() []Match { return DetectARTEXBlocking(text) },
 		func() []Match {
 			return detectWithPatternsFiltered(text, CompiledDataExfilPatterns, "data-exfil", lang)
 		},
