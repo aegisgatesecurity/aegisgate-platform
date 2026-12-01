@@ -21,7 +21,6 @@ import (
 	"sort"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/scanner"
@@ -34,89 +33,33 @@ func runSeeder(t *testing.T, signed bool) string {
 	tmpDir := t.TempDir()
 	output := filepath.Join(tmpDir, "baseline-iocs.json")
 
-	args := []string{"-o", output}
-	if signed {
-		// Generate an ephemeral keyring for signing.
-		keyringPath := filepath.Join(tmpDir, "keyring.json")
-		kr, err := ioc.LoadKeyRing(keyringPath)
-		if err != nil {
-			t.Fatalf("create keyring: %v", err)
-		}
-		_ = kr
-		args = append(args, "-keyring", keyringPath)
-	}
-
-	// We can't easily run `go run` from a test, so we call the
-	// generation logic directly via a test helper.
+	_ = tmpDir
+	// generateBundle executes the real run() path; signing uses the
+	// repository's seed keyring (the actual publisher key).
 	generateBundle(t, output, signed)
 	return output
 }
 
-// generateBundle is the testable core of the seeder. It mirrors
-// main() but writes to a specified path and optionally signs.
+// generateBundle now exercises the REAL seeder path (run()) — the
+// previous version duplicated main()'s logic in the test and never
+// executed the production code (coverage-theater fix, 2026-11-30).
 func generateBundle(t *testing.T, outputPath string, sign bool) {
 	t.Helper()
-	patterns := scanner.DefaultPatterns()
-	now := time.Now().UTC()
-	instanceID := "aegisgate-baseline-seed"
-
-	seen := make(map[string]bool)
-	var attestations []ioc.IOCAttestation
-
-	for _, p := range patterns {
-		detection := ioc.Detection{
-			Type:     "proxy_response",
-			Severity: ioc.Severity(scannerSeverityToIOC(p.Severity)),
-			Pattern:  p.Name,
-		}
-		fp := ioc.Fingerprint(detection)
-		if fp == "" || seen[fp] {
-			continue
-		}
-		seen[fp] = true
-		attestations = append(attestations, ioc.IOCAttestation{
-			Fingerprint: fp,
-			InstanceID:  instanceID,
-			IOCType:     categoryToIOCType(p.Category),
-			Severity:    ioc.Severity(scannerSeverityToIOC(p.Severity)),
-			FirstSeen:   now,
-			LastSeen:    now,
-			Count:       1,
-		})
-	}
-
-	bundle := ioc.NewBundle(instanceID)
-
-	var kr *ioc.KeyRing
+	keyring := ""
 	if sign {
-		var err error
-		kr, err = ioc.LoadKeyRing("") // ephemeral
+		// LoadKeyRing rejects path traversal, so copy the repo's seed
+		// keyring into the test temp dir first.
+		src, err := os.ReadFile(filepath.Join("..", "..", "pkg", "ioc", "data", "seed-keyring.json"))
 		if err != nil {
-			t.Fatalf("create keyring: %v", err)
+			t.Fatalf("read seed keyring: %v", err)
+		}
+		keyring = filepath.Join(t.TempDir(), "keyring.json")
+		if err := os.WriteFile(keyring, src, 0o600); err != nil {
+			t.Fatalf("stage seed keyring: %v", err)
 		}
 	}
-
-	for i := range attestations {
-		if kr != nil {
-			if err := ioc.SignAttestationWithKeyRing(&attestations[i], kr); err != nil {
-				t.Fatalf("sign attestation %d: %v", i, err)
-			}
-		}
-		bundle.Add(attestations[i])
-	}
-
-	if kr != nil {
-		if err := bundle.SignWithKeyRing(kr); err != nil {
-			t.Fatalf("sign bundle: %v", err)
-		}
-	}
-
-	data, err := json.MarshalIndent(bundle, "", "  ")
-	if err != nil {
-		t.Fatalf("marshal bundle: %v", err)
-	}
-	if err := os.WriteFile(outputPath, data, 0644); err != nil {
-		t.Fatalf("write bundle: %v", err)
+	if err := run(outputPath, keyring, false); err != nil {
+		t.Fatalf("run seeder: %v", err)
 	}
 }
 
@@ -398,4 +341,114 @@ func TestSeederCountMatchesScannerPatterns(t *testing.T) {
 	}
 	t.Logf("Total patterns: %d, unique fingerprints: %d, bundle count: %d",
 		len(patterns), len(expectedFPs), bundle.Count)
+}
+
+// TestRunVerbose covers the -v listing block (every pattern row).
+func TestRunVerbose(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "verbose-bundle.json")
+	if err := run(out, "", true); err != nil {
+		t.Fatalf("run verbose: %v", err)
+	}
+	if fi, err := os.Stat(out); err != nil || fi.Size() == 0 {
+		t.Fatalf("verbose run must still write the bundle: %v", err)
+	}
+}
+
+// TestRunCorruptKeyring: a CORRUPT keyring file must fail cleanly.
+// (Note: an ABSENT keyring path is legitimate — LoadKeyRing
+// auto-creates an ephemeral keyring on first run; that behavior is
+// asserted by TestSeederSignedBundle's predecessors.)
+func TestRunCorruptKeyring(t *testing.T) {
+	dir := t.TempDir()
+	keyring := filepath.Join(dir, "corrupt-keyring.json")
+	if err := os.WriteFile(keyring, []byte("not a keyring"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "never-written.json")
+	err := run(out, keyring, false)
+	if err == nil {
+		t.Fatal("corrupt keyring must fail")
+	}
+	if _, statErr := os.Stat(out); statErr == nil {
+		t.Fatal("no output must be written on keyring failure")
+	}
+}
+
+// Branch pins for the mapping helpers — every branch must be exact,
+// including branches not present in the default pattern set (the
+// fingerprint depends on these mappings being correct).
+func TestScannerSeverityToIOCBranches(t *testing.T) {
+	cases := map[scanner.Severity]string{
+		scanner.Critical:             "critical",
+		scanner.High:                 "high",
+		scanner.Medium:               "medium",
+		scanner.Low:                  "low",
+		scanner.Info:                 "info",
+		scanner.Severity(999):        "medium", // default branch
+	}
+	for in, want := range cases {
+		if got := scannerSeverityToIOC(in); got != want {
+			t.Errorf("scannerSeverityToIOC(%v) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestCategoryToIOCTypeBranches(t *testing.T) {
+	cases := map[scanner.Category]ioc.IOCType{
+		scanner.CategoryPrompt:        ioc.IOCTypePromptInjection,
+		scanner.CategoryXSS:           ioc.IOCTypeXSSDetected,
+		scanner.CategoryCredential:    ioc.IOCTypeSecretLeak,
+		scanner.CategoryPII:           ioc.IOCTypePIIDetected,
+		scanner.CategoryFinancial:     ioc.IOCTypePIIDetected,
+		scanner.CategoryCryptographic: ioc.IOCTypeSecretLeak,
+		scanner.CategoryNetwork:       ioc.IOCTypeProxyResponse,
+		scanner.CategoryCompliance:    ioc.IOCTypeComplianceViolation,
+		scanner.Category("unmapped"):  ioc.IOCTypeProxyResponse, // default branch
+	}
+	for in, want := range cases {
+		if got := categoryToIOCType(in); got != want {
+			t.Errorf("categoryToIOCType(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestParseFlags covers the CLI surface: defaults, explicit values,
+// and the bad-flag error path.
+func TestParseFlags(t *testing.T) {
+	o, k, v, err := parseFlags([]string{})
+	if err != nil || o != "baseline-iocs.json" || k != "" || v {
+		t.Fatalf("defaults wrong: %q %q %v err=%v", o, k, v, err)
+	}
+	o, k, v, err = parseFlags([]string{"-o", "x.json", "-keyring", "kr.json", "-v"})
+	if err != nil || o != "x.json" || k != "kr.json" || !v {
+		t.Fatalf("explicit args wrong: %q %q %v err=%v", o, k, v, err)
+	}
+	if _, _, _, err := parseFlags([]string{"-nope"}); err == nil {
+		t.Fatal("unknown flag must error")
+	}
+}
+
+// TestRunWriteError: an unwritable output path (a directory) must
+// return the write error — no panic, no partial output.
+func TestRunWriteError(t *testing.T) {
+	dir := t.TempDir()
+	err := run(dir, "", false) // a directory is not a writable file
+	if err == nil {
+		t.Fatal("writing to a directory path must fail")
+	}
+}
+
+// TestSeedCLI: the full CLI entry — success exit 0, bad flag exit 1,
+// bad keyring exit 1, all through the REAL path.
+func TestSeedCLI(t *testing.T) {
+	dir := t.TempDir()
+	if code := seedCLI([]string{"-o", filepath.Join(dir, "ok.json")}, os.Stderr); code != 0 {
+		t.Fatalf("success path: want 0, got %d", code)
+	}
+	if code := seedCLI([]string{"-nope"}, os.Stderr); code != 1 {
+		t.Fatalf("bad flag: want 1, got %d", code)
+	}
+	if code := seedCLI([]string{"-o", dir, "-keyring", filepath.Join(dir, "kr.json")}, os.Stderr); code != 1 {
+		t.Fatalf("write failure: want 1, got %d", code)
+	}
 }

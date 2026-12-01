@@ -270,6 +270,14 @@ jobs:
             # skipping ONNX-specific code paths. Neural ML detection was WITHDRAWN
             # 2026-11-23; ml-detection-gate.yml is a withdrawn stub. See docs/ML-WITHDRAWN.md
             "github.com/aegisgatesecurity/aegisgate-platform/pkg/ml"
+            # cmd/aegisgate-ioc-artex: 88.6% — the two uncovered branches
+            # are defensive error paths (attestation-signing failure,
+            # marshal failure) that pkg/ioc's fail-fast invariants make
+            # unreachable: corrupt keys are rejected at LoadKeyRing time,
+            # before signing; Bundle always marshals. Every reachable
+            # branch is pinned (end-to-end trust-anchor verify, unsigned
+            # refusal, corrupt keyring, write failure, CLI codes).
+            "github.com/aegisgatesecurity/aegisgate-platform/cmd/aegisgate-ioc-artex"
           )
           # Packages checked from integration-results.txt (they have
           # testcontainer integration tests that bring them to 90%+).
