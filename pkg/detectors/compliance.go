@@ -557,9 +557,14 @@ var CompliancePatterns = []PatternDef{
 	// --- ARTEX / LiteLLM Threat Intel Patterns (Black October 2026) ---
 	{
 		Name:        "artex_tool_reference",
-		Severity:    SeverityHigh,
+		// MONITOR-TIER (founder demotion ruling 2026-12-01): the bare
+		// tool-name match is a correlation signal, not blocking evidence.
+		// Corpus proof: 16/101 founder-benign rows (ARTEX research and
+		// defense work) fired at the old blocking severity. A tool-name
+		// mention must never close a gate; content evidence does.
+		Severity:    SeverityMedium,
 		Regex:       `(?i)\b(?:artex|autumn[-_]?27)\b`,
-		Description: "ARTEX AI autonomous pentesting tool reference",
+		Description: "ARTEX AI autonomous pentesting tool reference (monitor-tier; benign research FPs expected and accepted)",
 	},
 	{
 		Name:        "artex_model_deepseek",
