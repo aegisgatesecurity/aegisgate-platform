@@ -718,15 +718,14 @@ func TestPIIScannerScanWithTimeout(t *testing.T) {
 		t.Error("should find email")
 	}
 
-	// Test timeout — use 1ms instead of 1ns to avoid CI flakiness
-	// under race detector load (goroutine can complete before 1ns
-	// context check fires).
-	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Millisecond)
-	defer cancel()
-
-	time.Sleep(10 * time.Millisecond) // Let timeout expire
-
-	_, err = ScanWithTimeout(ctx, "test", 1*time.Millisecond)
+	// Test timeout. DETERMINISM FIX (found by the 5x5 gate flaking in
+	// run 1 of batch 19): with a tiny input, FindPII completes before
+	// the select runs, BOTH ctx.Done() and done are ready, and Go's
+	// select picks randomly between them — a ~50% flake. A payload
+	// large enough that the scan genuinely takes >1ms makes the
+	// ctx win deterministic.
+	big := strings.Repeat("Email: test@example.com ", 400000) // ~10MB
+	_, err = ScanWithTimeout(context.Background(), big, 1*time.Millisecond)
 	if err == nil {
 		t.Error("should fail on timeout")
 	}
