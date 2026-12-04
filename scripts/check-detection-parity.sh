@@ -132,8 +132,17 @@ fi
 echo "=== Phase 1: Pattern Name Parity ==="
 echo ""
 
-# Platform: extract ALL pattern names from patterns.go
-ALL_PLATFORM=$(grep -oP '\{Name:\s*"\K[^"]+' "$PLATFORM_DIR/pkg/scanner/patterns.go" | sort -u)
+# Platform: extract ALL pattern names from vendored scanner detectors
+# (post-consolidation 2026-11: patterns moved from pkg/scanner/patterns.go
+# into upstream/aegisgate-scanner/pkg/detectors/ — same shape as Rampart)
+ALL_PLATFORM=""
+for platform_file in "$PLATFORM_DIR"/upstream/aegisgate-scanner/pkg/detectors/*.go; do
+    [[ "$platform_file" == *_test.go ]] && continue
+    [[ ! -f "$platform_file" ]] && continue
+    names=$(grep -oP 'Name:\s*"\K[^"]+' "$platform_file" 2>/dev/null || true)
+    ALL_PLATFORM="$ALL_PLATFORM$names"$'\n'
+done
+ALL_PLATFORM=$(echo "$ALL_PLATFORM" | grep -v '^$' | sort -u)
 
 # Also include ATLAS L2 patterns from compliance/atlas.go (Platform uses MITRE
 # technique IDs while other products use descriptive names — map them).
@@ -341,12 +350,17 @@ extract_platform_regex() {
     local name="$1"
     # Try backtick raw string first: {Name: "NAME", ...Regex: regexp.MustCompile(`CONTENT`)
     local regex
-    regex=$(grep -oP "\{Name:\s*\"${name}\".*?Regex:\s*regexp\.MustCompile\(\x60\K[^\x60]*" \
-        "$PLATFORM_DIR/pkg/scanner/patterns.go" 2>/dev/null | head -1)
-    if [[ -n "$regex" ]]; then
-        echo "$regex"
-        return
-    fi
+    # Post-consolidation: Platform patterns live in the vendored scanner
+    # detectors (upstream/aegisgate-scanner/pkg/detectors/*.go)
+    for platform_file in "$PLATFORM_DIR"/upstream/aegisgate-scanner/pkg/detectors/*.go; do
+        [[ "$platform_file" == *_test.go ]] && continue
+        regex=$(grep -oP "\{Name:\s*\"${name}\".*?Regex:\s*regexp\.MustCompile\(\x60\K[^\x60]*" \
+            "$platform_file" 2>/dev/null | head -1)
+        if [[ -n "$regex" ]]; then
+            echo "$regex"
+            return
+        fi
+    done
     # Fallback: string concatenation (e.g., regexp.MustCompile("[" + "\u200b" + ...))
     # This is rare — only for patterns with actual unicode chars in Go string syntax
     # Return a sentinel that won't match — these patterns need manual verification
