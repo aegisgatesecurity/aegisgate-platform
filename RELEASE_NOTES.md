@@ -1,11 +1,21 @@
 # AegisGate Platform Release Notes
 
-**Current Release**: v5.2.2 (2026-11-23)
+**Current Release**: v6.0.0 (2026-12-05)
 **Status**: General Availability (GA)
 
-> **2026-11-23 — ML Detection Withdrawn.** All neural ML detection (CharCNN-BiLSTM, DeBERTa, RoBERTa, meta-classifiers) is hard-disabled and the model files have been removed from this repository. All prior ML detection-rate claims are void. Deterministic regex/pattern detection is unaffected. See [docs/ML-WITHDRAWN.md](docs/ML-WITHDRAWN.md).
+> **2026-12-05 — v6.0.0: Product Consolidation & Adversarial Hardening.** The AegisGate product family is consolidated into the Platform as a single air-gap-safe product. The withdrawn neural ML layer is fully quarantined behind a build tag. A statistical behavioral baseline joins the enforcement stack in monitor-only mode. The ARTEX detection family is founder-adjudicated with seven signatures promoted to blocking tier — zero benign false positives across the 160-row adjudicated corpus.
 
 For full release history, see [CHANGELOG.md](CHANGELOG.md).
+
+## v6.0.0 — Product Consolidation, Behavioral Baseline, Adversarial Hardening (2026-12-05)
+
+**Adversarial hardening** (13 defects fixed): `/metrics` moved to a dedicated loopback-only listener; incident-engine concurrency fixes; behavioral-detector NaN guards and bounded baselines; MCP audit API hardening; encrypted-audit crash recovery; health-check and latency-gate fixes.
+
+**ARTEX detection campaign** (closed 2026-12-01): six B-set signatures plus `report_frame` promoted to blocking tier, wired into both engine paths; `artex_tool_reference` demoted after a parity-gate violation; multilingual benign family added under blind adjudication. **Result: 7 blocking-tier signatures, 160-row founder-adjudicated corpus, zero benign false positives across all 11 signatures.**
+
+**Coverage floor**: CI-gated 90% (target 95%+), real assertion-based coverage with negative tests.
+
+**Breaking**: `AEGISGATE_ML_*` environment variables and ML config fields are removed; `/metrics` port changed (see CHANGELOG for migration notes).
 
 ## v5.2.2 — ML Withdrawn (2026-11-23)
 
