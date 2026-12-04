@@ -1,4 +1,4 @@
-## [6.0.0] - 2026-11-27 — Product Consolidation, Behavioral Baseline, Adversarial Hardening
+## [6.0.0] - 2026-12-05 — Product Consolidation, Behavioral Baseline, Adversarial Hardening
 
 ### Adversarial hardening (break-the-toys campaign — 13 defects fixed)
 
@@ -42,8 +42,21 @@
 - **UTF-8 corruption** in `NormalizeHTMLEntities` numeric-entity path (byte-level scan; entities are ASCII — rune-level scanning corrupted invalid UTF-8).
 - Timing-fragile scheduler test; concurrent-session test now encodes the production locking contract.
 
+### ARTEX detection campaign (founder-adjudicated, closed 2026-12-01)
+- **Six B-set ARTEX signatures promoted to blocking tier** (`Monitor:false`) and wired into **both** engine paths — the scanner list *and* the `detectAllByLines` fast path, because dotall regexes span line boundaries the fast path would otherwise miss.
+- **`report_frame` promoted to blocking** after a three-marker tightening (5 → 3 TP markers; two markers overfired on benign content).
+- **7 blocking-tier ARTEX signatures total.**
+- **`artex_tool_reference` demoted High → Medium** across all four definitions after a parity-gate violation — a signature must clear the same bar to *keep* a tier as to gain one.
+- **S3R6 multilingual benign family** added under adjudication protocol amendment 1 (dual-text pairs; "unverifiable" ≠ "malicious").
+- **Corpus closed at 160 rows — 121 benign, 39 suspicious/malicious — with ZERO benign false positives across all 11 signatures.** Every row adjudicated blind; the founder is sole adjudicator for labeling disputes.
+
+### Coverage floor (CI-gated)
+- 28-batch coverage stretch: CI floor raised from 85% to **90%** (target 95%+ everywhere).
+- `pkg/compliance` is included by policy and never coverage-gated.
+- Coverage is **real**: assertion-based tests plus negative tests — no hollow coverage.
+
 ### Validation
-- Main module 123 packages ×5 green; upstream module 60 ×5 green; `-race` clean both modules; `go vet` clean; fuzz campaigns clean on all 5 targets with crasher corpora banked as regression seeds.
+- Main module 125 packages ×5 green; upstream module 18 packages ×5 green; `-race` clean both modules; `go vet` clean; fuzz campaigns clean on all 5 targets with crasher corpora banked as regression seeds.
 
 ## [5.2.2] - 2026-11-23 — ML Withdrawn
 
