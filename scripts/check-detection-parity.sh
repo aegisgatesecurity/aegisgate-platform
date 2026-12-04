@@ -474,8 +474,16 @@ else
 fi
 echo ""
 
-# --- Scanner ↔ Rampart regex content check (HARD gate) — copy integrity ---
+# --- Scanner ↔ Rampart regex content check (ADVISORY — founder ruling 2026-12-04) ---
+# The copy-integrity premise broke during separate hardening campaigns:
+# ~30 patterns are Rampart-hardened, ~15 are Scanner-tighter, ~4 are
+# different designs (name-matching vs behavior-matching). Neither repo
+# is globally canonical; content reconciliation is a per-pattern
+# adjudication (see plans/ detection-parity adjudication pack, corpus-
+# validated like ARTEX). Pattern-NAME parity remains the hard gate.
+# This check re-arms as a HARD gate once the content corpus is ruled.
 SCANNER_REGEX_MISMATCHES=0
+SCANNER_REGEX_WARN=0
 SCANNER_REGEX_TOTAL=0
 
 if [[ $SCANNER_ENABLED -eq 1 ]]; then
@@ -493,8 +501,8 @@ if [[ $SCANNER_ENABLED -eq 1 ]]; then
 
         if [[ "$s_re" != "$r_re" ]]; then
             echo -e "  ${RED}❌ $pattern: Scanner ≠ Rampart${NC}"
-            echo "     Scanner:  ${s_re:0:120}${s_re:120:+...}"
-            echo "     Rampart:  ${r_re:0:120}${r_re:120:+...}"
+            echo "     Scanner:  ${s_re:0:120}$([[ ${#s_re} -gt 120 ]] && echo '...')"
+            echo "     Rampart:  ${r_re:0:120}$([[ ${#r_re} -gt 120 ]] && echo '...')"
             SCANNER_REGEX_MISMATCHES=$((SCANNER_REGEX_MISMATCHES + 1))
         fi
     done <<< "$ALL_SCANNER"
@@ -503,8 +511,8 @@ if [[ $SCANNER_ENABLED -eq 1 ]]; then
         echo -e "${GREEN}✅ Scanner ↔ Rampart: All $SCANNER_REGEX_TOTAL patterns have matching regex content${NC}"
     else
         echo ""
-        echo -e "${RED}$SCANNER_REGEX_MISMATCHES pattern(s) have regex content divergence between Scanner and Rampart${NC}"
-        EXIT_CODE=1
+        echo -e "${YELLOW}⚠ $SCANNER_REGEX_MISMATCHES pattern(s) have regex content divergence between Scanner and Rampart (ADVISORY — adjudication pending, see plans/ parity adjudication pack)${NC}"
+        SCANNER_REGEX_WARN=1
     fi
 fi
 echo ""
@@ -554,7 +562,9 @@ echo "  Hash parity is moot until a retrained, re-audited model ships."
 
 PLATFORM_HASH=$(grep -oP 'ExpectedModelHash\s*=\s*"\K[^"]+' "$PLATFORM_DIR/pkg/ml/detector.go" 2>/dev/null | head -1)
 RAMPART_HASH=$(grep -oP 'ExpectedModelHash\s*=\s*"\K[^"]+' "$RAMPART_DIR/internal/ml/detector.go" 2>/dev/null | head -1)
-LENS_HASH=$(grep -oP "(?:EXPECTED_HASH|expectedHash|MODEL_HASH)\s*[:=]\s*['\"]\K[a-f0-9]{64}" "$LENS_DIR/src/detectors/ml/threat-detector-js.js" 2>/dev/null | head -1)
+LENS_HASH=$(grep -oP "(?:EXPECTED_HASH|expectedHash|MODEL_HASH)\s*[:=]\s*['\"]\K[a-f0-9]{64}" "$LENS_DIR/src/detectors/ml/threat-detector-js.js" 2>/dev/null | head -1 || true)
+# ML withdrawn 2026-11-23: the Lens ML detector file no longer exists;
+# a missing hash is expected and must not abort the script (set -e).
 
 SCANNER_HASH=""
 SCANNER_HASH_MISMATCH=0
@@ -685,7 +695,8 @@ echo "=== Phase 6: ML Threshold Alignment ==="
 
 PLATFORM_THRESH=$(grep -oP 'Threshold\s*[:=]\s*\K[0-9.]+' "$PLATFORM_DIR/upstream/aegisgate/pkg/proxy/evasion_suite_test.go" 2>/dev/null | head -1)
 RAMPART_THRESH=$(grep -oP 'Threshold\s*[:=]\s*\K[0-9.]+' "$RAMPART_DIR/internal/detectors/evasion_suite_test.go" 2>/dev/null | head -1)
-LENS_THRESH=$(grep -oP 'THRESHOLD\s*=\s*\K[0-9.]+' "$LENS_DIR/src/detectors/ml/threat-detector-js.js" 2>/dev/null | head -1)
+LENS_THRESH=$(grep -oP 'THRESHOLD\s*=\s*\K[0-9.]+' "$LENS_DIR/src/detectors/ml/threat-detector-js.js" 2>/dev/null | head -1 || true)
+# ML withdrawn 2026-11-23: the Lens ML detector file no longer exists.
 
 SCANNER_THRESH=""
 if [[ $SCANNER_ENABLED -eq 1 ]]; then
