@@ -17,6 +17,7 @@ import (
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ctxkeys"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/testdb"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/tier"
 	"github.com/aegisgatesecurity/aegisgate/pkg/opsec"
 )
@@ -33,14 +34,10 @@ func covPGURL() string {
 // postgresStorageBackend plus the owning PostgresStore.
 func covNewBackend(t *testing.T) (*postgresStorageBackend, *ioc.PostgresStore) {
 	t.Helper()
-	cfg := ioc.DefaultDatabaseConfig()
-	cfg.URL = covPGURL()
-	cfg.MinConns = 1
-	store, err := ioc.NewPostgresStore(context.Background(), cfg)
-	if err != nil {
-		t.Fatalf("NewPostgresStore: %v", err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	// Isolated ephemeral PostgreSQL container (pkg/testdb) — the shared
+	// dev instance at localhost:5433 does not exist on CI runners.
+	store, cleanup := testdb.SetupTestDB(t)
+	t.Cleanup(func() { cleanup() })
 	backend, err := newPostgresStorageBackend(store)
 	if err != nil {
 		t.Fatalf("newPostgresStorageBackend: %v", err)
