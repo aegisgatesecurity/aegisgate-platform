@@ -376,7 +376,7 @@ func DefaultConfig() *Config {
 		},
 		Agent: *agconfig.DefaultConfig(),
 		Dashboard: DashboardConfig{
-			Enabled:  true,
+			Enabled: true,
 			// P1 fix (audit 2026-11-30): loopback by default — remote
 			// dashboard exposure is an explicit operator decision.
 			BindAddr: "127.0.0.1",

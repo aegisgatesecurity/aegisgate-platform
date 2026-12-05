@@ -379,12 +379,12 @@ func TestRunCorruptKeyring(t *testing.T) {
 // fingerprint depends on these mappings being correct).
 func TestScannerSeverityToIOCBranches(t *testing.T) {
 	cases := map[scanner.Severity]string{
-		scanner.Critical:             "critical",
-		scanner.High:                 "high",
-		scanner.Medium:               "medium",
-		scanner.Low:                  "low",
-		scanner.Info:                 "info",
-		scanner.Severity(999):        "medium", // default branch
+		scanner.Critical:      "critical",
+		scanner.High:          "high",
+		scanner.Medium:        "medium",
+		scanner.Low:           "low",
+		scanner.Info:          "info",
+		scanner.Severity(999): "medium", // default branch
 	}
 	for in, want := range cases {
 		if got := scannerSeverityToIOC(in); got != want {

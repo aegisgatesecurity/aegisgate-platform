@@ -159,7 +159,6 @@ type IOCAttestation struct {
 	Value string `json:"value,omitempty"`
 }
 
-
 // AttestationPayload returns the JSON bytes that the signature
 // covers. This is the canonicalized JSON of the attestation with
 // the Signature field zeroed. It is exported so Bundle.Sign

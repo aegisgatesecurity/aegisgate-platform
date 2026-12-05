@@ -7,9 +7,9 @@ package response
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
-	"strings"
 )
 
 func TestNewPIIScanner(t *testing.T) {

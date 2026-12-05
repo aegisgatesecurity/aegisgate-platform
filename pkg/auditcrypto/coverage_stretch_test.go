@@ -3,11 +3,11 @@ package auditcrypto
 import (
 	"context"
 	"fmt"
-	"time"
 	"os"
 	"path/filepath"
 	"regexp"
 	"testing"
+	"time"
 
 	"github.com/aegisgatesecurity/aegisgate/pkg/opsec"
 )

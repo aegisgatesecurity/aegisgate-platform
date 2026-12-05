@@ -75,12 +75,24 @@ jobs:
           path: aegisgate-rampart
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      # 2026-12-05: upstream/aegisgate-scanner is gitignored in the platform
+      # repo (local-only vendored copy); on runners the platform's pattern
+      # source is the scanner repo checkout. The parity script falls back
+      # to SCANNER_DIR when the vendored copy is absent.
+      - name: Checkout Scanner
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # actions/checkout@v6
+        with:
+          repository: aegisgatesecurity/aegisgate-scanner
+          path: aegisgate-scanner
+          token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Run parity check
         run: |
           cd aegisgate-platform
           PLATFORM_DIR=$GITHUB_WORKSPACE/aegisgate-platform \
           LENS_DIR=$GITHUB_WORKSPACE/aegisgate-lens \
           RAMPART_DIR=$GITHUB_WORKSPACE/aegisgate-rampart \
+          SCANNER_DIR=$GITHUB_WORKSPACE/aegisgate-scanner \
           bash scripts/check-detection-parity.sh
 
       - name: Run normalization conformance check

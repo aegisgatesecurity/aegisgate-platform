@@ -9,11 +9,11 @@
 package auth
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"context"
+	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -84,13 +84,13 @@ func generateRandomSecret() string {
 }
 
 type Config struct {
-	JWTSigningKey    []byte
-	APIAuthToken     string
+	JWTSigningKey []byte
+	APIAuthToken  string
 	// generatedDefaults is true when Config came from DefaultConfig()
 	// with per-process generated secrets (P0 fix 2026-11-29).
 	generatedDefaults bool
-	TokenExpiryHours int
-	RequireAuth      bool
+	TokenExpiryHours  int
+	RequireAuth       bool
 
 	// ScopedTokens maps token strings to ScopedToken entries with
 	// restricted roles/tiers. If a token matches both the legacy
@@ -117,11 +117,11 @@ func DefaultConfig() *Config {
 		// JWT_SIGNING_KEY / API_AUTH_TOKEN env vars or config for real
 		// deployments. The first-run generated token is printed once at
 		// startup by the caller.
-		JWTSigningKey:    []byte(generateRandomSecret()),
-		APIAuthToken:     generateRandomSecret(),
+		JWTSigningKey:     []byte(generateRandomSecret()),
+		APIAuthToken:      generateRandomSecret(),
 		generatedDefaults: true,
-		TokenExpiryHours: 24,
-		RequireAuth:      true, // Security-first: auth enabled by default
+		TokenExpiryHours:  24,
+		RequireAuth:       true, // Security-first: auth enabled by default
 	}
 }
 

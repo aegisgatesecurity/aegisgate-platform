@@ -161,10 +161,10 @@ func (u *SSOUser) RoleAtLeast(required string) bool {
 
 // SSOSession represents an SSO authentication session
 type SSOSession struct {
-	ID             string
-	User           *SSOUser
-	UserID         string
-	SessionID      string
+	ID        string
+	User      *SSOUser
+	UserID    string
+	SessionID string
 	// TenantID scopes the session to a tenant when the IdP asserts one
 	// (P0 fix 2026-11-29) — propagated into the request context by the
 	// auth middleware so SSO users run tenant-scoped queries under RLS.

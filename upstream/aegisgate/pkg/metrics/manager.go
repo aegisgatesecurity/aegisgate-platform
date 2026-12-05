@@ -8,10 +8,10 @@
 package metrics
 
 import (
-	"strconv"
 	"context"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 )
 

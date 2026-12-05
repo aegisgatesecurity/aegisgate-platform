@@ -28,7 +28,6 @@
 package auditcrypto
 
 import (
-	"log/slog"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -36,6 +35,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"

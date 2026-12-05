@@ -110,8 +110,8 @@ func TestCommunitySIEMDispatcher(t *testing.T) {
 	// plain struct (NewSIEMDispatcher is license-gated; not needed to pin
 	// the no-op methods).
 	d := &SIEMDispatcher{}
-	d.Run(nil) // no-op, must not panic (ctx ignored)
-	d.Stop()   // no-op
+	d.Run(nil)     // no-op, must not panic (ctx ignored)
+	d.Stop()       // no-op
 	s := d.Stats() // zero-valued
 	if s.EventsPolled != 0 || s.EventsForwarded != 0 || s.EventsDropped != 0 || s.Errors != 0 {
 		t.Fatalf("community stats must be zero-valued: %+v", s)

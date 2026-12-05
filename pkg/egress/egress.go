@@ -139,7 +139,7 @@ func (p *EgressPolicy) RemoveDeny(host string) {
 type EgressChecker struct {
 	policy *EgressPolicy
 	stats  EgressStats
-	dyn dynamicDeny
+	dyn    dynamicDeny
 }
 
 // NewEgressChecker creates a checker from the given policy.

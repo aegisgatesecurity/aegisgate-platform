@@ -61,7 +61,7 @@ func TestConfigFromEnv(t *testing.T) {
 			envJWT:      "",
 			envAPI:      "",
 			wantRequire: true, // Security-first: auth required by default
-			wantJWT:     "", // "" = generated per-process (P0 fix 2026-11-29)
+			wantJWT:     "",   // "" = generated per-process (P0 fix 2026-11-29)
 			wantAPI:     "",
 		},
 		{
@@ -70,7 +70,7 @@ func TestConfigFromEnv(t *testing.T) {
 			envJWT:      "",
 			envAPI:      "",
 			wantRequire: false, // Explicit opt-out
-			wantJWT:     "", // "" = generated per-process (P0 fix 2026-11-29)
+			wantJWT:     "",    // "" = generated per-process (P0 fix 2026-11-29)
 			wantAPI:     "",
 		},
 		{
@@ -644,7 +644,7 @@ func TestAdminOnly_AdminRoleAllowed(t *testing.T) {
 		APIAuthToken:     "test-api-token",
 		TokenExpiryHours: 24,
 		RequireAuth:      true,
-		ScopedTokens:     map[string]ScopedToken{ "scoped-admin": {Token: "scoped-admin", Role: rbac.UserRoleAdmin, Tier: "enterprise"} },
+		ScopedTokens:     map[string]ScopedToken{"scoped-admin": {Token: "scoped-admin", Role: rbac.UserRoleAdmin, Tier: "enterprise"}},
 	}
 	m := NewMiddleware(cfg)
 

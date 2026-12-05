@@ -60,7 +60,6 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/incident"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/legalhold"
-	"github.com/aegisgatesecurity/aegisgate-platform/pkg/userstore"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/lensbackend"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/license"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/logging"
@@ -79,6 +78,7 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/tenant"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/tier"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/tracing"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/userstore"
 	upstreammetrics "github.com/aegisgatesecurity/aegisgate/pkg/metrics"
 	"github.com/aegisgatesecurity/aegisgate/pkg/opsec"
 	"github.com/aegisgatesecurity/aegisgate/pkg/proxy"
@@ -1577,7 +1577,6 @@ func main() {
 		log.Println("Bridge initialized: AegisGuard LLM calls routed through AegisGate")
 	}
 
-
 	// ============================================================
 	// Component 5: ACP (Agent Communication Protocol) Guard
 	// ============================================================
@@ -1637,7 +1636,6 @@ func main() {
 		writeJSON(w, map[string]string{"status": "disabled", "reason": "trust framework requires enterprise build"})
 	})
 	log.Printf("Trust Framework: enterprise feature (not available in community build)")
-
 
 	// ============================================================
 	// Component 3: AegisGuard MCP Server / Scanner
@@ -2263,7 +2261,7 @@ func main() {
 	// the shipped SDKs call (POST/GET /api/v1/legal-holds, GET/DELETE
 	// /{id}, GET /check/{entityID}). Wire contract: sdk/go/types.go.
 	wireLegalHoldHandlers(dashMux, authMiddleware, legalHoldSvc)
-	
+
 	// SDK-BUILDS-SERVER (2026-11-30): /auth/users — local API-account
 	// management, the SDK's exact two verbs, admin-role-gated.
 	userSvc := userstore.NewService()
@@ -2283,9 +2281,6 @@ func main() {
 	wireGuardrailsCheckHandlers(dashMux, authMiddleware)
 	log.Printf("[GUARDRAILS] content-check API enabled at /api/v1/guardrails/check")
 	log.Printf("[LEGALHOLD] HTTP API enabled at /api/v1/legal-holds")
-
-	wireLegalHoldHandlers(dashMux, authMiddleware, legalHoldSvc)
-	log.Printf("[LEGALHOLD] Legal hold API enabled at /api/v1/legal-holds")
 
 	// DSAR (Data Subject Access Request) service — GDPR Articles 15-20.
 	// The DSAR service exports and erases user/agent data across all
@@ -3484,53 +3479,11 @@ func main() {
 
 	log.Printf("Maintenance: API endpoint mounted at /api/v1/maintenance")
 
-	// Policy info endpoint — requires auth to prevent unauthenticated
-	// disclosure of security policy configuration and tier details.
-	dashMux.HandleFunc("/api/v1/policies", authMiddleware.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		policies := map[string]interface{}{
-			"success": true,
-			"data": []map[string]interface{}{
-				{
-					"name":      "rate_limiting",
-					"framework": "ATLAS",
-					"severity":  "medium",
-					"enabled":   true,
-					"details":   fmt.Sprintf("Proxy: %d RPM, MCP: %d RPM", platformTier.RateLimitProxy(), platformTier.RateLimitMCP()),
-				},
-				{
-					"name":      "mcp_guardrails",
-					"framework": "NIST-AI-RMF",
-					"severity":  "high",
-					"enabled":   mcpGuardrails != nil,
-					"details":   fmt.Sprintf("Max %d concurrent MCP sessions", platformTier.MaxConcurrentMCP()),
-				},
-				{
-					"name":      "audit_logging",
-					"framework": "SOC2",
-					"severity":  "medium",
-					"enabled":   true,
-					"details":   fmt.Sprintf("Retention: %d days", platformTier.LogRetentionDays()),
-				},
-				{
-					"name":      "certificate_automation",
-					"framework": "PCI-DSS",
-					"severity":  "high",
-					"enabled":   certCfg.AutoGenerate,
-					"details":   "Self-signed CA with auto-generation",
-				},
-				{
-					"name":      "persistence",
-					"framework": "HIPAA",
-					"severity":  "low",
-					"enabled":   true,
-					"details":   fmt.Sprintf("File-backed audit storage, %d day retention", platformTier.LogRetentionDays()),
-				},
-			},
-		}
-		data, _ := json.Marshal(policies)
-		writeBytes(w, data)
-	}))
+	// NOTE: /api/v1/policies is served by wirePoliciesHandlers (the live
+	// PolicyEngine read API). A legacy inline static-policy handler was
+	// removed here — it double-registered the pattern on dashMux and
+	// panicked ServeMux at startup (found by remote Detection Gate,
+	// 2026-12-05; local boot repro confirmed).
 
 	// Static UI file server
 	dashMux.Handle("/ui/", http.StripPrefix("/ui/", http.FileServer(http.Dir("ui/frontend"))))

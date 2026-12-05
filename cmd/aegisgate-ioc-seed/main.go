@@ -30,10 +30,10 @@
 package main
 
 import (
-	"io"
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"sort"
 	"time"
