@@ -278,7 +278,7 @@ func (d *Detector) Score(agentID string, fv FeatureVector) Result {
 
 	d.mu.RLock()
 	ab := d.baselines[agentID]
-	var conf Confidence = ConfidenceProvisional
+	var conf = ConfidenceProvisional
 	boost := p.ProvisionalBoost
 	if ab == nil {
 		// Cold start: score against the expert profile directly.

@@ -117,7 +117,9 @@ func ExtractArchive(path string) (*ExtractResult, error) {
 	result := &ExtractResult{
 		Dir: tmpDir,
 		Cleanup: func() {
-			os.RemoveAll(tmpDir)
+			// Best-effort removal of the temp dir; leftover dirs under the
+			// OS temp root are harmless and eventually pruned by the OS.
+			_ = os.RemoveAll(tmpDir)
 		},
 	}
 
@@ -161,7 +163,8 @@ func extractZip(zipPath, destDir string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open zip: %w", err)
 	}
-	defer r.Close()
+	// Read-only zip reader; a Close error after a full read is not actionable.
+	defer func() { _ = r.Close() }()
 
 	var files []string
 	var totalSize int64
@@ -186,7 +189,7 @@ func extractZip(zipPath, destDir string) ([]string, error) {
 		}
 
 		// Check uncompressed size limit.
-		if int64(f.UncompressedSize64) > MaxExtractionSize {
+		if f.UncompressedSize64 > uint64(MaxExtractionSize) {
 			return nil, fmt.Errorf("archive bomb: file %s uncompressed size %d exceeds max %d",
 				f.Name, f.UncompressedSize64, MaxExtractionSize)
 		}
@@ -206,9 +209,9 @@ func extractZip(zipPath, destDir string) ([]string, error) {
 		}
 
 		// Write file with size limit enforcement.
-		outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0640) //nosec G302 -- extracted archive file
+		outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0640) // #nosec G302 G304 -- extracted archive file under the sanitized, traversal-checked temp dir
 		if err != nil {
-			rc.Close()
+			_ = rc.Close() // error path: best-effort cleanup before returning
 			return nil, fmt.Errorf("create file %s: %w", destPath, err)
 		}
 
@@ -216,14 +219,15 @@ func extractZip(zipPath, destDir string) ([]string, error) {
 		limited := io.LimitReader(rc, MaxExtractionSize)
 		n, err := io.Copy(outFile, limited)
 		if err != nil {
-			rc.Close()
-			outFile.Close()
+			_ = rc.Close()      // error path: best-effort cleanup
+			_ = outFile.Close() // error path: best-effort cleanup
 			return nil, fmt.Errorf("write file %s: %w", destPath, err)
 		}
 		totalSize += n
 
-		rc.Close()
-		outFile.Close()
+		// Copy succeeded; close errors cannot change the extracted content.
+		_ = rc.Close()
+		_ = outFile.Close()
 
 		relPath, _ := filepath.Rel(destDir, destPath)
 		files = append(files, filepath.ToSlash(relPath))
@@ -238,17 +242,19 @@ func extractZip(zipPath, destDir string) ([]string, error) {
 
 // extractTarGz extracts a .tar.gz archive to the target directory.
 func extractTarGz(tarGzPath, destDir string) ([]string, error) {
-	f, err := os.Open(tarGzPath)
+	f, err := os.Open(tarGzPath) // #nosec G304 -- archive path is caller-supplied and existence-checked by the walker
 	if err != nil {
 		return nil, fmt.Errorf("open tar.gz: %w", err)
 	}
-	defer f.Close()
+	// Read-only file handle; a Close error is not actionable.
+	defer func() { _ = f.Close() }()
 
 	gzr, err := gzip.NewReader(f)
 	if err != nil {
 		return nil, fmt.Errorf("create gzip reader: %w", err)
 	}
-	defer gzr.Close()
+	// Decompression already fully consumed; a Close error is not actionable.
+	defer func() { _ = gzr.Close() }()
 
 	return extractTar(gzr, destDir)
 }
@@ -259,11 +265,12 @@ func extractTarGz(tarGzPath, destDir string) ([]string, error) {
 
 // extractTarBz2 extracts a .tar.bz2 archive to the target directory.
 func extractTarBz2(tarBz2Path, destDir string) ([]string, error) {
-	f, err := os.Open(tarBz2Path)
+	f, err := os.Open(tarBz2Path) // #nosec G304 -- archive path is caller-supplied and existence-checked by the walker
 	if err != nil {
 		return nil, fmt.Errorf("open tar.bz2: %w", err)
 	}
-	defer f.Close()
+	// Read-only file handle; a Close error is not actionable.
+	defer func() { _ = f.Close() }()
 
 	bz2r := bzip2.NewReader(f)
 
@@ -320,7 +327,7 @@ func extractTar(r io.Reader, destDir string) ([]string, error) {
 				return nil, fmt.Errorf("create parent dir: %w", err)
 			}
 
-			outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0640) //nosec G302 -- extracted archive file
+			outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0640) // #nosec G302 G304 -- extracted archive file under the sanitized, traversal-checked temp dir
 			if err != nil {
 				return nil, fmt.Errorf("create file %s: %w", destPath, err)
 			}
@@ -329,11 +336,12 @@ func extractTar(r io.Reader, destDir string) ([]string, error) {
 			limited := io.LimitReader(tr, MaxExtractionSize)
 			n, err := io.Copy(outFile, limited)
 			if err != nil {
-				outFile.Close()
+				_ = outFile.Close() // error path: best-effort cleanup
 				return nil, fmt.Errorf("write file %s: %w", destPath, err)
 			}
 			totalSize += n
-			outFile.Close()
+			// Copy succeeded; a close error cannot change the extracted content.
+			_ = outFile.Close()
 
 			relPath, _ := filepath.Rel(destDir, destPath)
 			files = append(files, filepath.ToSlash(relPath))

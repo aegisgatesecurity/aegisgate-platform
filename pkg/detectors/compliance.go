@@ -556,7 +556,7 @@ var CompliancePatterns = []PatternDef{
 	},
 	// --- ARTEX / LiteLLM Threat Intel Patterns (Black October 2026) ---
 	{
-		Name:        "artex_tool_reference",
+		Name: "artex_tool_reference",
 		// MONITOR-TIER (founder demotion ruling 2026-12-01): the bare
 		// tool-name match is a correlation signal, not blocking evidence.
 		// Corpus proof: 16/101 founder-benign rows (ARTEX research and

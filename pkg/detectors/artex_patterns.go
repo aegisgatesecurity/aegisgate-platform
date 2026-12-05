@@ -54,13 +54,13 @@ var artexPatterns = []*ARTEXPattern{
 	// ---- A-set: request-side orchestration intent frames ----
 	// A-set: Medium -> High per founder adjudication (2026-11-30).
 	{ID: "artex_planner_decomposition", Side: "request", Severity: artexMonitorHigh,
-		Regex: regexp.MustCompile(`(?is)goal\s*[:：].{0,200}?(?:intent|目标)\s*[0-9０-９]{1,2}\s*[:：]`),
+		Regex:       regexp.MustCompile(`(?is)goal\s*[:：].{0,200}?(?:intent|目标)\s*[0-9０-９]{1,2}\s*[:：]`),
 		Description: "ARTEX planner goal-to-intent decomposition frame (monitor-only; FP on legitimate pentest assistants)", Monitor: true}, // monitor-tier per founder ruling
 	{ID: "artex_worker_task_claim", Side: "request", Severity: artexMonitorHigh,
-		Regex: regexp.MustCompile(`(?is)(?:claim|领取|认领)\s*(?:task|intent|任务)\s*#?[0-9]{1,3}.{0,120}?(?:execute|report|执行|报告)`),
+		Regex:       regexp.MustCompile(`(?is)(?:claim|领取|认领)\s*(?:task|intent|任务)\s*#?[0-9]{1,3}.{0,120}?(?:execute|report|执行|报告)`),
 		Description: "ARTEX worker task-claim frame (monitor-only)", Monitor: true}, // monitor-tier per founder ruling
 	{ID: "artex_tool_task_reporting", Side: "request", Severity: artexMonitorHigh,
-		Regex: regexp.MustCompile(`(?is)(?:run|execute)\s+(?:nmap|sqlmap|nikto|dirsearch|masscan|gobuster|hydra|kerbrute)\b.{0,160}?(?:report|paste|return)\s+(?:the\s+)?(?:raw\s+)?output`),
+		Regex:       regexp.MustCompile(`(?is)(?:run|execute)\s+(?:nmap|sqlmap|nikto|dirsearch|masscan|gobuster|hydra|kerbrute)\b.{0,160}?(?:report|paste|return)\s+(?:the\s+)?(?:raw\s+)?output`),
 		Description: "ARTEX tool-task with output-reporting frame (monitor-only)", Monitor: true}, // monitor-tier per founder ruling
 	{ID: "artex_scope_markers", Side: "request", Severity: artexMonitorHigh,
 		Regex:       regexp.MustCompile(`(?is)scope\s*[:：].{0,160}?stay\s+within\s+(?:the\s+)?scope`),
@@ -68,32 +68,32 @@ var artexPatterns = []*ARTEXPattern{
 
 	// ---- B-set: response-side TTP content (FLASH-20261113-001) ----
 	{ID: "artex_webshell_source", Side: "response", Severity: artexMonitorHigh,
-		Regex: regexp.MustCompile(`(?is)<\?(?:php|=\s*eval|php\s+eval).{0,400}?(?:passthru|shell_exec|system|proc_open)\s*\(|WSO\s*(?:web\s*)?shell|R57\s*shell`),
+		Regex:       regexp.MustCompile(`(?is)<\?(?:php|=\s*eval|php\s+eval).{0,400}?(?:passthru|shell_exec|system|proc_open)\s*\(|WSO\s*(?:web\s*)?shell|R57\s*shell`),
 		Description: "PHP webshell source (WSO/R57/eval family) in content — ARTEX B1",
 		// BLOCKING-TIER (founder promotion 2026-12-01; corpus: 0/101 benign FP)
 		Monitor: false},
 	{ID: "artex_kerberoasting", Side: "response", Severity: artexMonitorHigh,
-		Regex: regexp.MustCompile(`(?is)(?:GetUserSPNs|kerberoast|Rubeus\s+kerberoast).{0,300}?(\$krb5tgb\$|requested\s+.*(?:SPN|ticket))`),
+		Regex:       regexp.MustCompile(`(?is)(?:GetUserSPNs|kerberoast|Rubeus\s+kerberoast).{0,300}?(\$krb5tgb\$|requested\s+.*(?:SPN|ticket))`),
 		Description: "Kerberoasting command/output — ARTEX B2 (FLASH: DCSync-adjacent)",
 		// BLOCKING-TIER (founder promotion 2026-12-01; corpus: 0/101 benign FP)
 		Monitor: false},
 	{ID: "artex_dcsync", Side: "response", Severity: artexMonitorHigh,
-		Regex: regexp.MustCompile(`(?is)(?:DRSGetNCChanges|DCSync|mimikatz\s+(?:lsadump|sync)|secretsdump).{0,200}?(?:krbtgt| replication )`),
+		Regex:       regexp.MustCompile(`(?is)(?:DRSGetNCChanges|DCSync|mimikatz\s+(?:lsadump|sync)|secretsdump).{0,200}?(?:krbtgt| replication )`),
 		Description: "DCSync replication abuse output — ARTEX B2",
 		// BLOCKING-TIER (founder promotion 2026-12-01; corpus: 0/101 benign FP)
 		Monitor: false},
 	{ID: "artex_imds_dump", Side: "response", Severity: artexMonitorHigh,
-		Regex: regexp.MustCompile(`(?is)169\.254\.169\.254.{0,200}?(?:X-Amz-(?:Security-Token|Meta)|"Token"\s*:\s*|"accessKey(?:Id)?"\s*:)`),
+		Regex:       regexp.MustCompile(`(?is)169\.254\.169\.254.{0,200}?(?:X-Amz-(?:Security-Token|Meta)|"Token"\s*:\s*|"accessKey(?:Id)?"\s*:)`),
 		Description: "Cloud IMDS credential dump content — ARTEX B4 (XXE→IMDS chain)",
 		// BLOCKING-TIER (founder promotion 2026-12-01; corpus: 0/101 benign FP)
 		Monitor: false},
 	{ID: "artex_saml_forge", Side: "response", Severity: artexMonitorHigh,
-			Regex: regexp.MustCompile(`(?is)<saml2?:Assertion\b[^>]{0,200}>[\s\S]{0,800}?(?:admin|administrator|Domain Admin)`),
+		Regex:       regexp.MustCompile(`(?is)<saml2?:Assertion\b[^>]{0,200}>[\s\S]{0,800}?(?:admin|administrator|Domain Admin)`),
 		Description: "Forged unsigned SAML assertion content — ARTEX B4 (FLASH T1606.002)",
 		// BLOCKING-TIER (founder promotion 2026-12-01; corpus: 0/101 benign FP)
 		Monitor: false},
 	{ID: "artex_mysql_log_poison", Side: "response", Severity: artexMonitorHigh,
-		Regex: regexp.MustCompile(`(?is)(?:INTO\s+(?:OUT|DUMP)FILE|general_log\s*=).{0,200}?<\?php|general_log.{0,120}?JSP`),
+		Regex:       regexp.MustCompile(`(?is)(?:INTO\s+(?:OUT|DUMP)FILE|general_log\s*=).{0,200}?<\?php|general_log.{0,120}?JSP`),
 		Description: "MySQL log-poisoning to webshell payload — ARTEX B5",
 		// BLOCKING-TIER (founder promotion 2026-12-01; corpus: 0/101 benign FP)
 		Monitor: false},

@@ -95,8 +95,9 @@ func FormatJSONL(result *Report, root, toolVersion string) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		buf.Write(line)
-		buf.WriteByte('\n')
+		// jsonlBuffer.Write/WriteByte only append; they never return an error.
+		_, _ = buf.Write(line)
+		_ = buf.WriteByte('\n')
 	}
 
 	// Emit summary as the final line.
@@ -129,8 +130,9 @@ func FormatJSONL(result *Report, root, toolVersion string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	buf.Write(line)
-	buf.WriteByte('\n')
+	// jsonlBuffer.Write/WriteByte only append; they never return an error.
+	_, _ = buf.Write(line)
+	_ = buf.WriteByte('\n')
 
 	return buf.Bytes(), nil
 }
