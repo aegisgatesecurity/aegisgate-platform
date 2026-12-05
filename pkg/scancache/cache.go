@@ -149,7 +149,7 @@ func Load(path string, expectedHeader CacheHeader) (*Cache, error) {
 		entries: make(map[string]CacheEntry),
 	}
 
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- caller-supplied cache file path; loading scan cache is the intended behavior
 	if err != nil {
 		if os.IsNotExist(err) {
 			// No cache file — start fresh.

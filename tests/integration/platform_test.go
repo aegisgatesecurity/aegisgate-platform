@@ -32,7 +32,6 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/persistence"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/platformconfig"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/tier"
-	"github.com/aegisgatesecurity/aegisgate/pkg/dashboard"
 	"github.com/aegisgatesecurity/aegisgate/pkg/opsec"
 	"github.com/aegisgatesecurity/aegisgate/pkg/proxy"
 	mcp "github.com/aegisgatesecurity/aegisguard/pkg/agent-protocol/mcp"
@@ -43,12 +42,12 @@ func startTestProxy(t *testing.T, upstream string, platformTier tier.Tier) (*pro
 	t.Helper()
 
 	opts := &proxy.Options{
-		BindAddress:                    "127.0.0.1:0", // random port
-		Upstream:                       upstream,
-		MaxBodySize:                    10 * 1024 * 1024,
-		Timeout:                        10 * time.Second,
-		RateLimit:                      platformTier.RateLimitProxy(),
-		EnableMLDetection:              false, // Disable ML for deterministic tests
+		BindAddress: "127.0.0.1:0", // random port
+		Upstream:    upstream,
+		MaxBodySize: 10 * 1024 * 1024,
+		Timeout:     10 * time.Second,
+		RateLimit:   platformTier.RateLimitProxy(),
+		// EnableMLDetection was removed from proxy.Options (neural ML withdrawn).
 		EnablePromptInjectionDetection: false,
 		EnableContentAnalysis:          false,
 		EnableBehavioralAnalysis:       false,
@@ -289,49 +288,15 @@ func TestActiveMCPTools(t *testing.T) {
 }
 
 // ======================================================================
-// Test: Dashboard starts and responds to health checks
+// Test: Dashboard health (REMOVED)
 // ======================================================================
-
-func TestDashboardHealthCheck(t *testing.T) {
-	dashCfg := dashboard.Config{
-		Port:              getFreePort(t),
-		StaticDir:         "",
-		CORSEnabled:       true,
-		CORSOrigins:       []string{"*"},
-		RateLimitRequests: 100,
-		RateLimitBurst:    150,
-		LogLevel:          "INFO",
-	}
-
-	dash := dashboard.New(dashCfg)
-	if err := dash.Start(); err != nil {
-		t.Fatalf("Dashboard failed to start: %v", err)
-	}
-	defer dash.Stop(context.Background())
-
-	// Give it a moment to start
-	time.Sleep(100 * time.Millisecond)
-
-	// Test health endpoint
-	resp, err := http.Get(fmt.Sprintf("http://localhost:%d/health", dashCfg.Port))
-	if err != nil {
-		t.Fatalf("Dashboard health check failed: %v", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		t.Errorf("Dashboard health status = %d, want 200", resp.StatusCode)
-	}
-
-	var health map[string]interface{}
-	if err := json.NewDecoder(resp.Body).Decode(&health); err != nil {
-		t.Fatalf("Failed to decode health response: %v", err)
-	}
-
-	if health["status"] != "healthy" {
-		t.Errorf("Dashboard health status = %v, want healthy", health["status"])
-	}
-}
+// The pkg/dashboard package no longer exists: the dashboard was
+// consolidated into the cmd/aegisgate-platform main wiring, which has no
+// exported API to start a standalone dashboard server. The dashboard
+// health endpoint is covered end-to-end by the staging binary checks in
+// the CI workflows (curl /health) and by cmd/aegisgate-platform tests.
+// Proxy, MCP, tier and persistence integration coverage is preserved in
+// the remaining tests below.
 
 // ======================================================================
 // Test: Proxy starts and serves version endpoint

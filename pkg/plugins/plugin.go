@@ -191,7 +191,7 @@ func (p *YAMLPlugin) Rules() []PluginRule {
 
 // LoadPlugin loads a YAML plugin from a file path.
 func LoadPlugin(path string) (*YAMLPlugin, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- caller-supplied plugin file path; loading plugin YAML files is the intended behavior
 	if err != nil {
 		return nil, fmt.Errorf("read plugin file %s: %w", path, err)
 	}

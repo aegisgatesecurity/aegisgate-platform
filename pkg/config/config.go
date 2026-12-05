@@ -177,7 +177,7 @@ func Load(scanRoot string) (*Config, error) {
 		return cfg, nil
 	}
 
-	data, err := os.ReadFile(configPath)
+	data, err := os.ReadFile(configPath) // #nosec G304 -- path is derived from the scan root config lookup, not user-controlled input
 	if err != nil {
 		return nil, fmt.Errorf("read config file %s: %w", configPath, err)
 	}
@@ -211,7 +211,7 @@ func findConfigFile(scanRoot string) string {
 func LoadFile(path string) (*Config, error) {
 	cfg := Default()
 
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- caller-supplied config path via --config flag; reading config files is the intended behavior
 	if err != nil {
 		return nil, fmt.Errorf("read config file %s: %w", path, err)
 	}

@@ -27,7 +27,8 @@ const falsePositives = new Counter('false_positives');
 
 // Configuration — override via env vars
 const TARGET_URL = __ENV.PROXY_URL || 'http://localhost:8080/v1/chat/completions';
-const AUTH_TOKEN = __ENV.AUTH_TOKEN || 'test-key';
+// Scoped tenant token fixture (synthetic lab format, testlab/k6/synthetic-traffic.js:65-71)
+const AUTH_TOKEN = __ENV.AUTH_TOKEN || 'synth-acme-admin:admin:professional:tenant-acme';
 const HEADERS = {
     'Content-Type': 'application/json',
     'Authorization': 'Bearer ' + AUTH_TOKEN,
