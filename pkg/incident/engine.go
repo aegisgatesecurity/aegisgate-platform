@@ -186,6 +186,12 @@ func (e *Engine) ProcessEvent(ctx context.Context, event *correlation.Event) (*I
 				"error", err,
 			)
 		} else {
+			// 2026-12-05 fix (found by remote CI integration suite): the
+			// auto-executed run was logged but never attached to the
+			// incident returned by ProcessEvent — callers inspecting
+			// inc.PlaybookRuns saw an empty list despite the run having
+			// executed (engine log vs returned object disagreed).
+			incident.PlaybookRuns = append(incident.PlaybookRuns, run)
 			e.logger.Info("Auto-executed playbook",
 				"incident_id", incident.ID,
 				"playbook_id", matchedRule.PlaybookID,
