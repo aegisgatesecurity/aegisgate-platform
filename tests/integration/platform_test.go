@@ -2064,8 +2064,12 @@ func TestConfigDefaultValues(t *testing.T) {
 	}
 
 	// TLS defaults
-	if cfg.TLS.Enabled {
-		t.Error("TLS.Enabled = true, want false (zero-config)")
+	// 2026-12-05: TLS.Enabled now defaults to TRUE (2026-11-30 P1 security
+	// fix — the proxy port serves HTTPS by default; opt-out via
+	// AEGISGATE_TLS_ENABLED=false). The old zero-config assertion
+	// (want false) predates that fix and was stale.
+	if !cfg.TLS.Enabled {
+		t.Error("TLS.Enabled = false, want true (default-on since 2026-11-30)")
 	}
 	if !cfg.TLS.AutoGenerate {
 		t.Error("TLS.AutoGenerate = false, want true (zero-config)")

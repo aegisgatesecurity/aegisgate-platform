@@ -18,7 +18,7 @@ import (
 
 func main() {
 	root, out := os.Args[1], os.Args[2]
-	f, err := os.Create(out)
+	f, err := os.Create(out) // #nosec G304 -- output path is the harness operator's argv
 	if err != nil {
 		panic(err)
 	}
@@ -35,7 +35,7 @@ func main() {
 	})
 	sort.Strings(files)
 	for _, p := range files {
-		data, err := os.ReadFile(p)
+		data, err := os.ReadFile(p) // #nosec G304 -- paths come from the harness's own directory walk
 		if err != nil {
 			continue
 		}
