@@ -986,9 +986,9 @@ func createTestCACertificate(t *testing.T, key *rsa.PrivateKey) *x509.Certificat
 	serialNumber, _ := rand.Int(rand.Reader, big.NewInt(1000000000))
 	serialNumber = serialNumber.Add(serialNumber, big.NewInt(10000000))
 	template := &x509.Certificate{
-		SerialNumber:          serialNumber,
-		Subject:               pkix.Name{CommonName: "Test CA"},
-		NotBefore:             time.Now().Add(-1 * time.Hour),
+		SerialNumber: serialNumber,
+		Subject:      pkix.Name{CommonName: "Test CA"},
+		NotBefore:    time.Now().Add(-1 * time.Hour),
 		// P0 fix fixture (audit 2026-11-29): keep the span strictly under
 		// the 1-year backdoor-detection ceiling (old fixture was 365d+1h).
 		NotAfter:              time.Now().Add(364 * 24 * time.Hour),

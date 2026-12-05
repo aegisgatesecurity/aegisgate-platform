@@ -21,9 +21,9 @@ func TestStatusWriterFlush(t *testing.T) {
 // nonFlusherWriter implements http.ResponseWriter but NOT http.Flusher.
 type nonFlusherWriter struct{ h http.Header }
 
-func (w nonFlusherWriter) Header() http.Header       { return w.h }
+func (w nonFlusherWriter) Header() http.Header         { return w.h }
 func (w nonFlusherWriter) Write(b []byte) (int, error) { return len(b), nil }
-func (w nonFlusherWriter) WriteHeader(int)           {}
+func (w nonFlusherWriter) WriteHeader(int)             {}
 
 // Unwrap must expose the underlying writer.
 func TestStatusWriterUnwrap(t *testing.T) {

@@ -3,11 +3,11 @@ package lensbackend
 import (
 	"bytes"
 	"fmt"
-	"time"
-	"net/http/httptest"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Coverage 95% stretch: telemetry happy path (store accepted), the

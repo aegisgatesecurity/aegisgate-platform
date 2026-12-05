@@ -134,15 +134,33 @@ echo ""
 
 # Platform: extract ALL pattern names from vendored scanner detectors
 # (post-consolidation 2026-11: patterns moved from pkg/scanner/patterns.go
-# into upstream/aegisgate-scanner/pkg/detectors/ — same shape as Rampart)
+# into upstream/aegisgate-scanner/pkg/detectors/ — same shape as Rampart).
+# upstream/aegisgate-scanner is GITIGNORED (local-only vendored copy);
+# remote CI has no vendored scanner — the platform's pattern source there
+# IS the aegisgate-scanner repo checkout (go.mod replace). Fall back to
+# SCANNER_DIR, and fail LOUDLY if neither exists (2026-12-05: a silent
+# empty extraction made the script die vacuously on remote runners).
+PLATFORM_SRC="$PLATFORM_DIR/upstream/aegisgate-scanner/pkg/detectors"
+if [[ ! -d "$PLATFORM_SRC" ]]; then
+    if [[ $SCANNER_ENABLED -eq 1 && -d "$SCANNER_DIR/pkg/detectors" ]]; then
+        PLATFORM_SRC="$SCANNER_DIR/pkg/detectors"
+    else
+        echo -e "${RED}ERROR: no platform pattern source — neither vendored scanner ($PLATFORM_SRC) nor a scanner checkout is present.${NC}" >&2
+        exit 1
+    fi
+fi
 ALL_PLATFORM=""
-for platform_file in "$PLATFORM_DIR"/upstream/aegisgate-scanner/pkg/detectors/*.go; do
+for platform_file in "$PLATFORM_SRC"/*.go; do
     [[ "$platform_file" == *_test.go ]] && continue
     [[ ! -f "$platform_file" ]] && continue
     names=$(grep -oP 'Name:\s*"\K[^"]+' "$platform_file" 2>/dev/null || true)
     ALL_PLATFORM="$ALL_PLATFORM$names"$'\n'
 done
-ALL_PLATFORM=$(echo "$ALL_PLATFORM" | grep -v '^$' | sort -u)
+ALL_PLATFORM=$(echo "$ALL_PLATFORM" | grep -v '^$' | sort -u || true)
+if [[ -z "$ALL_PLATFORM" ]]; then
+    echo -e "${RED}ERROR: platform pattern extraction produced no names from $PLATFORM_SRC${NC}" >&2
+    exit 1
+fi
 
 # Also include ATLAS L2 patterns from compliance/atlas.go (Platform uses MITRE
 # technique IDs while other products use descriptive names — map them).
@@ -351,8 +369,9 @@ extract_platform_regex() {
     # Try backtick raw string first: {Name: "NAME", ...Regex: regexp.MustCompile(`CONTENT`)
     local regex
     # Post-consolidation: Platform patterns live in the vendored scanner
-    # detectors (upstream/aegisgate-scanner/pkg/detectors/*.go)
-    for platform_file in "$PLATFORM_DIR"/upstream/aegisgate-scanner/pkg/detectors/*.go; do
+    # detectors, or — on remote runners, where upstream/aegisgate-scanner
+    # is gitignored — the aegisgate-scanner checkout (PLATFORM_SRC).
+    for platform_file in "$PLATFORM_SRC"/*.go; do
         [[ "$platform_file" == *_test.go ]] && continue
         regex=$(grep -oP "\{Name:\s*\"${name}\".*?Regex:\s*regexp\.MustCompile\(\x60\K[^\x60]*" \
             "$platform_file" 2>/dev/null | head -1)

@@ -21,7 +21,7 @@ type TokenBucket struct {
 	maxTokens  float64
 	refillRate float64 // tokens per second
 	lastRefill time.Time
-	lastUsed  time.Time
+	lastUsed   time.Time
 	mu         sync.Mutex
 }
 

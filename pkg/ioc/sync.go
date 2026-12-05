@@ -46,13 +46,13 @@
 package ioc
 
 import (
-	"log/slog"
 	"context"
 	"crypto/ecdsa"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"

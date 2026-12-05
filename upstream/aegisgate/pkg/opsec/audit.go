@@ -7,7 +7,6 @@
 package opsec
 
 import (
-	"log/slog"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
@@ -18,6 +17,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"

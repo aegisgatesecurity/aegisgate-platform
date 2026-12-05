@@ -48,10 +48,10 @@ type Store interface {
 
 // Service manages local API accounts.
 type Service struct {
-	mu    sync.RWMutex
-	users map[string]*User // id -> user
+	mu     sync.RWMutex
+	users  map[string]*User  // id -> user
 	byName map[string]string // username -> id
-	store Store
+	store  Store
 }
 
 // NewService creates a local user service.

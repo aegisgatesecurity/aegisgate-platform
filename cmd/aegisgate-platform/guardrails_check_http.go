@@ -57,8 +57,8 @@ func wireGuardrailsCheckHandlers(mux *http.ServeMux, authMW *auth.Middleware) {
 		}
 		out["rules"] = rules
 		out["metadata"] = map[string]any{
-			"pii":       len(result.DetectedPII),
-			"secrets":   len(result.DetectedSecrets),
+			"pii":        len(result.DetectedPII),
+			"secrets":    len(result.DetectedSecrets),
 			"latency_ms": result.LatencyMs,
 		}
 		writeJSON(w, out)

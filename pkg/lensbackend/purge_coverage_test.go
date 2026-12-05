@@ -53,7 +53,7 @@ func TestPurgeOldEvents(t *testing.T) {
 	writeEvents(t, dir,
 		`{"timestamp":`+itoa64(now-7200)+`,"user_action":"send_anyway"}`, // 2h old -> purged
 		`{"timestamp":`+itoa64(now-7200)+`,"user_action":"cancel"}`,      // 2h old -> purged
-		`{"timestamp":`+itoa64(now)+`,"user_action":"send_anyway"}`,     // fresh -> kept
+		`{"timestamp":`+itoa64(now)+`,"user_action":"send_anyway"}`,      // fresh -> kept
 	)
 	purged := rs.purgeOldEvents(context.Background())
 	if purged != 2 {
@@ -72,7 +72,7 @@ func TestPurgeSendAnywayEvents(t *testing.T) {
 	writeEvents(t, dir,
 		`{"timestamp":`+itoa64(now-7200)+`,"user_action":"send_anyway"}`, // old send_anyway -> purged
 		`{"timestamp":`+itoa64(now-7200)+`,"user_action":"cancel"}`,      // old but NOT send_anyway -> kept
-		`{"timestamp":`+itoa64(now)+`,"user_action":"send_anyway"}`,     // fresh send_anyway -> kept
+		`{"timestamp":`+itoa64(now)+`,"user_action":"send_anyway"}`,      // fresh send_anyway -> kept
 	)
 	purged := rs.purgeSendAnywayEvents(context.Background())
 	if purged != 1 {

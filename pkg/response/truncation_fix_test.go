@@ -12,7 +12,7 @@ import (
 func TestScanDetectsPayloadPast64KB(t *testing.T) {
 	rg := NewResponseGuard()
 	padding := strings.Repeat("This is benign lorem ipsum text. ", 2200) // ~70KB
-	payload := "AKIAIOSFODNN7EXAMPLE"                  // AWS access key id (test fixture shape)
+	payload := "AKIAIOSFODNN7EXAMPLE"                                    // AWS access key id (test fixture shape)
 	body := padding + " token: " + payload
 
 	res, err := rg.ScanWithContext(context.Background(), body, nil)

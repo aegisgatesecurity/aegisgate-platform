@@ -35,8 +35,8 @@ func TestGuardrailsCheckEndpoint(t *testing.T) {
 		t.Fatalf("benign: %d %s", rec.Code, rec.Body.String())
 	}
 	var ok struct {
-		Allowed bool      `json:"allowed"`
-		Rules   []string  `json:"rules"`
+		Allowed bool     `json:"allowed"`
+		Rules   []string `json:"rules"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &ok); err != nil || !ok.Allowed {
 		t.Fatalf("benign decode: %v %s", err, rec.Body.String())

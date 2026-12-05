@@ -34,20 +34,20 @@ type Policy struct {
 	// server fields are additive with snake_case tags (SDK unmarshal
 	// ignores unknown fields). NativeCheck is a FUNC and can never
 	// round-trip — excluded from the wire entirely.
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Language    PolicyLanguage `json:"language"`
-	Framework   string `json:"framework,omitempty"`
-	ControlID   string `json:"control_id,omitempty"`
-	Severity    ControlSeverity `json:"severity,omitempty"`
-	Source      string `json:"source,omitempty"`       // Rego source (for rego policies)
-	NativeCheck CheckFunc `json:"-"`                    // never serialized
+	ID          string            `json:"id"`
+	Name        string            `json:"name"`
+	Description string            `json:"description"`
+	Language    PolicyLanguage    `json:"language"`
+	Framework   string            `json:"framework,omitempty"`
+	ControlID   string            `json:"control_id,omitempty"`
+	Severity    ControlSeverity   `json:"severity,omitempty"`
+	Source      string            `json:"source,omitempty"` // Rego source (for rego policies)
+	NativeCheck CheckFunc         `json:"-"`                // never serialized
 	Metadata    map[string]string `json:"metadata,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
-	Author      string `json:"author,omitempty"`
-	Version     int    `json:"version,omitempty"`
+	CreatedAt   time.Time         `json:"created_at"`
+	UpdatedAt   time.Time         `json:"updated_at"`
+	Author      string            `json:"author,omitempty"`
+	Version     int               `json:"version,omitempty"`
 }
 
 // PolicyInput is the data context for policy evaluation.

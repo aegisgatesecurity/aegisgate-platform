@@ -20,8 +20,8 @@ import (
 	"strings"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/auth"
-	"github.com/aegisgatesecurity/aegisgate-platform/pkg/rbac"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/legalhold"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/rbac"
 )
 
 // wireLegalHoldHandlers mounts the legal-hold SDK endpoints.
