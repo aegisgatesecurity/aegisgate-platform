@@ -193,6 +193,14 @@ jobs:
         env:
           AEGISGATE_DATA_DIR: /tmp/aegisgate-data
           API_AUTH_TOKEN: ci-test-token
+          # Scoped tenant token fixture (same format as testlab/k6/synthetic-traffic.js:69)
+          # so the detection-gate payloads are sent as tenant-scoped traffic.
+          AEGISGATE_SCOPED_TOKENS: "synth-acme-admin:admin:professional:tenant-acme"
+          # TLS is on by default (P1 audit fix, 2026-11-30), which makes the
+          # proxy port HTTPS. PROXY_URL below is plain http — without this,
+          # every k6 request fails at the TLS handshake and the gate reads
+          # 0.00% detection / 0.00% FP. CI staging runs on loopback only.
+          AEGISGATE_TLS_ENABLED: "false"
         run: |
           mkdir -p /tmp/aegisgate-data
           ./aegisgate-platform \
@@ -217,7 +225,10 @@ jobs:
       - name: Run detection gate test
         env:
           PROXY_URL: 'http://localhost:8080/v1/chat/completions'
-          AUTH_TOKEN: 'ci-test-token'
+          # Scoped tenant token fixture (synthetic lab format, see
+          # testlab/k6/synthetic-traffic.js lines 65-71) — sent as
+          # "Authorization: Bearer synth-acme-admin:admin:professional:tenant-acme".
+          AUTH_TOKEN: 'synth-acme-admin:admin:professional:tenant-acme'
         run: |
           k6 run --quiet tests/load/k6/detection-gate.js 2>&1 | tee /tmp/detection-results.txt
           # Check if the test passed by looking for PASS markers

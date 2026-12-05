@@ -70,7 +70,7 @@ func Load(path string) (*Baseline, error) {
 		return &Baseline{Entries: []Entry{}}, nil
 	}
 
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- caller-supplied baseline file path; loading baseline files is the intended behavior
 	if err != nil {
 		if os.IsNotExist(err) {
 			return &Baseline{Entries: []Entry{}}, nil

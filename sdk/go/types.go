@@ -96,32 +96,32 @@ type ControlResult struct {
 // 2026-11-30; the previous shape decoded zero fields of the real
 // response).
 type ComplianceReport struct {
-	CustomerTier        string                `json:"customerTier"`
-	CustomerModules     []string              `json:"customerModules"`
-	Frameworks          []FrameworkScanResult `json:"frameworks"`
-	OverallScore        float64               `json:"overallScore"`
-	OverallCompliancePct float64              `json:"overallCompliancePct"`
-	GeneratedAt         string                `json:"generatedAt"`
-	ScanDurationMs      int64                 `json:"scanDurationMs"`
-	HasLicense          bool                  `json:"hasLicense"`
-	LicenseValid        bool                  `json:"licenseValid"`
+	CustomerTier         string                `json:"customerTier"`
+	CustomerModules      []string              `json:"customerModules"`
+	Frameworks           []FrameworkScanResult `json:"frameworks"`
+	OverallScore         float64               `json:"overallScore"`
+	OverallCompliancePct float64               `json:"overallCompliancePct"`
+	GeneratedAt          string                `json:"generatedAt"`
+	ScanDurationMs       int64                 `json:"scanDurationMs"`
+	HasLicense           bool                  `json:"hasLicense"`
+	LicenseValid         bool                  `json:"licenseValid"`
 }
 
 // FrameworkScanResult mirrors pkg/compliance/scanner.go.
 type FrameworkScanResult struct {
-	Framework           string  `json:"framework"`
-	DisplayName         string  `json:"displayName"`
-	Enforced            bool    `json:"enforced"`
-	Module              string  `json:"module,omitempty"`
-	Score               float64 `json:"score"`
-	ControlsTotal       int     `json:"controlsTotal"`
-	ControlsEnforced    int     `json:"controlsEnforced"`
-	CompliancePct       float64 `json:"compliancePct"`
-	ReasonEnforced      string  `json:"reasonEnforced,omitempty"`
-	ReasonNotEnforced   string  `json:"reasonNotEnforced,omitempty"`
+	Framework           string   `json:"framework"`
+	DisplayName         string   `json:"displayName"`
+	Enforced            bool     `json:"enforced"`
+	Module              string   `json:"module,omitempty"`
+	Score               float64  `json:"score"`
+	ControlsTotal       int      `json:"controlsTotal"`
+	ControlsEnforced    int      `json:"controlsEnforced"`
+	CompliancePct       float64  `json:"compliancePct"`
+	ReasonEnforced      string   `json:"reasonEnforced,omitempty"`
+	ReasonNotEnforced   string   `json:"reasonNotEnforced,omitempty"`
 	MissingModules      []string `json:"missingModules,omitempty"`
-	UpgradeHint         string  `json:"upgradeHint,omitempty"`
-	ImplementationReady bool    `json:"implementationReady"`
+	UpgradeHint         string   `json:"upgradeHint,omitempty"`
+	ImplementationReady bool     `json:"implementationReady"`
 }
 
 // IntegrityResult represents a compliance integrity check.
@@ -200,8 +200,8 @@ type ScanRequest struct {
 // ScanResult mirrors the server scan report wire (pkg/output/json.go):
 // {tool, scan, findings[], stats}.
 type ScanResult struct {
-	Tool     ScanToolInfo `json:"tool"`
-	Scan     ScanInfo     `json:"scan"`
+	Tool     ScanToolInfo  `json:"tool"`
+	Scan     ScanInfo      `json:"scan"`
 	Findings []ScanFinding `json:"findings"`
 	Stats    ScanStats     `json:"stats"`
 }
@@ -465,12 +465,12 @@ type BridgeResult struct {
 // (pkg/attestation/attestation.go), not a keyed request object.
 // Regenerated 2026-11-30; the previous shape failed verification.
 type AttestationRequest struct {
-	ID        string             `json:"id"`
-	Type      string             `json:"type"`
-	IssuedAt  string             `json:"issued_at"`
-	Subject   string             `json:"subject"`
-	Issuer    string             `json:"issuer"`
-	Payload   json.RawMessage    `json:"payload"`
+	ID        string               `json:"id"`
+	Type      string               `json:"type"`
+	IssuedAt  string               `json:"issued_at"`
+	Subject   string               `json:"subject"`
+	Issuer    string               `json:"issuer"`
+	Payload   json.RawMessage      `json:"payload"`
 	Signature AttestationSignature `json:"signature"`
 }
 
@@ -488,14 +488,14 @@ type AttestationSignature struct {
 // Regenerated 2026-11-30; the previous shape expected five keys the
 // server never emits.
 type AttestationResult struct {
-	Valid     bool   `json:"valid"`
-	Type      string `json:"type"`
-	Subject   string `json:"subject"`
-	Issuer    string `json:"issuer"`
-	IssuedAt  string `json:"issued_at"`
+	Valid      bool   `json:"valid"`
+	Type       string `json:"type"`
+	Subject    string `json:"subject"`
+	Issuer     string `json:"issuer"`
+	IssuedAt   string `json:"issued_at"`
 	ValidUntil string `json:"valid_until,omitempty"`
-	KeyID     string `json:"key_id"`
-	Reason    string `json:"reason,omitempty"`
+	KeyID      string `json:"key_id"`
+	Reason     string `json:"reason,omitempty"`
 }
 
 // =========================================================================
@@ -607,34 +607,34 @@ type IncidentCreate struct {
 // dropped correlation, playbook, escalation, and compliance data that
 // incident responders need).
 type Incident struct {
-	ID                  string            `json:"id"`
-	Title               string            `json:"title"`
-	Description         string            `json:"description"`
-	Severity            string            `json:"severity"`
-	Status              string            `json:"status"`
-	Source              string            `json:"source"`
-	SessionID           string            `json:"session_id"`
-	AgentID             string            `json:"agent_id"`
-	CorrelationEventIDs []string          `json:"correlation_event_ids"`
+	ID                  string              `json:"id"`
+	Title               string              `json:"title"`
+	Description         string              `json:"description"`
+	Severity            string              `json:"severity"`
+	Status              string              `json:"status"`
+	Source              string              `json:"source"`
+	SessionID           string              `json:"session_id"`
+	AgentID             string              `json:"agent_id"`
+	CorrelationEventIDs []string            `json:"correlation_event_ids"`
 	ComplianceMappings  []ComplianceMapping `json:"compliance_mappings"`
-	PlaybookID          string            `json:"playbook_id"`
-	EscalationPolicyID  string            `json:"escalation_policy_id"`
-	EscalatedAt         string            `json:"escalated_at"`
-	EscalatedTo         string            `json:"escalated_to"`
-	Assignee            string            `json:"assignee"`
-	Tags                []string          `json:"tags"`
-	Metadata            map[string]string `json:"metadata"`
-	TenantID            string            `json:"tenant_id"`
-	CreatedAt           string            `json:"created_at"`
-	UpdatedAt           string            `json:"updated_at"`
-	ResolvedAt          string            `json:"resolved_at"`
-	ClosedAt            string            `json:"closed_at"`
+	PlaybookID          string              `json:"playbook_id"`
+	EscalationPolicyID  string              `json:"escalation_policy_id"`
+	EscalatedAt         string              `json:"escalated_at"`
+	EscalatedTo         string              `json:"escalated_to"`
+	Assignee            string              `json:"assignee"`
+	Tags                []string            `json:"tags"`
+	Metadata            map[string]string   `json:"metadata"`
+	TenantID            string              `json:"tenant_id"`
+	CreatedAt           string              `json:"created_at"`
+	UpdatedAt           string              `json:"updated_at"`
+	ResolvedAt          string              `json:"resolved_at"`
+	ClosedAt            string              `json:"closed_at"`
 }
 
 // ComplianceMapping mirrors pkg/incident types.ComplianceMapping.
 type ComplianceMapping struct {
 	Framework string `json:"framework"`
-	Control    string `json:"control"`
+	Control   string `json:"control"`
 }
 
 // IncidentTriage is the payload for triaging an incident.

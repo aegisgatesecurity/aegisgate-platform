@@ -659,7 +659,7 @@ func runScanHistoryCommand(args []string) int {
 	}
 
 	if outputFile != "" {
-		if err := os.WriteFile(outputFile, out, 0o644); err != nil {
+		if err := os.WriteFile(outputFile, out, 0o600); err != nil { // #nosec G306 -- scan output written with owner-only perms
 			slog.Error("failed to write output", "error", err)
 			return scanExitError
 		}

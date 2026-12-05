@@ -81,7 +81,7 @@ func run(out, keyringFile string) error {
 	if err != nil {
 		return fmt.Errorf("marshal: %w", err)
 	}
-	if err := os.WriteFile(out, data, 0o644); err != nil {
+	if err := os.WriteFile(out, data, 0o600); err != nil { // #nosec G306 -- output written with owner-only perms
 		return fmt.Errorf("write: %w", err)
 	}
 	fmt.Printf("ARTEX bundle: %d indicators -> %s (signed, instance %s)\n", bundle.Count, out, instanceID)
