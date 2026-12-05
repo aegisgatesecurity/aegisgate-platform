@@ -11,13 +11,13 @@
 package proxy
 
 import (
-	"errors"
 	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -309,7 +309,17 @@ func (p *Proxy) recordMonitor(reason string, req *http.Request, detail string) {
 		client, path := "", ""
 		if req != nil {
 			client = req.RemoteAddr
-			path = req.URL.Path
+			// 2026-12-05 soak fix: this is called with resp.Request — the
+			// REWRITTEN outbound request, whose URL.Path includes the
+			// target base prefix ("/v1/v1/chat/completions"). The
+			// original inbound path travels in the context (set in
+			// ServeHTTP, same mechanism as the shadow alert context);
+			// prefer it when present.
+			if v, ok := req.Context().Value(origPathKey{}).(string); ok {
+				path = v
+			} else {
+				path = req.URL.Path
+			}
 		}
 		p.options.OnSecurityMonitor(reason, client, path, detail)
 	}
@@ -569,7 +579,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	// Must be created before any detectors run so they can record alerts.
 	// SetShadowHeaders is called just before forwarding to upstream.
 	shadowCtx := newShadowAlertContext()
+	// 2026-12-05 soak fix: stash the ORIGINAL inbound path so
+	// response-side monitor events record the client-visible path, not
+	// the target-rewritten outbound path (/v1/v1/chat/completions).
 	req = req.WithContext(context.WithValue(req.Context(), shadowCtxKey{}, shadowCtx))
+	req = req.WithContext(context.WithValue(req.Context(), origPathKey{}, req.URL.Path))
 
 	// Fast path: skip content scanning for health, version, and metrics endpoints.
 	// These are infrastructure endpoints that never contain user-generated content.
@@ -637,7 +651,6 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			w.Write([]byte("Failed to process request"))
 			return
 		}
-
 
 		// Restore the body
 		req.Body = io.NopCloser(bytes.NewReader(bodyBytes))
@@ -1129,19 +1142,27 @@ func (p *Proxy) shouldBlockAtlas(findings []compliance.Finding) bool {
 	return false
 }
 
-// getAtlasTechniqueIDs extracts technique IDs from ATLAS findings
+// getAtlasTechniqueIDs extracts unique ATLAS technique IDs from findings.
+// 2026-12-05 soak fix: findings carry the technique ID in the Technique
+// FIELD; the legacy "ID - description" description-parse produced empty
+// strings for every production finding ("response ATLAS findings: ").
 func (p *Proxy) getAtlasTechniqueIDs(findings []compliance.Finding) []string {
 	seen := make(map[string]bool)
 	var techniques []string
 
 	for _, finding := range findings {
-		desc := finding.Description
-		if idx := strings.Index(desc, " - "); idx > 0 {
-			techID := desc[:idx]
-			if !seen[techID] {
-				seen[techID] = true
-				techniques = append(techniques, techID)
+		techID := finding.Technique
+		if techID == "" {
+			// Legacy fallback: some finding sources embed the ID in the
+			// description as "AML.TXXXX.YYY - text".
+			desc := finding.Description
+			if idx := strings.Index(desc, " - "); idx > 0 {
+				techID = desc[:idx]
 			}
+		}
+		if techID != "" && !seen[techID] {
+			seen[techID] = true
+			techniques = append(techniques, techID)
 		}
 	}
 

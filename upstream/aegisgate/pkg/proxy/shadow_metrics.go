@@ -169,3 +169,8 @@ func getShadowAlertContext(req *http.Request) *shadowAlertContext {
 	}
 	return nil
 }
+
+// origPathKey carries the ORIGINAL inbound request path through the
+// reverse proxy to response-side handlers (2026-12-05 soak fix: monitor
+// rows were recording the target-rewritten outbound path).
+type origPathKey struct{}
