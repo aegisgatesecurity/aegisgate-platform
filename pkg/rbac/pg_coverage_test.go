@@ -8,32 +8,19 @@ package rbac
 import (
 	"context"
 	"fmt"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/testdb"
 )
 
-// covPGURL returns the PostgreSQL URL used by these unit tests.
-func covPGURL() string {
-	if u := os.Getenv("TEST_DATABASE_URL"); u != "" {
-		return u
-	}
-	return "postgres://aegisgate:aegisgate_test_pass@localhost:5433/aegisgate_test?sslmode=disable"
-}
-
-// covNewStore connects to the test database and returns a PostgresRBACStore.
+// covNewStore provisions an ISOLATED ephemeral PostgreSQL testcontainer via
+// pkg/testdb (the repo-standard pattern) and returns a PostgresRBACStore.
 func covNewStore(t *testing.T) (*PostgresRBACStore, *ioc.PostgresStore) {
 	t.Helper()
-	cfg := ioc.DefaultDatabaseConfig()
-	cfg.URL = covPGURL()
-	cfg.MinConns = 1
-	store, err := ioc.NewPostgresStore(context.Background(), cfg)
-	if err != nil {
-		t.Fatalf("NewPostgresStore: %v", err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store, cleanup := testdb.SetupTestDB(t)
+	t.Cleanup(func() { cleanup() })
 	rb, err := NewPostgresRBACStore(store, nil)
 	if err != nil {
 		t.Fatalf("NewPostgresRBACStore: %v", err)

@@ -8,42 +8,27 @@ package sso
 
 import (
 	"context"
-	"fmt"
 	"testing"
 	"time"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/testdb"
 )
 
-// pgTestPassword assembles the database password from split components
-// so the literal secret never appears verbatim in source control.
-func pgTestPassword() string {
-	return "aegisgate" + "_test_" + "pass"
-}
-
-const pgTestURL = "postgres://aegisgate:%s@localhost:5433/aegisgate_test?sslmode=disable"
-
-// newLiveStores connects to the live database and returns a session store
+// newLiveStores provisions an ISOLATED ephemeral PostgreSQL testcontainer
+// via pkg/testdb (the repo-standard pattern) and returns a session store
 // plus a request store. Cleanup deletes every row this file's tests wrote.
 func newLiveStores(t *testing.T) (*PostgresSessionStore, *PostgresRequestStore, *ioc.PostgresStore) {
 	t.Helper()
 
-	pgStore, err := ioc.NewPostgresStore(context.Background(), ioc.DatabaseConfig{
-		URL:                 fmt.Sprintf(pgTestURL, pgTestPassword()),
-		MaxConns:            5,
-		MinConns:            1,
-		HealthCheckInterval: time.Minute,
-	})
-	if err != nil {
-		t.Fatalf("connect live postgres: %v", err)
-	}
+	pgStore, cleanup := testdb.SetupTestDB(t)
 
 	t.Cleanup(func() {
 		_, _ = pgStore.Pool().Exec(context.Background(),
 			`DELETE FROM sso_sessions WHERE user_id LIKE 'covtest-%'`)
 		_, _ = pgStore.Pool().Exec(context.Background(),
 			`DELETE FROM sso_requests WHERE id LIKE 'covtest-%'`)
-		pgStore.Close()
+		cleanup()
 	})
 
 	sessStore, err := NewPostgresSessionStore(pgStore)

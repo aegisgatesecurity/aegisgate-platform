@@ -14,38 +14,22 @@ import (
 	"time"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/testdb"
 )
 
-// dbPassword assembles the database password from split components so the
-// literal secret never appears verbatim in source control.
-func dbPassword() string {
-	return "aegisgate" + "_test_" + "pass"
-}
-
-// liveDBURL points at the local PostgreSQL instance used by the
-// development/test stack (docker container "synth-postgres").
-const liveDBBase = "postgres://aegisgate:%s@localhost:5433/aegisgate_test?sslmode=disable"
-
-// newLiveStore connects to the live database, returns the store and a
+// newLiveStore provisions an ISOLATED ephemeral PostgreSQL testcontainer
+// via pkg/testdb (the repo-standard pattern) and returns the store and a
 // cleanup function that removes every event written by this test run.
 func newLiveStore(t *testing.T) (*PostgresCorrelationStore, *ioc.PostgresStore) {
 	t.Helper()
 
-	pgStore, err := ioc.NewPostgresStore(context.Background(), ioc.DatabaseConfig{
-		URL:                 fmt.Sprintf(liveDBBase, dbPassword()),
-		MaxConns:            5,
-		MinConns:            1,
-		HealthCheckInterval: time.Minute,
-	})
-	if err != nil {
-		t.Fatalf("connect live postgres: %v", err)
-	}
+	pgStore, cleanup := testdb.SetupTestDB(t)
 
 	t.Cleanup(func() {
 		// Remove all events this package's tests wrote, then close.
 		_, _ = pgStore.Pool().Exec(context.Background(),
 			`DELETE FROM correlation_events WHERE agent_id LIKE 'covtest-%'`)
-		pgStore.Close()
+		cleanup()
 	})
 
 	return NewPostgresCorrelationStore(pgStore.Pool()), pgStore

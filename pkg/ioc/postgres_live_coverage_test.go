@@ -14,34 +14,19 @@ import (
 	"time"
 )
 
-// pgCovPassword assembles the database password from split components
-// so the literal secret never appears verbatim in source control.
-func pgCovPassword() string {
-	return "aegisgate" + "_test_" + "pass"
-}
-
-const pgCovURL = "postgres://aegisgate:%s@localhost:5433/aegisgate_test?sslmode=disable"
-
-// newLivePostgres connects to the live database used by the dev/test
-// stack and returns a PostgresStore. Cleanup removes all rows this
+// newLivePostgres provisions an ISOLATED ephemeral PostgreSQL testcontainer
+// (see cov_testdb_test.go for why pkg/testdb is mirrored locally) and
+// returns a migrated PostgresStore. Cleanup removes all rows this
 // file's tests wrote and closes the pool.
 func newLivePostgres(t *testing.T) *PostgresStore {
 	t.Helper()
 
-	store, err := NewPostgresStore(context.Background(), DatabaseConfig{
-		URL:                 fmt.Sprintf(pgCovURL, pgCovPassword()),
-		MaxConns:            5,
-		MinConns:            1,
-		HealthCheckInterval: time.Minute,
-	})
-	if err != nil {
-		t.Fatalf("connect live postgres: %v", err)
-	}
+	store, _, cleanup := covStartTestDB(t)
 
 	t.Cleanup(func() {
 		_, _ = store.pool.Exec(context.Background(),
 			`DELETE FROM ioc_fingerprints WHERE category = 'covtest' OR category LIKE 'covtest-%'`)
-		store.Close()
+		cleanup()
 	})
 
 	return store
@@ -327,31 +312,23 @@ func TestLiveIOC_MigrateIsIdempotent(t *testing.T) {
 }
 
 func TestLiveIOC_MigrateFromEmptyDatabase(t *testing.T) {
-	// Provision a throwaway empty database for this test so the
-	// migration runner applies every migration from scratch.
+	// Provision an ISOLATED ephemeral PostgreSQL testcontainer and a
+	// throwaway empty database on it so the migration runner applies
+	// every migration from scratch.
 	ctx := context.Background()
 	dbName := fmt.Sprintf("covtest_mig_%d", time.Now().UnixNano())
-	admin, err := NewPostgresStore(ctx, DatabaseConfig{
-		URL:                 fmt.Sprintf(pgCovURL, pgCovPassword()),
-		MaxConns:            3,
-		MinConns:            1,
-		HealthCheckInterval: time.Minute,
-	})
-	if err != nil {
-		t.Fatalf("connect admin: %v", err)
-	}
+	admin, baseURL, cleanup := covStartTestDB(t)
+	t.Cleanup(func() { cleanup() })
 	if _, err := admin.pool.Exec(ctx, "CREATE DATABASE "+dbName); err != nil {
-		admin.Close()
 		t.Fatalf("create throwaway DB: %v", err)
 	}
 	defer func() {
 		_, _ = admin.pool.Exec(ctx, "DROP DATABASE "+dbName+" WITH (FORCE)")
-		admin.Close()
 	}()
-	emptyURL := "postgres://aegisgate:%s@localhost:5433/" + dbName + "?sslmode=disable"
+	emptyURL := baseURL + dbName + "?sslmode=disable"
 
 	store, err := NewPostgresStore(context.Background(), DatabaseConfig{
-		URL:                 fmt.Sprintf(emptyURL, pgCovPassword()),
+		URL:                 emptyURL,
 		MaxConns:            3,
 		MinConns:            1,
 		HealthCheckInterval: time.Minute,
@@ -372,7 +349,7 @@ func TestLiveIOC_MigrateFromEmptyDatabase(t *testing.T) {
 
 	// Reconnecting must be a no-op (everything already applied).
 	store2, err := NewPostgresStore(context.Background(), DatabaseConfig{
-		URL:                 fmt.Sprintf(emptyURL, pgCovPassword()),
+		URL:                 emptyURL,
 		MaxConns:            3,
 		MinConns:            1,
 		HealthCheckInterval: time.Minute,
