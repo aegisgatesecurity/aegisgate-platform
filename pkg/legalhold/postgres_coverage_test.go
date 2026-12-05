@@ -7,35 +7,25 @@ package legalhold
 import (
 	"context"
 	"fmt"
-	"os"
 	"testing"
 	"time"
 
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/testdb"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// covTestDatabaseURL returns the PostgreSQL URL used by these unit tests.
-func covTestDatabaseURL() string {
-	if u := os.Getenv("TEST_DATABASE_URL"); u != "" {
-		return u
-	}
-	return "postgres://aegisgate:aegisgate_test_pass@localhost:5433/aegisgate_test?sslmode=disable"
-}
-
-// newCovPostgresStore connects to the test database and returns a
+// newCovPostgresStore provisions an ISOLATED ephemeral PostgreSQL
+// testcontainer via pkg/testdb (the repo-standard pattern) and returns a
 // PostgresStore plus the raw pool for cleanup.
 func newCovPostgresStore(t *testing.T) (*PostgresStore, *pgxpool.Pool) {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), covTestDatabaseURL())
-	if err != nil {
-		t.Fatalf("pgxpool.New: %v", err)
-	}
-	t.Cleanup(pool.Close)
-	store, err := NewPostgresStore(pool)
+	pgStore, cleanup := testdb.SetupTestDB(t)
+	t.Cleanup(func() { cleanup() })
+	store, err := NewPostgresStore(pgStore.Pool())
 	if err != nil {
 		t.Fatalf("NewPostgresStore: %v", err)
 	}
-	return store, pool
+	return store, pgStore.Pool()
 }
 
 // TestPostgresStoreLifecycle exercises Create/IsUnderHold/GetActiveHolds/

@@ -20,7 +20,7 @@ func TestNewPostgresStore_ProductionTLSEnforcement(t *testing.T) {
 
 	// Negative: sslmode=disable must be rejected in production mode.
 	_, err := NewPostgresStore(ctx, DatabaseConfig{
-		URL: "postgres://aegisgate:***@localhost:5433/aegisgate_test?sslmode=disable",
+		URL: "postgres://covuser:covpass@127.0.0.1:1/none?sslmode=disable",
 	})
 	if err == nil || !strings.Contains(err.Error(), "sslmode=disable or sslmode=prefer is not allowed in production mode") {
 		t.Errorf("sslmode=disable in production: unexpected error: %v", err)
@@ -28,17 +28,22 @@ func TestNewPostgresStore_ProductionTLSEnforcement(t *testing.T) {
 
 	// Negative: sslmode=prefer must be rejected too.
 	_, err = NewPostgresStore(ctx, DatabaseConfig{
-		URL: "postgres://aegisgate:***@localhost:5433/aegisgate_test?sslmode=prefer",
+		URL: "postgres://covuser:covpass@127.0.0.1:1/none?sslmode=prefer",
 	})
 	if err == nil || !strings.Contains(err.Error(), "not allowed in production mode") {
 		t.Errorf("sslmode=prefer in production: unexpected error: %v", err)
 	}
 
 	// Without an explicit sslmode the config is upgraded to
-	// sslmode=require — this database does not speak TLS, so the
-	// ping must fail (proving the upgrade branch executed).
+	// sslmode=require — the ephemeral testcontainer database does not
+	// speak TLS, so the ping must fail (proving the upgrade branch
+	// executed). The container is provisioned via the local
+	// covStartTestDBRaw helper (pkg/testdb cannot be imported from this
+	// package's internal tests; see cov_testdb_test.go).
+	baseURL, cleanup := covStartTestDBRaw(t)
+	t.Cleanup(func() { cleanup() })
 	_, err = NewPostgresStore(ctx, DatabaseConfig{
-		URL: "postgres://aegisgate:***@localhost:5433/aegisgate_test",
+		URL: baseURL + "aegisgate_test",
 		// HealthCheckInterval must be set explicitly: NewPostgresStore
 		// does not default it, and a zero interval makes pgxpool panic
 		// in time.NewTicker (reported as a bug in the summary).

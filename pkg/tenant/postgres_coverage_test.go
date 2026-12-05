@@ -10,34 +10,20 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/testdb"
 )
 
-// testDatabaseURL returns the PostgreSQL URL used by unit tests that need a
-// live database (the local synth test stack).
-func testDatabaseURL() string {
-	if u := os.Getenv("TEST_DATABASE_URL"); u != "" {
-		return u
-	}
-	return "postgres://aegisgate:aegisgate_test_pass@localhost:5433/aegisgate_test?sslmode=disable"
-}
-
-// newTestPostgresManager connects to the test database and returns a
-// PostgresManager, failing the test if the database is unavailable.
+// newTestPostgresManager provisions an ISOLATED ephemeral PostgreSQL
+// testcontainer via pkg/testdb (the repo-standard pattern) and returns a
+// PostgresManager.
 func newTestPostgresManager(t *testing.T) (*PostgresManager, *ioc.PostgresStore) {
 	t.Helper()
-	cfg := ioc.DefaultDatabaseConfig()
-	cfg.URL = testDatabaseURL()
-	cfg.MinConns = 1
-	store, err := ioc.NewPostgresStore(context.Background(), cfg)
-	if err != nil {
-		t.Fatalf("NewPostgresStore: %v", err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store, cleanup := testdb.SetupTestDB(t)
+	t.Cleanup(func() { cleanup() })
 	pm, err := NewPostgresManager(store)
 	if err != nil {
 		t.Fatalf("NewPostgresManager: %v", err)
