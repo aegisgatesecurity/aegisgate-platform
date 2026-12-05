@@ -39,8 +39,10 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 	// Community Tier: Safe, read-only tools (available to everyone)
 	// ================================================================
 
-	// System tools — low risk, read-only
-	registerTool(registry, "process_list", "List running processes on the system",
+	// System tools — low risk, read-only.
+	// registerTool logs and returns a ToolPoisoningError on screening failure;
+	// startup intentionally proceeds with the tools that registered.
+	_ = registerTool(registry, "process_list", "List running processes on the system",
 		25, map[string]interface{}{
 			"type":       "object",
 			"properties": map[string]interface{}{},
@@ -50,7 +52,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 			return exec.Execute(ctx, params)
 		})
 
-	registerTool(registry, "memory_stats", "Get system memory statistics",
+	_ = registerTool(registry, "memory_stats", "Get system memory statistics",
 		25, map[string]interface{}{
 			"type":       "object",
 			"properties": map[string]interface{}{},
@@ -60,7 +62,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 			return exec.Execute(ctx, params)
 		})
 
-	registerTool(registry, "network_connections", "List active network connections",
+	_ = registerTool(registry, "network_connections", "List active network connections",
 		25, map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -75,7 +77,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 			return exec.Execute(ctx, params)
 		})
 
-	registerTool(registry, "system_info", "Get detailed system information",
+	_ = registerTool(registry, "system_info", "Get detailed system information",
 		25, map[string]interface{}{
 			"type":       "object",
 			"properties": map[string]interface{}{},
@@ -86,7 +88,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 		})
 
 	// Git tools — low risk, read-only
-	registerTool(registry, "git_status", "Get git repository status",
+	_ = registerTool(registry, "git_status", "Get git repository status",
 		25, map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -101,7 +103,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 			return exec.Execute(ctx, params)
 		})
 
-	registerTool(registry, "git_log", "Get git commit log",
+	_ = registerTool(registry, "git_log", "Get git commit log",
 		25, map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -124,7 +126,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 			return exec.Execute(ctx, params)
 		})
 
-	registerTool(registry, "git_diff", "Get git diff of changes",
+	_ = registerTool(registry, "git_diff", "Get git diff of changes",
 		25, map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -149,7 +151,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 
 	// File read — low risk, read-only
 	fileTools := toolexecutor.NewFileTools(nil, 10*1024*1024) // 10MB max
-	registerTool(registry, "file_read", "Read contents of a file",
+	_ = registerTool(registry, "file_read", "Read contents of a file",
 		10, map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -167,7 +169,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 
 	// Web tools — low risk, read-only
 	webTools := toolexecutor.NewWebTools(nil, 30*time.Second)
-	registerTool(registry, "web_search", "Search the web for information",
+	_ = registerTool(registry, "web_search", "Search the web for information",
 		10, map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -183,7 +185,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 			return exec.Execute(ctx, params)
 		})
 
-	registerTool(registry, "http_request", "Make an HTTP request to a URL",
+	_ = registerTool(registry, "http_request", "Make an HTTP request to a URL",
 		15, map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -203,7 +205,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 			return exec.Execute(ctx, params)
 		})
 
-	registerTool(registry, "json_fetch", "Fetch and parse JSON from a URL",
+	_ = registerTool(registry, "json_fetch", "Fetch and parse JSON from a URL",
 		15, map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -220,7 +222,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 		})
 
 	// Code search — low risk, read-only
-	registerTool(registry, "code_search", "Search code in a repository",
+	_ = registerTool(registry, "code_search", "Search code in a repository",
 		15, map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -246,7 +248,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 	// security-restricted. Attempting to call them returns an error.
 	// ================================================================
 
-	registerTool(registry, "shell_command", "Execute a shell command (BLOCKED — security policy)",
+	_ = registerTool(registry, "shell_command", "Execute a shell command (BLOCKED — security policy)",
 		90, map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -261,7 +263,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 			return nil, fmt.Errorf("shell commands are blocked by security policy")
 		})
 
-	registerTool(registry, "code_execute", "Execute code in a sandbox (BLOCKED — security policy)",
+	_ = registerTool(registry, "code_execute", "Execute code in a sandbox (BLOCKED — security policy)",
 		80, map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -280,7 +282,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 			return nil, fmt.Errorf("code execution is blocked by security policy")
 		})
 
-	registerTool(registry, "file_write", "Write content to a file (BLOCKED — security policy)",
+	_ = registerTool(registry, "file_write", "Write content to a file (BLOCKED — security policy)",
 		70, map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -299,7 +301,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 			return nil, fmt.Errorf("file writes are blocked by security policy")
 		})
 
-	registerTool(registry, "file_delete", "Delete a file (BLOCKED — security policy)",
+	_ = registerTool(registry, "file_delete", "Delete a file (BLOCKED — security policy)",
 		90, map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -314,7 +316,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 			return nil, fmt.Errorf("file deletion is blocked by security policy")
 		})
 
-	registerTool(registry, "database_query", "Execute a database query (BLOCKED — security policy)",
+	_ = registerTool(registry, "database_query", "Execute a database query (BLOCKED — security policy)",
 		80, map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{

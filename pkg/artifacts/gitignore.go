@@ -281,7 +281,7 @@ func (m *GitIgnoreMatcher) matchDetail(path string, isDir bool) (bool, bool) {
 
 // LoadFromFile loads patterns from a .gitignore file.
 func (m *GitIgnoreMatcher) LoadFromFile(path string) error {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- loading an explicit caller-provided .gitignore file is this API's purpose
 	if err != nil {
 		return fmt.Errorf("read gitignore file: %w", err)
 	}
@@ -345,7 +345,7 @@ func LoadGitIgnoreHierarchy(root string) ([]*GitIgnoreMatcher, error) {
 			continue
 		}
 
-		data, err := os.ReadFile(gitignorePath)
+		data, err := os.ReadFile(gitignorePath) // #nosec G304 -- gitignorePath is a walk-discovered file inside the scanned root
 		if err != nil {
 			continue // silently skip unreadable files
 		}

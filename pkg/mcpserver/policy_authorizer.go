@@ -76,7 +76,9 @@ func (p *PolicyAuthorizer) Authorize(ctx context.Context, call *mcp.Authorizatio
 	riskScore := 0
 	fallbackReason := ""
 	fallbackRule := ""
-	fallbackAllowed := true
+	// Assigned from the fallback decision below when a fallback authorizer
+	// is configured; read only inside that branch.
+	var fallbackAllowed bool
 
 	if p.Fallback != nil {
 		fbDecision, err := p.Fallback.Authorize(ctx, call)

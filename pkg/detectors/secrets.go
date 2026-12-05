@@ -366,7 +366,7 @@ var SecretsPatterns = []PatternDef{
 		Regex:       `-----BEGIN (?:RSA )?PRIVATE KEY-----`, //nosec G101 -- regex pattern for detecting private keys, not an actual key
 		Description: "RSA private key",
 	},
-	{
+	{ // #nosec G101 -- regex pattern for detecting private keys, not an actual key
 		Name:        "secret_ec_private_key",
 		Severity:    SeverityCritical,
 		Regex:       `-----BEGIN EC PRIVATE KEY-----`, //nosec G101 -- regex pattern for detecting private keys, not an actual key

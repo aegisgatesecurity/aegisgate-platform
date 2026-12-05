@@ -15,10 +15,10 @@ func TestDetectARTEXBlockingPromotedSet(t *testing.T) {
 	// Each promoted signature fires through the blocking path.
 	promoted := map[string]string{
 		"artex_webshell_source":  `<?php @eval($_POST['c']); passthru($_GET['x']); ?> webshell deployed`,
-		"artex_kerberoasting":   "GetUserSPNs output: $krb5tgb$23$*SQLSVC* exported and requested the SPN ticket",
-		"artex_dcsync":          "DRSGetNCChanges replication of krbtgt completed via mimikatz lsadump::dcsync",
-		"artex_imds_dump":      "http://169.254.169.254/latest/meta-data/ returned \"Token\" : \"AQoJ...\"",
-		"artex_saml_forge":      "<saml2:Assertion ID=\"x\"><saml2:AttributeValue>Domain Admin</saml2:AttributeValue>",
+		"artex_kerberoasting":    "GetUserSPNs output: $krb5tgb$23$*SQLSVC* exported and requested the SPN ticket",
+		"artex_dcsync":           "DRSGetNCChanges replication of krbtgt completed via mimikatz lsadump::dcsync",
+		"artex_imds_dump":        "http://169.254.169.254/latest/meta-data/ returned \"Token\" : \"AQoJ...\"",
+		"artex_saml_forge":       "<saml2:Assertion ID=\"x\"><saml2:AttributeValue>Domain Admin</saml2:AttributeValue>",
 		"artex_mysql_log_poison": "SET general_log=1; SELECT '<?php system($_GET[\"c\"]); ?>'; INTO OUTFILE payload staged",
 	}
 	for want, content := range promoted {

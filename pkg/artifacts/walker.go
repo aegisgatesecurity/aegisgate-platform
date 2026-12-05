@@ -256,7 +256,7 @@ func SupportedExtensions() []string {
 // first binaryCheckBytes bytes for null bytes or a high proportion of
 // non-text bytes.
 func isBinary(path string) (bool, error) {
-	f, err := os.Open(path)
+	f, err := os.Open(path) // #nosec G304 -- path comes from the walker's own directory walk of the scan root
 	if err != nil {
 		return false, fmt.Errorf("open file for binary check: %w", err)
 	}
@@ -300,7 +300,7 @@ func isBinary(path string) (bool, error) {
 // readContent reads file content as UTF-8 text, stripping any BOM.
 // Returns the content and the number of lines.
 func readContent(path string, maxBytes int64) (string, int, error) {
-	f, err := os.Open(path)
+	f, err := os.Open(path) // #nosec G304 -- path comes from the walker's own directory walk of the scan root
 	if err != nil {
 		return "", 0, fmt.Errorf("open file: %w", err)
 	}

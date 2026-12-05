@@ -53,7 +53,7 @@ func TestSeverityToSARIFLevel(t *testing.T) {
 		platformdetectors.SeverityCritical: "error",
 		platformdetectors.SeverityHigh:     "error",
 		platformdetectors.SeverityMedium:   "warning",
-		platformdetectors.SeverityLow:     "note",
+		platformdetectors.SeverityLow:      "note",
 	}
 	for sev, want := range cases {
 		if got := severityToSARIFLevel(sev); got != want {
