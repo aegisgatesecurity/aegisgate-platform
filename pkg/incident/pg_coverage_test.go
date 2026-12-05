@@ -7,31 +7,23 @@ package incident
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
+
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/testdb"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// covPGURL returns the PostgreSQL URL used by these unit tests.
-func covPGURL() string {
-	if u := os.Getenv("TEST_DATABASE_URL"); u != "" {
-		return u
-	}
-	return "postgres://aegisgate:aegisgate_test_pass@localhost:5433/aegisgate_test?sslmode=disable"
-}
-
 // covPool connects to the test database.
 func covPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), covPGURL())
-	if err != nil {
-		t.Fatalf("pgxpool.New: %v", err)
-	}
-	t.Cleanup(pool.Close)
-	return pool
+	// Isolated ephemeral PostgreSQL container (pkg/testdb) — the shared
+	// dev instance at localhost:5433 does not exist on CI runners.
+	store, cleanup := testdb.SetupTestDB(t)
+	t.Cleanup(func() { cleanup() })
+	return store.Pool()
 }
 
 // covIncident builds a fully populated incident for round-trip tests.
