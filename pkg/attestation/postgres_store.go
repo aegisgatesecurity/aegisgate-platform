@@ -32,12 +32,24 @@ package attestation
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// ErrDuplicateEnvelope is returned by
+// PostgresAttestationStore.Store when an envelope with the
+// same ID already exists (envelopes are immutable). Callers
+// distinguish it from other Store failures with errors.Is.
+//
+// FOUNDER RULING (pinned-bug #9, STRICT): the old SQL used
+// ON CONFLICT (id) DO NOTHING without checking the rows
+// affected, silently ignoring duplicates and contradicting
+// the documented contract. Store now reports the duplicate.
+var ErrDuplicateEnvelope = errors.New("attestation: envelope already exists")
 
 // Compile-time interface compliance check.
 var _ AttestationStore = (*PostgresAttestationStore)(nil)
@@ -57,7 +69,9 @@ func NewPostgresAttestationStore(pool *pgxpool.Pool) *PostgresAttestationStore {
 }
 
 // Store persists a signed envelope. Returns an error if an envelope
-// with the same ID already exists (envelopes are immutable).
+// with the same ID already exists (envelopes are immutable); the
+// error wraps ErrDuplicateEnvelope so callers can distinguish a
+// duplicate from other storage failures via errors.Is.
 func (s *PostgresAttestationStore) Store(ctx context.Context, envelope *Envelope) error {
 	if envelope == nil {
 		return fmt.Errorf("attestation: Store: nil envelope")
@@ -76,7 +90,7 @@ func (s *PostgresAttestationStore) Store(ctx context.Context, envelope *Envelope
 
 	tenantID, isAdmin := ioc.TenantFromContext(ctx)
 	return ioc.WithTenantContextOrPool(ctx, s.pool, tenantID, isAdmin, func(q ioc.DBQuerier) error {
-		_, err := q.Exec(ctx,
+		ct, err := q.Exec(ctx,
 			`INSERT INTO attestation_envelopes (
 				id, type, subject, issuer, issued_at, valid_until,
 				payload, sig_algorithm, sig_key_id, sig_value,
@@ -99,6 +113,14 @@ func (s *PostgresAttestationStore) Store(ctx context.Context, envelope *Envelope
 		)
 		if err != nil {
 			return fmt.Errorf("attestation: Store: %w", err)
+		}
+		// STRICT duplicate contract (pinned-bug #9, founder
+		// ruling): ON CONFLICT DO NOTHING reports success even
+		// when the conflicting row was skipped, so a zero
+		// rows-affected count is a duplicate ID — an error per
+		// the documented immutability contract, not silence.
+		if ct.RowsAffected() == 0 {
+			return fmt.Errorf("attestation: Store: envelope %s: %w", envelope.ID, ErrDuplicateEnvelope)
 		}
 		return nil
 	})

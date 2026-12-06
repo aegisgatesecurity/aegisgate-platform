@@ -42,6 +42,20 @@ var approved = []struct {
 	{"xcai.pro", ioc.IOCTypeInfrastructureDomain},
 }
 
+// signAttestation and signBundle are the signing seams. A valid
+// keyring that passes ioc.LoadKeyRing cannot fail at sign time
+// with the real crypto (parseRingKeyPEM already validated the
+// P-256 key), so the sign-failure error branches in run() are
+// only reachable through these package-level indirections —
+// the tests override them to inject a genuine signing failure
+// with a keyring that DID load (pinned-bug #10: the old test's
+// keyring was rejected at load time, so the sign branches were
+// never exercised).
+var (
+	signAttestation = ioc.SignAttestationWithKeyRing
+	signBundle      = func(b *ioc.Bundle, kr *ioc.KeyRing) error { return b.SignWithKeyRing(kr) }
+)
+
 // run is the testable core (main() is a thin flag wrapper).
 func run(out, keyringFile string) error {
 	if keyringFile == "" {
@@ -66,7 +80,7 @@ func run(out, keyringFile string) error {
 			Count:       1,
 			Value:       ind.Value,
 		}
-		if err := ioc.SignAttestationWithKeyRing(&att, kr); err != nil {
+		if err := signAttestation(&att, kr); err != nil {
 			return fmt.Errorf("signing %s: %w", ind.Value, err)
 		}
 		bundle.Attestations = append(bundle.Attestations, att)
@@ -74,7 +88,7 @@ func run(out, keyringFile string) error {
 	// Count MUST be set before signing — it is part of the signed
 	// bundle body (mutating it after signing invalidates the signature).
 	bundle.Count = len(bundle.Attestations)
-	if err := bundle.SignWithKeyRing(kr); err != nil {
+	if err := signBundle(bundle, kr); err != nil {
 		return fmt.Errorf("signing bundle: %w", err)
 	}
 	data, err := json.MarshalIndent(bundle, "", "  ")

@@ -67,12 +67,13 @@ func TestSTIXExporter_NegativePaths(t *testing.T) {
 	if err := exp.ExportToJSONLinesWriter(b, nil); err == nil {
 		t.Error("ExportToJSONLinesWriter(nil writer): expected error")
 	}
-	// REAL BUG (reported): ExportToJSONLinesWriter buffers all writes
-	// and discards the deferred bw.Flush() error, so a failing writer
-	// is silently accepted for small bundles. We pin the current
-	// behavior here so a fix flips this assertion deliberately.
-	if err := exp.ExportToJSONLinesWriter(b, failWriter{}); err != nil {
-		t.Errorf("ExportToJSONLinesWriter currently swallows flush errors (bug pinned): %v", err)
+	// IOC-007 (fixed): ExportToJSONLinesWriter used to buffer all writes and
+	// discard the deferred bw.Flush() error, silently accepting a failing
+	// writer for small bundles. It now flushes explicitly and returns the
+	// flush error.
+	if err := exp.ExportToJSONLinesWriter(b, failWriter{}); err == nil ||
+		!strings.Contains(err.Error(), "flush") {
+		t.Errorf("ExportToJSONLinesWriter must surface flush errors (IOC-007 fixed): %v", err)
 	}
 
 	// An unwritable target directory must surface the create error.
@@ -131,10 +132,20 @@ func TestIOCToSTIXIndicator_Branches(t *testing.T) {
 		t.Errorf("invalid IOC: %v", err)
 	}
 
-	// NOTE: the zero-timestamp fallback in IOCToSTIXIndicator is dead
-	// code — IOC.Valid() (called first) rejects any IOC with a zero
-	// FirstSeen or LastSeen. Reported as a real bug; do not "fix" the
-	// test by passing zero timestamps, it is unreachable.
+	// IOC-006 (fixed): the zero-timestamp fallback in
+	// IOCToSTIXIndicator was dead code — IOC.Valid() (called first)
+	// rejects any IOC with a zero FirstSeen or LastSeen. The dead
+	// fallback was removed; zero-timestamp IOCs are the documented
+	// contract and are rejected above.
+	if _, err := IOCToSTIXIndicator(&IOC{
+		Fingerprint: strings.Repeat("99", 32),
+		Type:        IOCTypePromptInjection,
+		Severity:    SeverityHigh,
+		Count:       1,
+		Source:      "covtest",
+	}); err == nil || !strings.Contains(err.Error(), "invalid IOC") {
+		t.Errorf("IOC with zero timestamps must be rejected: %v", err)
+	}
 	now := time.Now().UTC()
 	ioc := IOC{
 		Fingerprint: strings.Repeat("99", 32),

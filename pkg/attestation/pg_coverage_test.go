@@ -11,6 +11,7 @@ package attestation
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"testing"
@@ -226,6 +227,36 @@ func TestPostgresStoreCoverage(t *testing.T) {
 		}
 		if removed2 != 0 {
 			t.Errorf("second PruneExpired removed %d, want 0", removed2)
+		}
+	})
+
+	// (pinned-bug #9, FIXED per founder ruling STRICT): a duplicate
+	// Store must return an error that wraps ErrDuplicateEnvelope,
+	// not silence. The old ON CONFLICT DO NOTHING insert reported
+	// success for a skipped row, contradicting the documented
+	// "Returns an error if an envelope with the same ID already
+	// exists" contract.
+	t.Run("store_duplicate_id_errors", func(t *testing.T) {
+		subject := fmt.Sprintf("aegisgate://manifest/cov-dup-%d", time.Now().UnixNano())
+		env := coverageEnv(t, subject, time.Hour)
+
+		if err := store.Store(ctx, env); err != nil {
+			t.Fatalf("first Store: %v", err)
+		}
+		err := store.Store(ctx, env)
+		if err == nil {
+			t.Fatal("duplicate Store must return an error, got nil")
+		}
+		if !errors.Is(err, ErrDuplicateEnvelope) {
+			t.Fatalf("duplicate Store error must wrap ErrDuplicateEnvelope (distinguishable), got: %v", err)
+		}
+		// The original envelope is preserved untouched.
+		got, err := store.Get(ctx, env.ID)
+		if err != nil {
+			t.Fatalf("Get after duplicate: %v", err)
+		}
+		if got == nil || got.ID != env.ID {
+			t.Fatalf("original envelope must be preserved, got %+v", got)
 		}
 	})
 }

@@ -11,6 +11,8 @@ package userstore
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/testdb"
@@ -64,8 +66,17 @@ func TestPostgresUserStore_RoundTrip(t *testing.T) {
 	if got.ID != "usr_it_1" || got.Username != "it-admin" || got.Role != "admin" || got.TenantID != "t1" {
 		t.Fatalf("round-trip field loss: %+v", got)
 	}
-	if got.PasswordHash != "" {
-		t.Fatalf("SECURITY: List must never surface password material, got %q", got.PasswordHash)
+	// (pinned-bug #12, FIXED): List selects password_hash so listed
+	// PG-backed users can still VerifyPassword (json:"-" keeps the
+	// hash off the wire; the old empty-hash pin was the bug itself).
+	if got.PasswordHash == "" {
+		t.Fatal("List lost password_hash — PG-backed users cannot VerifyPassword")
+	}
+	if !VerifyPassword(got.PasswordHash, "s3cret-pass") {
+		t.Fatal("listed PG-backed user hash must verify against the original password")
+	}
+	if VerifyPassword(got.PasswordHash, "wrong-pass") {
+		t.Fatal("wrong password verified — hash broken")
 	}
 }
 
@@ -137,7 +148,20 @@ func TestPostgresService_ViaSetStore(t *testing.T) {
 	if len(users) != 1 || users[0].Username != "svc-admin" {
 		t.Fatalf("service list via Postgres: %+v", users)
 	}
-	if users[0].PasswordHash != "" {
-		t.Fatal("SECURITY: service list surfaced password material")
+	// (pinned-bug #12, FIXED): the service's PG-backed list path must
+	// retain the hash so VerifyPassword keeps working; the wire never
+	// sees it (json:"-").
+	if users[0].PasswordHash == "" {
+		t.Fatal("service list via Postgres lost password_hash")
+	}
+	if !VerifyPassword(users[0].PasswordHash, "svc-pass") {
+		t.Fatal("listed PG-backed user hash must verify against the original password")
+	}
+	wire, err := json.Marshal(users[0])
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	if strings.Contains(string(wire), "svc-pass") || strings.Contains(string(wire), users[0].PasswordHash) {
+		t.Fatalf("SECURITY: password material surfaced in JSON: %s", wire)
 	}
 }

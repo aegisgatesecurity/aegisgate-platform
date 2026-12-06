@@ -194,10 +194,10 @@ func TestServiceWithPostgresStore(t *testing.T) {
 	if !svc.IsUnderHold(ctx, entityID) {
 		t.Fatal("service IsUnderHold should see the postgres hold")
 	}
-	// BUG (see below): GetActiveHolds with a store set reads only the
-	// in-memory map, which CreateHold does not populate — expect empty.
-	if holds := svc.GetActiveHolds(ctx, entityID); len(holds) != 0 {
-		t.Fatalf("current behavior: GetActiveHolds with store reads only the in-memory map, got %+v", holds)
+	// FIXED (was: reads consulted only the in-memory map): with a store
+	// set, GetActiveHolds/ListHolds/GetHold delegate to the store.
+	if holds := svc.GetActiveHolds(ctx, entityID); len(holds) != 1 || holds[0].ID != hold.ID {
+		t.Fatalf("GetActiveHolds should read the store-persisted hold, got %+v", holds)
 	}
 	if err := svc.ReleaseHold(ctx, hold.ID); err != nil {
 		t.Fatalf("service ReleaseHold: %v", err)
@@ -205,16 +205,19 @@ func TestServiceWithPostgresStore(t *testing.T) {
 	if svc.IsUnderHold(ctx, entityID) {
 		t.Fatal("service IsUnderHold should be false after release")
 	}
-
-	// BUG (documented, not fixed here): when a store is set, CreateHold
-	// persists only to the store and does not populate the in-memory map,
-	// yet Service.GetActiveHolds/ListHolds/GetHold read only the in-memory
-	// map. These assertions pin the CURRENT behavior so a fix that makes
-	// these methods delegate to the store will be noticed.
 	if holds := svc.GetActiveHolds(ctx, entityID); len(holds) != 0 {
-		t.Fatalf("current behavior: GetActiveHolds with store reads only the in-memory map, got %+v", holds)
+		t.Fatalf("GetActiveHolds after release = %+v, want none", holds)
 	}
-	if _, err := svc.GetHold(ctx, hold.ID); err == nil {
-		t.Fatal("current behavior: GetHold with store set reads only the in-memory map and should not find the store-persisted hold")
+	// ListHolds (active + released) and GetHold must also read the store.
+	if holds := svc.ListHolds(ctx); len(holds) != 1 || holds[0].ID != hold.ID {
+		t.Fatalf("ListHolds should read the store-persisted hold, got %+v", holds)
+	}
+	got, err := svc.GetHold(ctx, hold.ID)
+	if err != nil || got == nil || got.ID != hold.ID || got.IsActive() {
+		t.Fatalf("GetHold should read the store-persisted (released) hold, got %+v err=%v", got, err)
+	}
+	// Negative: unknown hold ID must still fail through the store.
+	if _, err := svc.GetHold(ctx, "no-such-hold"); err == nil {
+		t.Fatal("GetHold of unknown ID should fail")
 	}
 }

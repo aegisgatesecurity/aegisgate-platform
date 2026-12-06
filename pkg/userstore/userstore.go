@@ -184,9 +184,18 @@ func (p *PostgresStore) EnsureSchema(ctx context.Context) error {
 	return err
 }
 
-// List returns all users.
+// List returns all users, INCLUDING PasswordHash. The hash is
+// required downstream (VerifyPassword against PG-backed users);
+// PasswordHash is tagged `json:"-"`, so it can never surface in
+// serialized API responses — json.Marshal is the wire boundary,
+// not the SELECT.
+//
+// (pinned-bug #12, fixed): the SELECT previously omitted
+// password_hash, so PG-backed users came back with an empty
+// hash and VerifyPassword silently failed for every listed
+// user (the in-memory path always retained it).
 func (p *PostgresStore) List(ctx context.Context) ([]*User, error) {
-	rows, err := p.pool.Query(ctx, `SELECT id, username, role, email, tenant_id, created_at FROM auth_users ORDER BY created_at`)
+	rows, err := p.pool.Query(ctx, `SELECT id, username, password_hash, role, email, tenant_id, created_at FROM auth_users ORDER BY created_at`)
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +203,7 @@ func (p *PostgresStore) List(ctx context.Context) ([]*User, error) {
 	var out []*User
 	for rows.Next() {
 		u := &User{}
-		if err := rows.Scan(&u.ID, &u.Username, &u.Role, &u.Email, &u.TenantID, &u.CreatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.Email, &u.TenantID, &u.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, u)

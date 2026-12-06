@@ -418,25 +418,29 @@ type OIDCToken struct {
 	Scope        string
 }
 
-// OIDCIDTokenClaims represents claims in an ID token
+// OIDCIDTokenClaims represents claims in an ID token.
+// JSON tags follow the OpenID Connect Core §2 standard claim names —
+// id_tokens carry "iss", "sub", "exp", etc.; without these tags the
+// claims unmarshal to all-zeros, silently disabling expiry validation
+// and breaking the issuer check.
 type OIDCIDTokenClaims struct {
-	Issuer            string
-	Subject           string
-	Audience          []string
-	Expiration        int64
-	IssuedAt          int64
-	AuthTime          int64
-	Nonce             string
-	ACR               string
-	Email             string
-	EmailVerified     bool
-	Name              string
-	GivenName         string
-	FamilyName        string
-	PreferredUsername string
-	Picture           string
-	Groups            []string
-	Roles             []string
+	Issuer            string   `json:"iss"`
+	Subject           string   `json:"sub"`
+	Audience          []string `json:"aud"`
+	Expiration        int64    `json:"exp"`
+	IssuedAt          int64    `json:"iat"`
+	AuthTime          int64    `json:"auth_time"`
+	Nonce             string   `json:"nonce"`
+	ACR               string   `json:"acr"`
+	Email             string   `json:"email"`
+	EmailVerified     bool     `json:"email_verified"`
+	Name              string   `json:"name"`
+	GivenName         string   `json:"given_name"`
+	FamilyName        string   `json:"family_name"`
+	PreferredUsername string   `json:"preferred_username"`
+	Picture           string   `json:"picture"`
+	Groups            []string `json:"groups"`
+	Roles             []string `json:"roles"`
 }
 
 // SessionStore interface for session persistence

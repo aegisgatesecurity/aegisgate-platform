@@ -103,16 +103,13 @@ func IOCToSTIXIndicator(ioc *IOC) (*ti.Indicator, error) {
 
 	// Valid window. We use FirstSeen -> LastSeen so a
 	// STIX-side validity check matches AegisGate's
-	// observation window. If LastSeen is zero (shouldn't
-	// happen in practice), use FirstSeen+30d.
+	// observation window. The former zero-timestamp fallback
+	// (validFrom=now, validUntil=+30d) was dead code — Valid() above
+	// rejects zero-timestamp IOCs first — and was removed (IOC-006,
+	// fixed) rather than moved before the check, to preserve the
+	// documented reject-on-zero-timestamp contract.
 	validFrom := ioc.FirstSeen
-	if validFrom.IsZero() {
-		validFrom = time.Now().UTC()
-	}
 	validUntil := ioc.LastSeen
-	if validUntil.IsZero() {
-		validUntil = validFrom.Add(30 * 24 * time.Hour)
-	}
 
 	// Build the STIX Indicator directly. We use the
 	// NewIndicator constructor for the BaseObject defaults,

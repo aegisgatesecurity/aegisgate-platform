@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -89,12 +91,26 @@ func TestCovPostgresStore_ListOrderedAndFields(t *testing.T) {
 	if u.Username != "cov-zed" || u.Role != "viewer" || u.Email != "cov-zed@x" || u.TenantID != "tcov" {
 		t.Fatalf("round-trip field loss: %+v", u)
 	}
-	// BUG: List never selects password_hash, so Postgres-backed users lose
-	// their hash entirely — inconsistent with the in-memory path where
-	// PasswordHash is retained (json:"-" hides it, it is not stripped).
-	// Downstream VerifyPassword flows silently break on Postgres-backed users.
-	if u.PasswordHash != "" {
-		t.Fatal("List must not surface password material")
+	// (pinned-bug #12, FIXED, founder-approved contract): List DOES
+	// select password_hash now — Postgres-backed users retain their
+	// hash exactly like the in-memory path, so VerifyPassword works
+	// on listed users. The hash never reaches the wire: PasswordHash
+	// is `json:"-"`, asserted below.
+	if u.PasswordHash == "" {
+		t.Fatal("List lost password_hash — PG-backed users cannot VerifyPassword")
+	}
+	if !VerifyPassword(u.PasswordHash, "cov-pw") {
+		t.Fatal("listed PG-backed user hash must verify against the original password")
+	}
+	if VerifyPassword(u.PasswordHash, "wrong-pw") {
+		t.Fatal("wrong password must not verify")
+	}
+	wire, err := json.Marshal(u)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	if strings.Contains(string(wire), "cov-pw") || strings.Contains(string(wire), u.PasswordHash) {
+		t.Fatalf("SECURITY: password material surfaced in JSON: %s", wire)
 	}
 	if u.CreatedAt.IsZero() {
 		t.Fatal("CreatedAt not scanned")

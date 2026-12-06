@@ -432,11 +432,21 @@ func validateIssuer(issuer string) error {
 }
 
 // parseIssuer splits an issuer into (instance-id, key-id).
+//
+// The issuer format is "<instance-id>:<key-id>" where the
+// instance-id is the host (or host:port) of the issuing
+// AegisGate instance (see fetchPublicKey). The split is
+// port-aware: it happens at the LAST colon, not the first,
+// so a host:port instance-id (e.g. "127.0.0.1:8080:key-1")
+// keeps its port in the instance-id instead of leaking into
+// the key-id and breaking online key fetch. Key IDs never
+// contain colons (they are "key-<hex>" / "k-<hex>" labels),
+// and for a single-colon issuer the last colon IS the first.
 func parseIssuer(issuer string) (instanceID, keyID string, err error) {
 	if issuer == "" {
 		return "", "", fmt.Errorf("attestation: empty issuer")
 	}
-	idx := strings.Index(issuer, ":")
+	idx := strings.LastIndex(issuer, ":")
 	if idx < 0 {
 		return "", "", fmt.Errorf("attestation: issuer %q missing %q separator", issuer, ":")
 	}

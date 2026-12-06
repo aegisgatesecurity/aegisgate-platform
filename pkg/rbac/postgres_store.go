@@ -227,6 +227,11 @@ func (s *PostgresRBACStore) UpdateAgent(ctx context.Context, agentID string, upd
 		args = append(args, tagsJSON)
 		argIdx++
 	}
+	if updates.Enabled != nil {
+		setClauses = append(setClauses, fmt.Sprintf("enabled = $%d", argIdx))
+		args = append(args, *updates.Enabled)
+		argIdx++
+	}
 
 	setClauses = append(setClauses, fmt.Sprintf("updated_at = $%d", argIdx))
 	args = append(args, time.Now().UTC())

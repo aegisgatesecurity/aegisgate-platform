@@ -147,30 +147,23 @@ func (s *Store) Observe(ioc IOC, tenantCtx ...TenantContext) (*IOC, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	now := time.Now().UTC()
 	if existing, ok := s.byFP[ioc.Fingerprint]; ok {
 		// Update in place.
+		// IOC-006 (fixed): the old `|| ioc.LastSeen.IsZero()` guard and the
+		// follow-up zero-stamp were dead code — Valid() above rejects
+		// zero-timestamp IOCs, so ioc.LastSeen is never zero here.
 		existing.Count++
-		if ioc.LastSeen.After(existing.LastSeen) || ioc.LastSeen.IsZero() {
+		if ioc.LastSeen.After(existing.LastSeen) {
 			existing.LastSeen = ioc.LastSeen
-		}
-		if ioc.LastSeen.IsZero() {
-			existing.LastSeen = now
 		}
 		existing.Severity = WorseSeverity(existing.Severity, ioc.Severity)
 		s.dirty = true
 		return existing, nil
 	}
 
-	// New IOC. Stamp FirstSeen/LastSeen to now if the caller
-	// did not (the producer should always set them, but we
-	// are defensive).
-	if ioc.FirstSeen.IsZero() {
-		ioc.FirstSeen = now
-	}
-	if ioc.LastSeen.IsZero() {
-		ioc.LastSeen = now
-	}
+	// New IOC. The producer must set FirstSeen/LastSeen: Valid() above
+	// rejects IOCs with zero timestamps, so no defensive stamping is
+	// needed (IOC-006, fixed — the former stamping was unreachable).
 
 	// Capacity check: if at cap, evict the IOC with the
 	// oldest LastSeen. This is O(N) in the worst case, but
@@ -504,7 +497,7 @@ func (s *Store) mergePeerIOC(ioc IOC) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	now := time.Now().UTC()
+
 	if existing, ok := s.byFP[ioc.Fingerprint]; ok {
 		if ioc.FirstSeen.Before(existing.FirstSeen) {
 			existing.FirstSeen = ioc.FirstSeen
@@ -521,13 +514,9 @@ func (s *Store) mergePeerIOC(ioc IOC) {
 		s.dirty = true
 		return
 	}
-	// New IOC from peer.
-	if ioc.FirstSeen.IsZero() {
-		ioc.FirstSeen = now
-	}
-	if ioc.LastSeen.IsZero() {
-		ioc.LastSeen = now
-	}
+	// New IOC from peer. Same as Observe: Valid() at the top guarantees
+	// non-zero timestamps; the former defensive stamping was dead code
+	// (IOC-006, fixed) and was removed.
 	if len(s.byFP) >= s.cfg.Capacity {
 		s.evictOldest()
 	}
@@ -557,7 +546,7 @@ func (s *Store) mergeQuarantinedIOC(ioc IOC) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	now := time.Now().UTC()
+
 	if existing, ok := s.byFP[ioc.Fingerprint]; ok {
 		// If the existing IOC is NOT quarantined, don't downgrade it.
 		// A trusted IOC (from local detection or a reputable peer)
@@ -577,13 +566,9 @@ func (s *Store) mergeQuarantinedIOC(ioc IOC) {
 		s.dirty = true
 		return
 	}
-	// New quarantined IOC from a low-reputation peer.
-	if ioc.FirstSeen.IsZero() {
-		ioc.FirstSeen = now
-	}
-	if ioc.LastSeen.IsZero() {
-		ioc.LastSeen = now
-	}
+	// New quarantined IOC from a low-reputation peer. Same as mergePeerIOC:
+	// Valid() at the top guarantees non-zero timestamps; the former
+	// defensive stamping was dead code (IOC-006, fixed) and was removed.
 	if len(s.byFP) >= s.cfg.Capacity {
 		s.evictOldest()
 	}

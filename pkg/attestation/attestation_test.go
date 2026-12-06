@@ -704,3 +704,80 @@ func evidencePublicKeyPEM(pub *ecdsa.PublicKey) ([]byte, error) {
 	}
 	return pem.EncodeToMemory(block), nil
 }
+
+// --------------------------------------------------------------------
+// parseIssuer: port-aware host:port instance-ids (pinned-bug #8)
+// --------------------------------------------------------------------
+
+// The issuer format is "<instance-id>:<key-id>" where the
+// instance-id may be host:port (see fetchPublicKey docs). The
+// old parseIssuer split at the FIRST colon, so a non-default
+// port always leaked into the key-id and online key fetch
+// failed. The split is now at the LAST colon.
+func TestParseIssuer_HostPortInstanceID(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		issuer    string
+		wantInst  string
+		wantKeyID string
+	}{
+		{"instance-a:key-1", "instance-a", "key-1"},
+		{"instance-a:8080:key-1", "instance-a:8080", "key-1"},
+		{"127.0.0.1:9443:k-abc123", "127.0.0.1:9443", "k-abc123"},
+		{"evidence.internal.corp:443:key-2026", "evidence.internal.corp:443", "key-2026"},
+	}
+	for _, c := range cases {
+		instanceID, keyID, err := parseIssuer(c.issuer)
+		if err != nil {
+			t.Errorf("parseIssuer(%q): unexpected error: %v", c.issuer, err)
+			continue
+		}
+		if instanceID != c.wantInst || keyID != c.wantKeyID {
+			t.Errorf("parseIssuer(%q) = (%q, %q), want (%q, %q)", c.issuer, instanceID, keyID, c.wantInst, c.wantKeyID)
+		}
+	}
+}
+
+// VerifyOnline end-to-end with a host:port issuer: the httptest
+// server listens on a NON-DEFAULT port, so the pre-fix parse
+// (first-colon split) would fetch http://127.0.0.1/.well-known/...
+// on the wrong port (and with a corrupted key-id) and fail. With
+// the port-aware split, VerifyOnline resolves the instance-id to
+// "127.0.0.1:<port>" and succeeds.
+func TestVerifyOnline_HostPortIssuer(t *testing.T) {
+	env, kr := signTestEnvelope(t, []byte(`{"k":"v"}`), "aegisgate://manifest/hostport", TypeEvidenceManifest, "", time.Hour)
+	keyID := kr.CurrentKeyID()
+
+	pub, err := ioc.ParsePublicKey(env.Signature.PublicKey)
+	if err != nil {
+		t.Fatalf("ParsePublicKey: %v", err)
+	}
+	pemBytes, err := evidencePublicKeyPEM(pub)
+	if err != nil {
+		t.Fatalf("evidencePublicKeyPEM: %v", err)
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/.well-known/aegisgate-evidence-pubkey.pem" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write(pemBytes)
+	}))
+	defer server.Close()
+
+	// Rebuild the issuer as "<host:port>:<key-id>" — the documented
+	// host (or host:port) instance-id form.
+	hostPort := strings.TrimPrefix(server.URL, "http://")
+	// The signature covers the ORIGINAL issuer, so re-sign with the
+	// new issuer (Sign validates the issuer, which also proves
+	// validateIssuer accepts host:port instance-ids).
+	reEnv, err := Sign(env.RawPayload, "aegisgate://manifest/hostport", TypeEvidenceManifest, hostPort+":"+keyID, kr, time.Hour)
+	if err != nil {
+		t.Fatalf("Sign with host:port issuer: %v", err)
+	}
+
+	if err := VerifyOnline(context.Background(), reEnv); err != nil {
+		t.Fatalf("VerifyOnline with host:port issuer: %v", err)
+	}
+}

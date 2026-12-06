@@ -300,8 +300,10 @@ func (m *Manager) UpdateAgent(agentID string, updates *AgentUpdates) error {
 			agent.Tags[k] = v
 		}
 	}
-	// Note: Enabled is not updated here — use SetAgentEnabled for that,
-	// since a bool zero value cannot distinguish "not set" from "false".
+	// Note: Enabled is not applied here — use SetAgentEnabled for
+	// in-memory enable/disable (UpdateAgent is for the mutable
+	// profile fields; the PostgreSQL store applies AgentUpdates.Enabled
+	// because its nil-pointer distinguishes "not set" from "false").
 
 	agent.UpdatedAt = time.Now()
 
@@ -313,11 +315,11 @@ func (m *Manager) UpdateAgent(agentID string, updates *AgentUpdates) error {
 	return nil
 }
 
-// SetAgentEnabled explicitly enables or disables an agent. Disabling
-// an agent prevents new sessions from being created (CreateSession
-// returns an error for disabled agents). This is the correct way to
-// change the Enabled field — UpdateAgent intentionally does not touch
-// it because the bool zero value is false, making "unset" ambiguous.
+// SetAgentEnabled explicitly enables or disables an agent (in-memory
+// path). Disabling an agent prevents new sessions from being created
+// (CreateSession returns an error for disabled agents). For the
+// PostgreSQL store path, pass AgentUpdates.Enabled (a *bool) to
+// Manager/PostgresRBACStore UpdateAgent.
 func (m *Manager) SetAgentEnabled(agentID string, enabled bool) error {
 	m.agentMu.Lock()
 	defer m.agentMu.Unlock()
@@ -558,8 +560,23 @@ func (m *Manager) GetAgentSessions(agentID string) []*AgentSession {
 	return sessions
 }
 
-// RefreshSession extends a session's expiration time
+// RefreshSession extends a session's expiration time.
+// If PostgreSQL is active, the refresh is persisted via the store —
+// PostgreSQL-created sessions are never inserted into the in-memory
+// map, so the store is the source of truth on that path.
 func (m *Manager) RefreshSession(sessionID string) error {
+	// PostgreSQL path: refresh in the database.
+	if m.usePostgres {
+		ctx := context.Background()
+		if err := m.pgStore.RefreshAgentSession(ctx, sessionID, m.config.SessionDuration); err != nil {
+			return fmt.Errorf("postgres refresh session: %w", err)
+		}
+		m.logger.Debug("session refreshed (postgres)",
+			"session_id", truncateID(sessionID),
+		)
+		return nil
+	}
+
 	m.agentSessionMu.Lock()
 	defer m.agentSessionMu.Unlock()
 
@@ -843,14 +860,16 @@ type AuthorizationResult struct {
 	RequiresApproval bool
 }
 
-// AgentUpdates represents updates to an agent
+// AgentUpdates represents updates to an agent.
+// Enabled is a pointer so "not set" is distinguishable from an
+// explicit disable (false); nil leaves the enabled state unchanged.
 type AgentUpdates struct {
 	Name        string
 	Description string
 	Role        AgentRole
 	Tools       []ToolPermission
 	Tags        map[string]string
-	Enabled     bool
+	Enabled     *bool
 }
 
 // SessionOption configures a session

@@ -198,7 +198,11 @@ func (e *STIXExporter) ExportToJSONLinesWriter(b *Bundle, w io.Writer) error {
 		return fmt.Errorf("ioc: STIXExporter.ExportToJSONLinesWriter: convert: %w", err)
 	}
 	bw := bufio.NewWriter(w)
-	defer bw.Flush()
+	// IOC-007 (fixed): the deferred Flush discards its error, so write
+	// failures were silently swallowed for bundles smaller than the
+	// bufio buffer (<4KB): Encode/Write only hit the underlying writer
+	// at Flush time. Flush explicitly and return its error.
+	defer func() { _ = bw.Flush() }() //nolint:errcheck // best-effort drain; real error returned below
 	// Line 1: the bundle header (type, id, spec_version).
 	header := struct {
 		Type        string `json:"type"`
@@ -220,6 +224,11 @@ func (e *STIXExporter) ExportToJSONLinesWriter(b *Bundle, w io.Writer) error {
 		if _, err := bw.WriteString("\n"); err != nil {
 			return fmt.Errorf("ioc: STIXExporter.ExportToJSONLinesWriter: newline: %w", err)
 		}
+	}
+	// Final flush: surface buffered-writer failures instead of
+	// silently dropping them (IOC-007, fixed).
+	if err := bw.Flush(); err != nil {
+		return fmt.Errorf("ioc: STIXExporter.ExportToJSONLinesWriter: flush: %w", err)
 	}
 	return nil
 }
