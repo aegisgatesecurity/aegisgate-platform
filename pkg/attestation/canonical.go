@@ -175,13 +175,17 @@ func formatNumber(f float64) string {
 		// Caller should reject these; defensive return.
 		return "null"
 	}
-	// Integers: no decimal point.
+	// Integers: no decimal point. This branch also normalizes
+	// negative zero: -0.0 satisfies f == Trunc(f), and
+	// int64(-0.0) == 0, so formatNumber(-0.0) returns "0" per
+	// RFC 8785 — pinned by TestCoverage_FormatNumberNegativeZero
+	// and the RFC8785_neg_zero vector.
+	//
+	// (pinned-bug #11) A separate `if f == 0 { return "0" }`
+	// used to sit here; it was unreachable dead code — any
+	// zero value (including -0.0) already returns above.
 	if f == math.Trunc(f) && f >= math.MinInt64 && f <= math.MaxInt64 {
 		return strconv.FormatInt(int64(f), 10)
-	}
-	// Negative zero normalizes to "0" (per RFC 8785).
-	if f == 0 {
-		return "0"
 	}
 	abs := math.Abs(f)
 	// Use decimal form for "normal" floats, scientific otherwise.

@@ -71,37 +71,35 @@ func TestParseIDToken_NegativeBranches(t *testing.T) {
 		t.Error("bad claims JSON: expected error")
 	}
 
-	// Expired claims.
-	expired := idToken(`{"alg":"RS256"}`, `{"Expiration":100,"Issuer":"https://issuer.example.test"}`, b64("s"))
+	// Expired claims (spec claim names).
+	expired := idToken(`{"alg":"RS256"}`, `{"exp":100,"iss":"https://issuer.example.test"}`, b64("s"))
 	if _, err := p.parseIDToken(expired); err == nil {
 		t.Error("expired token: expected error")
 	}
 
-	// Issuer mismatch (with the Go-field-name encoding the struct
-	// actually consumes — see the bug note below).
-	mismatch := idToken(`{"alg":"RS256"}`, `{"Expiration":9999999999,"Issuer":"https://attacker.example.test"}`, b64("s"))
+	// Issuer mismatch.
+	mismatch := idToken(`{"alg":"RS256"}`, `{"exp":9999999999,"iss":"https://attacker.example.test"}`, b64("s"))
 	if _, err := p.parseIDToken(mismatch); err == nil {
 		t.Error("issuer mismatch: expected error")
 	}
 
-	// REAL BUG (reported): OIDCIDTokenClaims has NO json tags, so a
-	// standard OIDC id_token (whose claims are "iss", "exp", "sub",
-	// ...) unmarshals to an all-zero struct: the expiry check is
-	// silently disabled and the issuer check always fails. This
-	// assertion pins that broken behavior with a spec-compliant token.
+	// FIXED (was: OIDCIDTokenClaims had no json tags): a spec-compliant
+	// OIDC id_token with standard claim names ("iss", "exp", "sub")
+	// must unmarshal correctly — expiry validation and issuer check now
+	// see the real claim values.
 	specTok := idToken(`{"alg":"RS256","kid":"k1"}`, `{"exp":9999999999,"iss":"https://issuer.example.test","sub":"user-1"}`, b64("s"))
-	if _, err := p.parseIDToken(specTok); err == nil {
-		t.Error("spec-compliant claims parsed: expected issuer-mismatch failure (bug pinned)")
+	claims, err := p.parseIDToken(specTok)
+	if err != nil {
+		t.Fatalf("spec-compliant claims failed to parse (json tags missing?): %v", err)
+	}
+	if claims.Subject != "user-1" || claims.Issuer != "https://issuer.example.test" || claims.Expiration != 9999999999 {
+		t.Errorf("spec claim values not unmarshaled: %+v", claims)
 	}
 
-	// Happy path with the Go-field-name claim encoding.
-	ok := idToken(`{"alg":"RS256","kid":"k1"}`, `{"Expiration":9999999999,"Issuer":"https://issuer.example.test","Subject":"user-1"}`, b64("s"))
-	claims, err := p.parseIDToken(ok)
-	if err != nil {
-		t.Fatalf("valid token: %v", err)
-	}
-	if claims.Subject != "user-1" {
-		t.Errorf("claims subject: %+v", claims)
+	// Negative: an EXPIRED spec-compliant id_token must be rejected.
+	expiredSpec := idToken(`{"alg":"RS256","kid":"k1"}`, `{"exp":100,"iss":"https://issuer.example.test","sub":"user-1"}`, b64("s"))
+	if _, err := p.parseIDToken(expiredSpec); err == nil {
+		t.Error("expired spec-compliant token: expected error")
 	}
 }
 

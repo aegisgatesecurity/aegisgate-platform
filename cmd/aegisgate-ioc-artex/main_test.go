@@ -3,8 +3,10 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
@@ -115,19 +117,62 @@ func TestARTEXRunWriteError(t *testing.T) {
 	}
 }
 
-// TestARTEXRunSignFailure: a keyring whose current keyID references a
-// missing key must fail at signing time (error branch), not silently
-// produce an unsigned bundle.
+// TestARTEXRunSignFailure (pinned-bug #10 rewrite): the old version
+// used a keyring REJECTED by ioc.LoadKeyRing at load time (empty keys
+// array), so the test passed for the wrong reason — it never reached
+// the sign-failure branches in run(). The keyring here is the REAL
+// seed keyring and loads successfully; the signing seams are then
+// overridden to inject a genuine failure, proving both sign branches
+// (per-attestation and bundle) fire with the right error and that no
+// output is written on failure.
 func TestARTEXRunSignFailure(t *testing.T) {
-	dir := t.TempDir()
-	kr := filepath.Join(dir, "ring.json")
-	os.WriteFile(kr, []byte(`{"version":2,"current":"k-nonexistent","keys":[]}`), 0o600)
-	out := filepath.Join(dir, "out.json")
-	err := run(out, kr)
-	if err == nil {
-		t.Fatal("keyring with missing current key must fail at sign time")
-	}
-	if _, statErr := os.Stat(out); statErr == nil {
-		t.Fatal("no output on signing failure")
-	}
+	out := filepath.Join(t.TempDir(), "out.json")
+
+	// Branch 1: per-attestation signing fails on the FIRST indicator.
+	t.Run("attestation_sign_failure", func(t *testing.T) {
+		orig := signAttestation
+		signAttestation = func(a *ioc.IOCAttestation, kr *ioc.KeyRing) error {
+			return errors.New("injected attestation sign failure")
+		}
+		defer func() { signAttestation = orig }()
+
+		err := run(out, seedKeyring(t))
+		if err == nil {
+			t.Fatal("attestation signing failure must fail run()")
+		}
+		if !strings.Contains(err.Error(), "signing ") || !strings.Contains(err.Error(), "injected attestation sign failure") {
+			t.Fatalf("error must name the sign failure and the indicator, got: %v", err)
+		}
+		if _, statErr := os.Stat(out); statErr == nil {
+			t.Fatal("no output on signing failure")
+		}
+	})
+
+	// Branch 2: bundle signing fails after all attestations signed.
+	t.Run("bundle_sign_failure", func(t *testing.T) {
+		orig := signBundle
+		signBundle = func(b *ioc.Bundle, kr *ioc.KeyRing) error {
+			return errors.New("injected bundle sign failure")
+		}
+		defer func() { signBundle = orig }()
+
+		err := run(out, seedKeyring(t))
+		if err == nil {
+			t.Fatal("bundle signing failure must fail run()")
+		}
+		if !strings.Contains(err.Error(), "signing bundle") || !strings.Contains(err.Error(), "injected bundle sign failure") {
+			t.Fatalf("error must be the bundle-sign failure, got: %v", err)
+		}
+		if _, statErr := os.Stat(out); statErr == nil {
+			t.Fatal("no output on signing failure")
+		}
+	})
+
+	// Sanity: with the real signers restored, the same keyring must
+	// succeed — proving the keyring genuinely loads and signs.
+	t.Run("real_signers_succeed", func(t *testing.T) {
+		if err := run(out, seedKeyring(t)); err != nil {
+			t.Fatalf("valid keyring with real signers must succeed: %v", err)
+		}
+	})
 }

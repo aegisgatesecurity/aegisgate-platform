@@ -151,11 +151,13 @@ func TestIntegration_PostgresAttestationStore_StoreDuplicateID(t *testing.T) {
 	err := store.Store(ctx, env)
 	require.NoError(t, err, "first Store should succeed")
 
-	// The PostgresAttestationStore uses ON CONFLICT DO NOTHING, so storing
-	// the same ID again succeeds silently (no error) but the original
-	// envelope is preserved.
+	// (pinned-bug #9, FIXED per founder ruling STRICT): duplicates
+	// must ERROR, not silently pass. The old lenient pin asserted
+	// NoError "because ON CONFLICT DO NOTHING" — that contradicted
+	// the documented immutability contract, which is now enforced.
 	err = store.Store(ctx, env)
-	assert.NoError(t, err, "storing duplicate ID with ON CONFLICT DO NOTHING should not error")
+	require.Error(t, err, "storing duplicate ID must return an error")
+	require.ErrorIs(t, err, ErrDuplicateEnvelope, "duplicate must be distinguishable via errors.Is")
 
 	got, err := store.Get(ctx, env.ID)
 	require.NoError(t, err)

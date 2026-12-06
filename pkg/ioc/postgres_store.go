@@ -88,6 +88,28 @@ func DefaultDatabaseConfig() DatabaseConfig {
 	}
 }
 
+// normalizeDatabaseConfig defaults zero-valued DatabaseConfig fields to the
+// documented defaults (matching DefaultDatabaseConfig). NewPostgresStore
+// applies it so a partially-populated config — e.g. one built by hand with
+// only a URL — behaves the same as DefaultDatabaseConfig.
+//
+// IOC-005 (fixed): HealthCheckInterval was previously NOT defaulted here
+// (unlike MaxConns/MinConns). A zero interval was assigned to
+// pgxpool's HealthCheckPeriod, and pgxpool's backgroundHealthCheck
+// panics on a zero period, taking down the whole process.
+func normalizeDatabaseConfig(cfg DatabaseConfig) DatabaseConfig {
+	if cfg.MaxConns <= 0 {
+		cfg.MaxConns = 25
+	}
+	if cfg.MinConns <= 0 {
+		cfg.MinConns = 5
+	}
+	if cfg.HealthCheckInterval <= 0 {
+		cfg.HealthCheckInterval = 30 * time.Second
+	}
+	return cfg
+}
+
 // PostgresStore implements StoreInterface backed by PostgreSQL.
 type PostgresStore struct {
 	pool *pgxpool.Pool
@@ -108,12 +130,7 @@ func NewPostgresStore(ctx context.Context, cfg DatabaseConfig) (*PostgresStore, 
 		return nil, fmt.Errorf("database URL is required for PostgresStore")
 	}
 
-	if cfg.MaxConns <= 0 {
-		cfg.MaxConns = 25
-	}
-	if cfg.MinConns <= 0 {
-		cfg.MinConns = 5
-	}
+	cfg = normalizeDatabaseConfig(cfg)
 
 	poolConfig, err := pgxpool.ParseConfig(cfg.URL)
 	if err != nil {
@@ -208,15 +225,13 @@ func (s *PostgresStore) Observe(ctx context.Context, ioc IOC, tenantCtx ...Tenan
 		return nil, fmt.Errorf("invalid IOC")
 	}
 
-	now := time.Now().UTC()
-	firstSeen := ioc.FirstSeen
-	lastSeen := ioc.LastSeen
-	if firstSeen.IsZero() {
-		firstSeen = now
-	}
-	if lastSeen.IsZero() {
-		lastSeen = now
-	}
+	// IOC-006 (fixed): the defensive zero-timestamp stamping that used to
+	// live here was dead code — IOC.Valid() above already rejects any IOC
+	// with a zero FirstSeen/LastSeen, so neither timestamp can be zero
+	// at this point. The stamping was removed rather than moved before the
+	// Valid() check, because the reject-on-zero-timestamp behavior is the
+	// documented, test-pinned public contract (see
+	// TestPostgresStore_Observe_InvalidIOC_Various).
 
 	// Extract tenant context (optional, defaults to empty string for backward compatibility)
 	tenantID := ""
@@ -249,7 +264,7 @@ func (s *PostgresStore) Observe(ctx context.Context, ioc IOC, tenantCtx ...Tenan
 				affects_lens, affects_gateway, source, count, first_seen, last_seen`,
 			ioc.Fingerprint, string(ioc.Type), string(ioc.Severity), ioc.Category,
 			ioc.Pattern, ioc.SourceProvider, ioc.AffectsLens, ioc.AffectsGateway,
-			ioc.Source, 1, firstSeen, lastSeen, tenantID,
+			ioc.Source, 1, ioc.FirstSeen, ioc.LastSeen, tenantID,
 		).Scan(
 			&result.Fingerprint, &result.Type, &result.Severity, &result.Category,
 			&result.Pattern, &result.SourceProvider, &result.AffectsLens,
@@ -279,8 +294,6 @@ func (s *PostgresStore) ObserveBatch(ctx context.Context, iocs []IOC, tenantCtx 
 		isAdmin = tenantCtx[0].IsAdmin
 	}
 
-	now := time.Now().UTC()
-
 	const upsertSQL = `INSERT INTO ioc_fingerprints (
 		fingerprint, type, severity, category, pattern, source_provider,
 		affects_lens, affects_gateway, source, count, first_seen, last_seen, tenant_id
@@ -306,19 +319,13 @@ func (s *PostgresStore) ObserveBatch(ctx context.Context, iocs []IOC, tenantCtx 
 				continue
 			}
 			ioc := iocs[i]
-			firstSeen := ioc.FirstSeen
-			lastSeen := ioc.LastSeen
-			if firstSeen.IsZero() {
-				firstSeen = now
-			}
-			if lastSeen.IsZero() {
-				lastSeen = now
-			}
-
+			// IOC-006 (fixed): same as Observe — Valid() above guarantees
+			// non-zero timestamps; the former defensive stamping was dead
+			// code and was removed.
 			batch.Queue(upsertSQL,
 				ioc.Fingerprint, string(ioc.Type), string(ioc.Severity), ioc.Category,
 				ioc.Pattern, ioc.SourceProvider, ioc.AffectsLens, ioc.AffectsGateway,
-				ioc.Source, 1, firstSeen, lastSeen, tenantID,
+				ioc.Source, 1, ioc.FirstSeen, ioc.LastSeen, tenantID,
 			)
 		}
 

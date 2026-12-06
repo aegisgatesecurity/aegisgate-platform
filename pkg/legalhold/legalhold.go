@@ -141,7 +141,13 @@ func (s *Service) IsUnderHold(ctx context.Context, entityID string) bool {
 }
 
 // GetActiveHolds returns all active holds for an entity.
+// If a persistent store is set, reads are delegated to it (matching
+// the SetStore contract); the in-memory map is the fallback.
 func (s *Service) GetActiveHolds(ctx context.Context, entityID string) []*Hold {
+	if s.store != nil {
+		return s.store.GetActiveHolds(ctx, entityID)
+	}
+
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -155,7 +161,12 @@ func (s *Service) GetActiveHolds(ctx context.Context, entityID string) []*Hold {
 }
 
 // ListHolds returns all holds (active and released).
+// If a persistent store is set, reads are delegated to it.
 func (s *Service) ListHolds(ctx context.Context) []*Hold {
+	if s.store != nil {
+		return s.store.List(ctx)
+	}
+
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -167,7 +178,12 @@ func (s *Service) ListHolds(ctx context.Context) []*Hold {
 }
 
 // GetHold retrieves a single hold by ID.
+// If a persistent store is set, reads are delegated to it.
 func (s *Service) GetHold(ctx context.Context, holdID string) (*Hold, error) {
+	if s.store != nil {
+		return s.store.Get(ctx, holdID)
+	}
+
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 

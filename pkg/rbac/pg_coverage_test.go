@@ -108,6 +108,34 @@ func TestCovPG_StoreAgentLifecycle(t *testing.T) {
 		t.Fatal("UpdateAgent of missing agent should fail")
 	}
 
+	// FIXED (was: UpdateAgent ignored AgentUpdates.Enabled — agents
+	// could never be disabled): an explicit disable persists, and
+	// CreateSession rejects the disabled agent.
+	disable := false
+	if err := store.UpdateAgent(ctx, id, &AgentUpdates{Enabled: &disable}); err != nil {
+		t.Fatalf("UpdateAgent disable: %v", err)
+	}
+	got, err = store.GetAgent(ctx, id)
+	if err != nil || got == nil || got.Enabled {
+		t.Fatalf("disable did not persist: %+v err=%v", got, err)
+	}
+	enable := true
+	if err := store.UpdateAgent(ctx, id, &AgentUpdates{Enabled: &enable}); err != nil {
+		t.Fatalf("UpdateAgent re-enable: %v", err)
+	}
+	got, err = store.GetAgent(ctx, id)
+	if err != nil || got == nil || !got.Enabled {
+		t.Fatalf("re-enable did not persist: %+v err=%v", got, err)
+	}
+	// Negative: an update with Enabled unset leaves the enabled state alone.
+	if err := store.UpdateAgent(ctx, id, &AgentUpdates{Description: "touch only"}); err != nil {
+		t.Fatalf("UpdateAgent no-enabled: %v", err)
+	}
+	got, _ = store.GetAgent(ctx, id)
+	if got == nil || !got.Enabled {
+		t.Fatalf("unset Enabled must not disable the agent: %+v", got)
+	}
+
 	// Unregister removes the agent; second unregister fails.
 	if err := store.UnregisterAgent(ctx, id); err != nil {
 		t.Fatalf("UnregisterAgent: %v", err)
@@ -445,15 +473,22 @@ func TestCovPG_ManagerPostgresLifecycle(t *testing.T) {
 		t.Fatal("missing session must not be authorized")
 	}
 
-	// BUG (documented, not fixed here): Manager.RefreshSession only reads
-	// the in-memory session map, but CreateSession on the PostgreSQL path
-	// never populates that map, so pg-created sessions can never be
-	// refreshed. Assert the current (buggy) behavior.
-	if err := mgr.RefreshSession(session.ID); err == nil {
-		t.Fatal("current behavior: RefreshSession cannot find pg-created sessions (in-memory map only)")
+	// FIXED (was: RefreshSession consulted only the in-memory session
+	// map, which the PostgreSQL path never populates): store-created
+	// sessions now refresh through the store.
+	if err := mgr.RefreshSession(session.ID); err != nil {
+		t.Fatalf("RefreshSession of pg-created session: %v", err)
+	}
+	// Negative: refreshing an unknown session must fail on the store path.
+	if err := mgr.RefreshSession("covmgr_missing_session"); err == nil {
+		t.Fatal("RefreshSession of unknown session should fail")
 	}
 	if err := mgr.InvalidateSession(session.ID); err != nil {
 		t.Fatalf("InvalidateSession: %v", err)
+	}
+	// Negative: an invalidated (inactive) session can no longer refresh.
+	if err := mgr.RefreshSession(session.ID); err == nil {
+		t.Fatal("RefreshSession of invalidated session should fail")
 	}
 	// Manager prune on the PostgreSQL path returns a count without error.
 	if _, err := mgr.PruneExpiredSessions(ctx); err != nil {
@@ -504,9 +539,8 @@ func TestCovPG_ManagerSessionGuards(t *testing.T) {
 	}
 
 	// Register a disabled agent directly in the store: sessions must be
-	// rejected. (Note: PostgresRBACStore.UpdateAgent ignores
-	// AgentUpdates.Enabled, so the agent must be registered with
-	// Enabled=false up front.)
+	// rejected. (UpdateAgent with AgentUpdates.Enabled=&false would also
+	// disable it now, but register up-front to keep this test focused.)
 	agentID := fmt.Sprintf("covmgrdis_%d", ts)
 	t.Cleanup(func() { _ = store.UnregisterAgent(ctx, agentID) })
 	disabled := covAgent(agentID, "")
