@@ -22,6 +22,7 @@ class AegisGateDashboard {
         this.fetchMaintenanceStatus();
         this.setupMaintenanceControls();
         this.updateGettingStarted();
+        this.fetchRecentActivity();
         this.startAutomaticUpdates();
         this.setupEventListeners();
     }
@@ -108,13 +109,15 @@ class AegisGateDashboard {
         const d = payload?.data || payload;
         if (!d) return;
 
-        // Total Requests — from persistence total_entries
-        const totalReqs = d.persistence?.total_entries ?? d.total_entries ?? "—";
+        // Total Requests — v6 API returns persistence.entry_count
+        // (legacy field name total_entries kept for older payloads)
+        const totalReqs = d.persistence?.entry_count ?? d.persistence?.total_entries ?? d.total_entries ?? "—";
         this.setText("metric-requests-value", this.formatNumber(totalReqs));
 
-        // Threats Blocked — from guardrails rejected_calls
+        // Threats Blocked — v6 API returns guardrails.blocked_requests
+        // (legacy field name rejected_calls kept for older payloads)
         const g = d.guardrails;
-        const rejected = g?.rejected_calls ?? g?.RejectedCalls ?? "—";
+        const rejected = g?.blocked_requests ?? g?.rejected_calls ?? g?.RejectedCalls ?? "—";
         this.setText("metric-threats-value", this.formatNumber(rejected));
 
         // Active Sessions — from guardrails active_sessions
@@ -173,9 +176,13 @@ class AegisGateDashboard {
         this.lastTier = tier;
 
         // Tier badge
-        this.setText("tier-name", tier.name || tier.tier || "Community");
-        this.setText("tier-proxy-rpm", tier.proxy_rpm != null ? tier.proxy_rpm : "—");
-        this.setText("tier-mcp-rpm", tier.mcp_rpm != null ? tier.mcp_rpm : "—");
+        this.setText("tier-name", tier.name || tier.display_name || tier.tier || "Community");
+        // v6 API returns rate_limit_proxy / rate_limit_mcp
+        // (legacy field names proxy_rpm / mcp_rpm kept for older payloads)
+        const proxyRpm = tier.proxy_rpm ?? tier.rate_limit_proxy ?? "—";
+        const mcpRpm = tier.mcp_rpm ?? tier.rate_limit_mcp ?? "—";
+        this.setText("tier-proxy-rpm", proxyRpm < 0 ? "Unlimited" : proxyRpm);
+        this.setText("tier-mcp-rpm", mcpRpm < 0 ? "Unlimited" : mcpRpm);
 
         // Feature count
         if (tier.features != null) {
@@ -190,7 +197,7 @@ class AegisGateDashboard {
         this.setText("guardrails-status", g.guardrails_enabled ? "Active" : "Inactive");
         this.setText("guardrails-sessions", g.active_sessions != null ? g.active_sessions : "0");
         this.setText("guardrails-tool-calls", g.total_tool_calls != null ? g.total_tool_calls : "0");
-        this.setText("guardrails-rejected", g.rejected_calls != null ? g.rejected_calls : "0");
+        this.setText("guardrails-rejected", g.blocked_requests != null ? g.blocked_requests : (g.rejected_calls != null ? g.rejected_calls : "0"));
     }
 
     // ── Compliance Dashboard ─────────────────────────────────────
@@ -240,9 +247,9 @@ class AegisGateDashboard {
         if (!grid) return;
 
         const currentTier = this.lastTier?.tier || "community";
-        const currentTierLevel = Dashboard.TIER_ORDER[currentTier] ?? 0;
+        const currentTierLevel = AegisGateDashboard.TIER_ORDER[currentTier] ?? 0;
 
-        let frameworks = Dashboard.FRAMEWORKS;
+        let frameworks = AegisGateDashboard.FRAMEWORKS;
         if (filterTier !== "all") {
             frameworks = frameworks.filter(f => f.tier === filterTier);
         }
@@ -252,7 +259,7 @@ class AegisGateDashboard {
 
         let availableCount = 0;
         for (const fw of frameworks) {
-            const fwTierLevel = Dashboard.TIER_ORDER[fw.tier] ?? 0;
+            const fwTierLevel = AegisGateDashboard.TIER_ORDER[fw.tier] ?? 0;
             const isAvailable = fwTierLevel <= currentTierLevel;
             if (isAvailable) availableCount++;
 
@@ -472,8 +479,10 @@ class AegisGateDashboard {
         // Populate config from tier data
         if (this.lastTier) {
             this.setText("gs-tier", this.lastTier.name || this.lastTier.tier || "Community");
-            this.setText("gs-proxy-rpm", this.lastTier.proxy_rpm != null ? this.lastTier.proxy_rpm + " RPM" : "—");
-            this.setText("gs-mcp-rpm", this.lastTier.mcp_rpm != null ? this.lastTier.mcp_rpm + " RPM" : "—");
+            const proxyRpm = this.lastTier.proxy_rpm ?? this.lastTier.rate_limit_proxy ?? "—";
+            const mcpRpm = this.lastTier.mcp_rpm ?? this.lastTier.rate_limit_mcp ?? "—";
+            this.setText("gs-proxy-rpm", (proxyRpm < 0 ? "Unlimited" : proxyRpm) + " RPM");
+            this.setText("gs-mcp-rpm", (mcpRpm < 0 ? "Unlimited" : mcpRpm) + " RPM");
             this.setText("gs-features", this.lastTier.features != null ? this.lastTier.features + " features" : "—");
         }
     }
@@ -827,7 +836,19 @@ class AegisGateDashboard {
                 const panel = document.getElementById(targetPanel);
                 if (panel) panel.hidden = false;
 
-                this.handleNavigation(link.textContent.trim().toLowerCase());
+                // Nav link labels carry emoji prefixes (e.g. "📋 Audit Logs"),
+                // so derive the page key from the panel id instead of the
+                // raw link text — textContent never matches handleNavigation.
+                const panelToPage = {
+                    "getting-started-panel": "getting started",
+                    "dashboard-panel": "dashboard",
+                    "logs-panel": "audit logs",
+                    "compliance-panel": "compliance",
+                    "settings-panel": "settings",
+                    "tenants-panel": "tenants",
+                    "live-scan-panel": "live scan",
+                };
+                this.handleNavigation(panelToPage[targetPanel] || link.textContent.trim().toLowerCase());
             });
         });
 
@@ -907,6 +928,7 @@ class AegisGateDashboard {
             case "dashboard":
                 this.fetchAggregatedStats();
                 this.fetchHealth();
+                this.fetchRecentActivity();
                 this.disconnectAuditStream();
                 break;
             case "audit logs":
@@ -1124,9 +1146,12 @@ class AegisGateDashboard {
         if (!tbody) return;
         const row = document.createElement("tr");
         const time = entry.timestamp ? new Date(entry.timestamp).toLocaleTimeString() : "—";
-        const level = entry.level || "INFO";
-        const levelClass = level.toLowerCase() === "error" ? "log-error" :
-                          level.toLowerCase() === "warn" ? "log-warn" : "log-info";
+        const levelNum = typeof entry.level === "number" ? entry.level : null;
+        const level = levelNum !== null
+            ? (levelNum >= 2 ? "ERROR" : levelNum === 1 ? "WARN" : "INFO")
+            : (entry.level || "INFO");
+        const levelClass = String(level).toLowerCase() === "error" ? "log-error" :
+                          String(level).toLowerCase() === "warn" ? "log-warn" : "log-info";
         row.className = "audit-entry-new";
         row.innerHTML = `
             <td>${time}</td>
@@ -1148,6 +1173,46 @@ class AegisGateDashboard {
         const div = document.createElement("div");
         div.textContent = text;
         return div.innerHTML;
+    }
+
+    // ── Recent Activity (Dashboard home) ────────────────────────
+
+    async fetchRecentActivity() {
+        const tbody = document.getElementById("activity-table-body");
+        if (!tbody) return;
+        try {
+            const response = await fetch(`${this.apiBase}/audit?limit=8`);
+            if (response.ok) {
+                const entries = await response.json();
+                this.renderRecentActivity(entries || []);
+            }
+        } catch (error) {
+            console.error("Error fetching recent activity:", error);
+        }
+    }
+
+    renderRecentActivity(entries) {
+        const tbody = document.getElementById("activity-table-body");
+        if (!tbody) return;
+        if (entries.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="loading-message">No recent security events.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = entries.map(entry => {
+            const time = entry.timestamp ? new Date(entry.timestamp).toLocaleTimeString() : "—";
+            const levelNum = typeof entry.level === "number" ? entry.level : null;
+            const level = levelNum !== null
+                ? (levelNum >= 2 ? "ERROR" : levelNum === 1 ? "WARN" : "INFO")
+                : (entry.level || "INFO");
+            const levelClass = String(level).toLowerCase() === "error" ? "log-error" :
+                              String(level).toLowerCase() === "warn" ? "log-warn" : "log-info";
+            return `<tr>
+                <td>${time}</td>
+                <td>${this.escapeHtml(entry.event_type || "—")}</td>
+                <td><span class="log-level ${levelClass}">${this.escapeHtml(String(level))}</span></td>
+                <td>${this.escapeHtml(entry.message || "—")}</td>
+            </tr>`;
+        }).join("");
     }
 
     // ── Fetch Audit Logs (fallback for non-SSE) ──────────────────
