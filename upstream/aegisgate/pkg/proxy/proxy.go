@@ -136,6 +136,18 @@ type Proxy struct {
 	monitorMode     bool
 	monitoredBlocks atomic.Int64
 
+	// Wired request outcome counters (2026-12-07 fix): the dashboard
+	// /api/v1/bridge endpoint previously read the AegisGuard bridge
+	// gateway counters, which only increment in Gateway.RouteLLMCall —
+	// a path with no caller in the platform, so under real proxy load
+	// the endpoint always reported zeros. blockedCount is incremented
+	// ONLY in recordBlock (the single enforcement choke point) and
+	// allowedCount ONLY in modifyResponse (the single response choke
+	// point), so each proxied request is counted exactly once per
+	// outcome and the counters cannot drift apart.
+	blockedCount atomic.Int64
+	allowedCount atomic.Int64
+
 	// Scan result cache — avoids re-running regex on identical content.
 	// Keyed by SHA-256 hash of the extracted scan content.
 	scanCache     sync.Map // map[[32]byte]*scanCacheEntry
@@ -290,6 +302,11 @@ type RateLimiter struct {
 // for enforcement auditing (12h GHOSTS burn-in finding, 2026-11-29).
 func (p *Proxy) recordBlock(reason string, req *http.Request, detail string) {
 	metrics.RecordSecurityBlock(reason)
+	// Wired blocked counter (2026-12-07 fix): every enforced security
+	// block passes through this single choke point, so this is the
+	// authoritative per-request blocked count for /api/v1/bridge and
+	// GetStatsStruct(). Concurrent-safe via atomics.
+	p.blockedCount.Add(1)
 	if p.options.OnSecurityBlock != nil {
 		client, path := "", ""
 		if req != nil {
@@ -1268,7 +1285,21 @@ func setBlockedResponse(resp *http.Response, body string) {
 }
 
 // modifyResponse scans response body for sensitive data
-func (p *Proxy) modifyResponse(resp *http.Response) error {
+func (p *Proxy) modifyResponse(resp *http.Response) (err error) {
+	// Wired allowed counter (2026-12-07 fix): this is the single
+	// response choke point — every forwarded proxied response passes
+	// through here exactly once. Each block path below sets respBlocked
+	// and returns early (recordBlock already counted the request as
+	// blocked), so a request is counted as allowed OR blocked, never
+	// both. Named respBlocked (not blocked) because the cache-miss
+	// branch below declares its own `blocked` finding flag which would
+	// shadow it. Concurrent-safe via atomics.
+	respBlocked := false
+	defer func() {
+		if !respBlocked && err == nil {
+			p.allowedCount.Add(1)
+		}
+	}()
 	if resp == nil || resp.Body == nil {
 		return nil
 	}
@@ -1469,6 +1500,7 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 				if !p.monitorBypass(metrics.ReasonSecrets, resp.Request) {
 					p.recordBlock(metrics.ReasonSecrets, resp.Request, "secrets/critical data detected")
 					setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: %s"}`, rgBlockReason))
+					respBlocked = true
 					return nil
 				}
 			}
@@ -1487,6 +1519,7 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 					p.recordBlock(metrics.ReasonSecrets, resp.Request, "secrets/critical data detected")
 					setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: data exfiltration detected (score: %.2f, flags: %s)"}`,
 						exfilR.Score, strings.Join(exfilR.Flags, ", ")))
+					respBlocked = true
 					return nil
 				}
 			}
@@ -1531,6 +1564,7 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 							p.recordBlock(metrics.ReasonFederatedIOC, resp.Request, result.Reason)
 							setBlockedResponse(resp, fmt.Sprintf(`{"error":"Response blocked: threat corroborated by federated intelligence (pattern: %s, peers: %d)"}`,
 								f.Pattern.Name, result.PeerCount))
+							respBlocked = true
 							return nil
 						}
 					}
@@ -1821,8 +1855,8 @@ type StatsStruct struct {
 func (p *Proxy) GetStatsStruct() *StatsStruct {
 	stats := &StatsStruct{
 		RequestsTotal:     p.requestCount.Load(),
-		RequestsBlocked:   0,
-		RequestsAllowed:   0,
+		RequestsBlocked:   p.blockedCount.Load(),
+		RequestsAllowed:   p.allowedCount.Load(),
 		BytesIn:           0,
 		BytesOut:          0,
 		ActiveConnections: 0,
