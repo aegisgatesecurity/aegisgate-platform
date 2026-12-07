@@ -2,35 +2,32 @@
 
 # 🛡️ AegisGate Security Platform
 
-**Secure every AI interaction. Six pillars. One gateway. Zero external dependencies.**
+**The AI security gateway that proves it. Secure every AI interaction. Six pillars. One gateway. Zero external dependencies.**
 
-*A self-hosted gateway that scans every request and response between your team and any AI service — catching data leaks, prompt injections, and compliance violations before they happen.*
+*A self-hosted gateway that scans every request and response between your team and any AI service — catching data leaks, prompt injections, and compliance violations before they happen. Every claim below is backed by a test, a corpus row, or a release artifact.*
 
 [![GitHub stars](https://img.shields.io/github/stars/aegisgatesecurity/aegisgate-platform?style=flat&logo=github&label=Star&color=FFD700&labelColor=181717&logoColor=FFD700)](https://github.com/aegisgatesecurity/aegisgate-platform)
 **Found AegisGate useful? [Star the repo](https://github.com/aegisgatesecurity/aegisgate-platform) ⭐ and [tell a colleague](https://x.com/intent/tweet?text=Securing%20every%20AI%20interaction%20with%20AegisGate%20%E2%80%94%206%20pillars%2C%201%20gateway%2C%20zero%20dependencies%3A%20https%3A%2F%2Fgithub.com%2Faegisgatesecurity%2Faegisgate-platform) — it helps other teams discover AI security tooling.**
 
-[![Version](https://img.shields.io/badge/Version-v6.1.0-blue?logo=semver)](https://github.com/aegisgatesecurity/aegisgate-platform/releases/tag/v6.1.0)
+[![Version](https://img.shields.io/badge/Version-v6.1.1-blue?logo=semver)](https://github.com/aegisgatesecurity/aegisgate-platform/releases/tag/v6.1.1)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.27.4-00ADD8?logo=go)](https://golang.org/)
 [![Tests](https://img.shields.io/badge/Tests-11,654+_passing-brightgreen?logo=checkmarx)](https://github.com/aegisgatesecurity/aegisgate-platform/actions)
 [![Coverage](https://img.shields.io/badge/Coverage-90%25-green?logo=codecov)](https://github.com/aegisgatesecurity/aegisgate-platform/actions)
+[![Patterns](https://img.shields.io/badge/Patterns-626_corpus--adjudicated-00ADD8)](#detection-engine)
 [![EU AI Act](https://img.shields.io/badge/EU_AI_Act-120_controls-003399?logo=europeanunion)](docs/compliance/eu-ai-act.md)
+[![Frameworks](https://img.shields.io/badge/Frameworks-31-003399)](#compliance)
 [![Patent Pending](https://img.shields.io/badge/IP-Patent_Pending-8B5CF6?logo=uspto)](https://github.com/aegisgatesecurity/aegisgate-platform#ip-notice)
 [![Published Research](https://img.shields.io/badge/Research-SSRN_Published-003399?logo=elsevier)](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7652138)
 [![SIEM](https://img.shields.io/badge/SIEM-Enterprise-9333ea?logo=splunk)](#enterprise-deployment)
-[![ML Detection](https://img.shields.io/badge/ML-WITHDRAWN%20(2026--11--23)-lightgrey.svg)](docs/ML-WITHDRAWN.md)
 [![Lens](https://img.shields.io/badge/Lens-Browser_Extension-38bdf8?logo=googleslides&logoColor=white)](https://github.com/aegisgatesecurity/aegisgate-lens)
-[![CI](https://github.com/aegisgatesecurity/aegisgate-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/aegisgatesecurity/aegisgate-platform/actions/workflows/ci.yml)
-[![Security](https://github.com/aegisgatesecurity/aegisgate-platform/actions/workflows/security.yml/badge.svg)](https://github.com/aegisgatesecurity/aegisgate-platform/actions/workflows/security.yml)
+[![CI](https://img.shields.io/github/workflows/status/aegisgatesecurity/aegisgate-platform/ci?label=CI)](https://github.com/aegisgatesecurity/aegisgate-platform/actions/workflows/ci.yml)
+[![Security](https://img.shields.io/github/workflows/status/aegisgatesecurity/aegisgate-platform/security?label=Security)](https://github.com/aegisgatesecurity/aegisgate-platform/actions/workflows/security.yml)
 [![Security Policy](https://img.shields.io/badge/security-RFC%209116-blue.svg)](./SECURITY.md)
 
 [🌐 Website](https://aegisgatesecurity.io) · [🚀 Live Demo](https://demo.aegisgatesecurity.io/) · [📚 Docs](https://aegisgatesecurity.io/docs/) · [🔒 Security](SECURITY.md) · [💬 Discussions](https://github.com/aegisgatesecurity/aegisgate-platform/discussions)
 
-
-
 </div>
-
-> **⚠ 2026-11-23 — ML WITHDRAWN.** The ML threat detector and all ML-based detection claims in this document are withdrawn (see [docs/ML-WITHDRAWN.md](docs/ML-WITHDRAWN.md)). Deterministic regex/pattern detection is unaffected.
 
 > **We follow [GitHub's recommended security practices](https://securitylab.github.com/resources/five-easy-steps-to-secure-your-open-source-project/) for open source projects.** CodeQL scanning · Secret scanning with push protection · Dependabot alerts & security updates · Protected branches · RFC 9116 security policy · [Report a vulnerability →](./SECURITY.md)
 
@@ -48,14 +45,28 @@ AegisGate Platform is an **enterprise AI security gateway**. It sits between you
 
 Think of it as a security checkpoint for AI traffic. When someone on your team sends a prompt to ChatGPT, an MCP agent talks to an external tool, or an A2A agent escalates across a trust boundary — Platform scans it first. If it detects a leaked API key, a prompt injection, or a compliance violation, it blocks the request before it ever reaches the AI provider.
 
-One binary. Zero external dependencies. Fail-closed by default.
+One binary. Zero external dependencies. Fail-closed by default. **Deterministic detection only** — every finding comes from a named, inspectable pattern, not an opaque model.
 
 ### Who is it for?
 
 - **Security teams** who need to enforce AI usage policies across the organization
-- **Compliance officers** who need audit trails for HIPAA, GDPR, EU AI Act, FedRAMP, and 27 other frameworks
+- **Compliance officers** who need audit trails for 31 frameworks — HIPAA, GDPR, EU AI Act, FedRAMP, and more
 - **DevOps teams** who need to integrate AI security into CI/CD, SIEM, and SOAR pipelines
 - **CISOs** who need visibility into what data employees are sending to AI tools — and proof for auditors
+
+## Verified Claims
+
+Every headline number on this page is enforced by CI or published as an artifact you can check:
+
+| Claim | Where the receipt lives |
+|--------|-------|
+| **v6.1.1 "True Numbers"** | [Tagged release](https://github.com/aegisgatesecurity/aegisgate-platform/releases/tag/v6.1.1); the dashboard header displays the live version |
+| **626 unified detection patterns** (Platform canonical 523) | Pattern registry, enforced by a **hard parity gate** across Platform, Scanner, and Rampart |
+| **31 compliance frameworks** (EU AI Act: 120 controls) | `docs/compliance/` mappings |
+| **90% per-package coverage floor** | CI-enforced against real tests — not a vanity aggregate |
+| **Zero benign false positives** | [Public benign corpus](https://aegisgatesecurity.io/docs/benign-corpus/) — 121 rows, founder-blind-adjudicated |
+| **Air-gap ready, zero external dependencies** | Single static binary; distroless runtime image with no shell or package manager |
+| **Deterministic detection only** | ML detection withdrawn 2026-11-23; no model ships, no ML claims remain |
 
 ## Why AegisGate?
 
@@ -68,7 +79,8 @@ AegisGate sits in front of all of it — one binary, zero dependencies, fail-clo
 - **Self-hosted.** No API keys to rotate, no third-party to trust. Your data stays in your infrastructure.
 - **6 pillars, one gateway.** HTTP, MCP, A2A, ACP, Response, and Trust — no patchwork of point products.
 - **626 unified detection patterns (Platform canonical 523).** Secrets, XSS, PII, prompt injection, compliance, and adversarial attack detection wired into every request and response. The same engine powers Lens and Rampart.
-- **30+ compliance frameworks.** From community basics (OWASP LLM, ATLAS, NIST AI RMF) to enterprise certifications (FedRAMP, HITRUST, TISAX, CMMC L2).
+- **31 compliance frameworks.** From community basics (OWASP LLM, ATLAS, NIST AI RMF) to enterprise certifications (FedRAMP, HITRUST, TISAX, CMMC L2).
+- **Every block comes with a reason.** Audit events carry per-category block reasons (secrets / injection / atlas / multiturn / …), so an SOC analyst never sees a bare "denied".
 
 ## Security Posture
 
@@ -81,6 +93,8 @@ AegisGate sits in front of all of it — one binary, zero dependencies, fail-clo
 | Private keys in git | **0** (rotated, gitignored, pre-commit blocked) |
 | Code-scanning alerts open | **0** |
 | Dependabot alerts open | **0** |
+| Container base image | **distroless** — no shell, no package manager, runs as UID 65532 (nonroot) |
+| In-image HEALTHCHECK | **Removed by design** — health probing is orchestrator-owned |
 | IOC gossip rate limiting | ✅ (60/min/IP default, CIDR allow-list bypass) |
 | IOC admin API bearer token auth | ✅ (defense-in-depth, `crypto/subtle`) |
 | IOC keyring encryption at rest | ✅ (AES-256-GCM) |
@@ -101,7 +115,7 @@ go build -o aegisgate-platform ./cmd/aegisgate-platform/
 ./aegisgate-platform --config aegisgate-platform.yaml --embedded-mcp
 ```
 
-The setup wizard auto-detects Docker, Kubernetes, systemd, or bare metal; recommends a deploy profile; generates a validated config; and prints next steps. No YAML editing required.
+The setup wizard auto-detects Docker, Kubernetes, systemd, or bare metal; recommends a deploy profile; generates a validated config; and prints next steps. No YAML editing required. The dashboard header shows the **live version** (v6.1.1) so you always know what you're running.
 
 ### Deploy Profiles
 
@@ -146,7 +160,7 @@ Instead of writing a config from scratch, use one of 5 predefined profiles:
 ./aegisgate-platform maintenance enable --message "Security update"
 
 # Schedule a future window
-./aegisgate-platform maintenance schedule --start "2026-09-01T02:00:00Z" --end "2026-09-01T04:00:00Z" --reason "Quarterly patch"
+./aegisgate-platform maintenance schedule --start "2027-01-05T02:00:00Z" --end "2027-01-05T04:00:00Z" --reason "Quarterly patch"
 
 # Disable
 ./aegisgate-platform maintenance disable
@@ -167,37 +181,46 @@ go test -tags=integration -timeout 300s ./tests/integration/...
 
 </details>
 
-## Request Flow
+## Architecture
 
 ```mermaid
 flowchart LR
-    Client["👤 Client / Agent"] -->|"HTTP · MCP · A2A"| Gateway["🛡️ AegisGate"]
+    Client["👤 Client / Agent"] -->|"HTTP · MCP · A2A"| Gateway["🛡️ AegisGate<br/>single static binary"]
 
     subgraph Pillars["6 Protection Pillars"]
         direction TB
         HTTP["HTTP API<br/>pkg/response/"]
-        MCP["MCP<br/>pkg/mcpserver/"]
+        MCP["MCP<br/>embedded MCP server<br/>pkg/mcpserver/"]
         A2A["A2A<br/>pkg/a2a/"]
         ACP["ACP<br/>pkg/acp/"]
-        RESP["RESPONSE<br/>pkg/response/detectors/"]
+        RESP["RESPONSE<br/>pkg/response/detectors/<br/>626 deterministic patterns<br/>(Platform canonical 523)"]
         TRUST["Trust<br/>pkg/attestation/"]
     end
 
     Gateway --> Pillars
     Pillars -->|"Scanned ✅"| LLM["🤖 LLM / AI Service"]
-    Pillars -->|"Blocked ❌"| Client
+    Pillars -->|"Blocked ❌ per-category reason"| Client
 
     LLM -->|"Response"| Gateway
     Gateway -->|"Clean"| Client
     Gateway -->|"Sanitized / Rejected"| Client
 
-    subgraph Infra["Infrastructure"]
-        PG[("PostgreSQL<br/>persistence")]
-        Redis[("Redis<br/>rate limiting")]
+    subgraph Ops["Observability & Admin (loopback by design)"]
+        DASH["📊 Dashboard<br/>loopback-only<br/>live version header"]
+        METRICS["📈 Metrics :9599<br/>loopback-only<br/>Prometheus"]
+        BRIDGE["🔌 /api/v1/bridge<br/>true counts from the proxy<br/>enforcement path"]
+        AUDIT["🧾 Audit trail<br/>per-category block reasons<br/>secrets / injection / atlas / multiturn"]
+        DATA[("/data<br/>audits · certs · logs")]
     end
 
-    Gateway --- Infra
+    Gateway --- DASH
+    Gateway --- METRICS
+    METRICS --- BRIDGE
+    Gateway --- AUDIT
+    AUDIT --- DATA
 ```
+
+**No external infrastructure required.** The gateway is a single static binary with zero external dependencies — in-memory and file persistence by default, air-gap ready. (PostgreSQL/Redis are optional enterprise add-ons, not prerequisites.)
 
 ## 6 Pillars
 
@@ -207,7 +230,7 @@ flowchart LR
 | MCP | `pkg/mcpserver/` | Model Context Protocol guardrails, tool poisoning detection (34 dangerous function patterns) |
 | A2A | `pkg/a2a/` | Agent-to-Agent protocol security |
 | ACP | `pkg/acp/` | Agent Capability Policy enforcement |
-| Response | `pkg/response/detectors/` | 626-pattern detection (secrets, XSS, PII, compliance, prompt injection) |
+| Response | `pkg/response/detectors/` | 626-pattern deterministic detection (secrets, XSS, PII, compliance, prompt injection) |
 | Trust Framework | `pkg/attestation/` | Cryptographic attestation, CISO posture digest (enterprise deployments: full trust scoring) |
 
 ## Agent Registry (v5.0)
@@ -250,9 +273,9 @@ The Agent Registry (`pkg/agentregistry/`) is a glue layer that unifies all 6 pil
 
 ## Detection Engine
 
-The platform ships 626 unified detection patterns (Platform canonical 523) — the same detection engine that powers Lens and Rampart — covering secrets, XSS, PII, compliance, prompt injection, dangerous functions, data exfiltration, malware, social engineering, and more:
+The platform ships 626 unified detection patterns (Platform canonical 523) — the same detection engine that powers Lens and Rampart — covering secrets, XSS, PII, compliance, prompt injection, dangerous functions, data exfiltration, malware, social engineering, and more. **Detection is deterministic only**: every pattern is a named, versioned regex with corpus-adjudicated false-positive behavior. There is no model in the loop and no pattern ships without passing the benign corpus (121 rows, zero false positives).
 
-The `pkg/contracts` package defines canonical pattern and event contracts for cross-product interoperability. Platform serves patterns to FOSS products (Scanner, MCP, Rampart, Lens) via the telemetry endpoint (`GET /api/v1/patterns/latest`) with ETag caching.
+The `pkg/contracts` package defines canonical pattern and event contracts for cross-product interoperability. Platform serves patterns to FOSS products (Scanner, MCP, Rampart, Lens) via the telemetry endpoint (`GET /api/v1/patterns/latest`) with ETag caching. Pattern parity across Platform, Scanner, and Rampart is enforced by a **hard CI gate** — a pattern added to one product without parity across the others fails the build.
 
 | Category | Patterns | What it catches |
 |----------|----------|-----------------|
@@ -284,6 +307,105 @@ result, _ := guard.Scan(ctx, text)
 // result.DetectedXSS, result.DetectedCompliance, result.DetectedPII, result.DetectedSecrets
 ```
 
+## Compliance
+
+31 compliance frameworks ship with control mappings — from community baselines (OWASP LLM Top 10, MITRE ATLAS, NIST AI RMF) to enterprise certifications (FedRAMP, HITRUST, TISAX, CMMC L2). The EU AI Act mapping covers **120 controls**.
+
+- Community edition: 4 community compliance frameworks with full pattern-level mappings
+- Enterprise editions: the complete 31-framework set, SIEM/SOAR export formats, and auditor-ready evidence bundles
+- Framework mappings live in `docs/compliance/` (e.g. [`docs/compliance/eu-ai-act.md`](docs/compliance/eu-ai-act.md))
+
+## Deployment (Distroless)
+
+The v6.1.1 release image is **distroless**: `gcr.io/distroless/static-debian12:nonroot`. That changes how you operate it, on purpose:
+
+- **No shell, no package manager.** There is nothing to exec into and nothing to install — `docker exec … /bin/sh` will fail. This is a feature, not a limitation.
+- **Runs as nonroot, UID 65532.** Never run it as root; the writable state is pre-owned by that UID.
+- **`VOLUME /data`** — the single writable volume for audit logs, certs, and state.
+- **In-image HEALTHCHECK removed.** Health probing is orchestrator-owned. Use Kubernetes probes or Docker's `--health-cmd`/Compose `healthcheck` against the binary — never a shell command.
+- **Dashboard is loopback-only by design.** Access it via port-forward or a local sidecar — it is deliberately not published.
+- **Metrics on `:9599` are loopback-only by default.** Set `AEGISGATE_METRICS_ALLOW_EXTERNAL=true` to bind externally (auth required).
+
+### Docker
+
+```bash
+# Pull the tagged release (v6.1.1 "True Numbers")
+docker pull ghcr.io/aegisgatesecurity/aegisgate-platform:v6.1.1
+
+# Run it. NOTE: the in-image HEALTHCHECK was removed by design — health
+# probing is orchestrator-owned. Docker's --health-cmd runs a *shell*
+# command, and this image has no shell, so use exec-form healthchecks
+# (Compose `test: ["CMD", ...]`) or Kubernetes httpGet probes (below).
+docker run -d \
+  --name aegisgate \
+  -p 8080:8080 \
+  -v aegisgate-data:/data \
+  ghcr.io/aegisgatesecurity/aegisgate-platform:v6.1.1 \
+  --embedded-mcp
+
+# There is NO shell — these fail by design:
+docker exec -it aegisgate sh                    # ❌ distroless: no shell
+docker inspect --format='{{.Config.Healthcheck}}' \
+  ghcr.io/aegisgatesecurity/aegisgate-platform:v6.1.1   # ❌ empty — HEALTHCHECK removed
+```
+
+### Kubernetes (recommended health model)
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aegisgate
+spec:
+  template:
+    spec:
+      containers:
+        - name: aegisgate
+          image: ghcr.io/aegisgatesecurity/aegisgate-platform:v6.1.1
+          args: ["--embedded-mcp"]
+          ports:
+            - containerPort: 8080   # gateway
+            - containerPort: 8443   # dashboard (loopback-only by design — do not publish)
+          volumeMounts:
+            - name: data
+              mountPath: /data      # VOLUME /data: audits, certs, logs
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+      volumes:
+        - name: data
+          emptyDir: {}   # use a PVC in production
+```
+
+Access the loopback-only dashboard via `kubectl port-forward`:
+
+```bash
+kubectl port-forward deployment/aegisgate 8443:8443
+# open https://127.0.0.1:8443 — header shows the live version (v6.1.1)
+```
+
+### Air-Gapped
+
+One static binary, zero external dependencies, deterministic detection only — no model downloads, no phone-home. Copy the binary (or the image tarball) across the gap and run. The `air-gapped` deploy profile pins the hardened settings.
+
+## Corpus & Adjudication Protocol
+
+Every pattern is adjudicated against a founder-blind corpus protocol before it ships:
+
+- **Benign corpus — public.** 121 rows at [aegisgatesecurity.io/docs/benign-corpus/](https://aegisgatesecurity.io/docs/benign-corpus/). **Zero benign false positives** is a hard claim: the CI gate runs the full corpus against the pattern set.
+- **Founder-blind adjudication.** Pattern authors don't see benign corpus labels; adjudication is blind to authorship to kill confirmation bias.
+- **Hard parity gate.** The 626 unified patterns are the same across Platform, Scanner, and Rampart — parity is a CI failure, not a best-effort promise.
+- **Gate baseline:** 125 main packages + 18 upstream packages under the coverage and parity gates.
+- **90% per-package coverage floor.** CI-enforced against real tests. The dashboard's metrics pipeline (`/api/v1/bridge`) reports true counts from the proxy enforcement path — the numbers you see are the numbers the gateway actually enforced.
+
+## Ops & Metrics
+
+- **Live metrics pipeline.** `GET /api/v1/bridge` returns true counts (blocked/allowed/scanned) read from the proxy enforcement path — not vanity counters. Prometheus metrics on `:9599` (loopback-only by default).
+- **Dashboard shows the live version.** The dashboard header displays the running build's version, so a screenshot of a block event is self-verifying evidence.
+- **Per-category block reasons.** Every audit event carries why it was blocked — `secrets`, `injection`, `atlas`, `multiturn`, and so on. SIEM ingestion never needs to parse free text.
+- **Audit trail** persists to `VOLUME /data` (file mode) or PostgreSQL (enterprise).
+
 ## Open-Source License
 
 AegisGate Platform is **open-source software** released under the Apache 2.0 license. All features are free to use, self-host, and modify. Enterprise support, compliance module mappings, and custom integrations are available by contacting sales@aegisgatesecurity.io.
@@ -292,3 +414,8 @@ AegisGate Platform is **open-source software** released under the Apache 2.0 lic
 |---------|---------|----------|
 | **Community** | Apache 2.0 | HTTP/MCP/A2A/ACP/Response scanning, 626 unified detection patterns (Platform canonical 523), 4 community compliance frameworks, in-memory + file persistence |
 
+## Roadmap-Adjacent Notes
+
+- **Distroless hardening is done** (v6.1.1); the next hardening target is independent third-party audit.
+- **Pattern growth is corpus-first:** new patterns land only with benign-corpus adjudication and full Platform/Scanner/Rampart parity.
+- **Detection stays deterministic.** If a future capability can't pass the corpus protocol with inspectable rules, it doesn't ship.
