@@ -498,12 +498,20 @@ func (t *StreamableHTTPTransport) handleSSEStream(w http.ResponseWriter, r *http
 	w.WriteHeader(http.StatusOK)
 
 	flusher, canFlush := w.(http.Flusher)
+	// Register the connection BEFORE flushing the opening frame, and flush
+	// while holding conn.mu. Registration-before-flush closes a liveness hole:
+	// previously the frame was flushed first and registration happened after,
+	// so a broadcast landing in that gap found zero subscribers and was
+	// silently dropped — the client then waits forever for a frame that will
+	// never come (reproduced deterministically; seen on CI as a stall at any
+	// deadline ceiling). TCP ordering guarantees that once the client has
+	// received ": stream-open", this conn is already in t.sseConns, so every
+	// subsequent broadcast is delivered. Flushing under conn.mu serializes
+	// with writeFrame, which uses the same lock (http.ResponseWriter is not
+	// safe for concurrent use).
 	_, _ = w.Write([]byte(": stream-open\n\n"))
-	if canFlush {
-		flusher.Flush()
-	}
 
-	// Last-Event-ID replay
+	// Last-Event-ID replay (buffered; flushed below, after registration)
 	if lastIDStr := r.Header.Get("Last-Event-ID"); lastIDStr != "" {
 		var lastID int64
 		if _, err := fmt.Sscanf(lastIDStr, "%d", &lastID); err == nil {
@@ -511,15 +519,18 @@ func (t *StreamableHTTPTransport) handleSSEStream(w http.ResponseWriter, r *http
 			for _, e := range events {
 				_, _ = fmt.Fprintf(w, "id: %d\ndata: %s\n\n", e.id, e.data)
 			}
-			if canFlush {
-				flusher.Flush()
-			}
 		}
 	}
 
 	conn := t.registerSSEConn(sessionID, w, flusher, canFlush)
 	defer conn.close() // before handler return: no writes after teardown
 	defer t.unregisterSSEConn(sessionID, conn)
+
+	conn.mu.Lock()
+	if canFlush {
+		flusher.Flush()
+	}
+	conn.mu.Unlock()
 
 	<-r.Context().Done()
 }
@@ -534,9 +545,6 @@ func (t *StreamableHTTPTransport) writeSSEResponse(w http.ResponseWriter, resp *
 
 	if resp == nil {
 		_, _ = w.Write([]byte(": ack\n\n"))
-		if canFlush {
-			flusher.Flush()
-		}
 	} else {
 		data, err := json.Marshal(resp)
 		if err != nil {
@@ -550,14 +558,20 @@ func (t *StreamableHTTPTransport) writeSSEResponse(w http.ResponseWriter, resp *
 		} else {
 			_, _ = fmt.Fprintf(w, "data: %s\n\n", data)
 		}
-		if canFlush {
-			flusher.Flush()
-		}
 	}
 
+	// Register BEFORE flushing (see handleSSEStream): once the client has
+	// received the response frame, this conn is guaranteed to be a
+	// subscriber, so no broadcast can be silently dropped in the gap.
 	conn := t.registerSSEConn(sessionID, w, flusher, canFlush)
 	defer conn.close() // before handler return: no writes after teardown
 	defer t.unregisterSSEConn(sessionID, conn)
+
+	conn.mu.Lock()
+	if canFlush {
+		flusher.Flush()
+	}
+	conn.mu.Unlock()
 
 	<-r.Context().Done()
 }
