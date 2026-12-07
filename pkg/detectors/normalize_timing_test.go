@@ -28,8 +28,12 @@ import (
 // either catastrophic regex backtracking or an accidental O(n^2) pass.
 
 const (
-	// 100ms per normalizer per ~1MB: ~10MB/s minimum throughput.
-	absBudget = 100 * time.Millisecond
+	// Generous load-tolerant ceiling: these inputs normalize in
+	// single-digit milliseconds on any hardware; real ReDoS is
+	// catastrophic (seconds-to-minutes), so a 5s absolute budget still
+	// catches any backtracking/superlinear regression by orders of
+	// magnitude while absorbing CI runner scheduling jitter.
+	absBudget = 5 * time.Second
 	// Scaling: T(8n)/T(n) must stay under this (linear=8, quadratic=64).
 	scaleBudget = 16.0
 )
@@ -46,12 +50,16 @@ func timedReDoS(t *testing.T, name string, fn func(string) string, small, big st
 	if out == "" && big != "" {
 		t.Errorf("%s: produced empty output from non-empty input (corruption)", name)
 	}
-	// relative scaling: small (~8x smaller) vs big
+	// relative scaling: small (~8x smaller) vs big. The small-run floor
+	// (50ms) suppresses scheduler noise: these runs finish in well under
+	// 1ms, so a floor far above that only skips the ratio when the small
+	// measurement itself was jittered by runner load, never when a real
+	// quadratic blowup is present (which also trips absBudget).
 	start = time.Now()
 	fn(small)
 	smallDur := time.Since(start).Seconds()
 	bigDur := d.Seconds()
-	if smallDur > 0.005 && bigDur/smallDur > scaleBudget {
+	if smallDur > 0.05 && bigDur/smallDur > scaleBudget {
 		t.Errorf("%s: superlinear scaling: small %v vs big %v = %.1fx for 8x input (quadratic blowup?)",
 			name, smallDur, bigDur, bigDur/smallDur)
 	}

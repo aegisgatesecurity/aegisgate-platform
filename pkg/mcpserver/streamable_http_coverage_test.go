@@ -188,12 +188,21 @@ func TestStreamableHTTP_SSEStreamAndReplay(t *testing.T) {
 	tr, srv := newTestTransport(t)
 	sess := tr.createSession()
 
-	ctx, cancel := context.WithCancel(context.Background())
+	// Bound the SSE stream with a deadline well under `go test`'s default
+	// timeout so a stalled stream under CI runner load fails fast with a
+	// clear error instead of hanging until the 10m package timeout.
+	const streamTimeout = 10 * time.Second
+
+	ctx, cancel := context.WithTimeout(context.Background(), streamTimeout)
+	defer cancel()
 	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/mcp", nil)
 	req.Header.Set("Mcp-Session-Id", sess.id)
 	req = req.WithContext(ctx)
 	resp, err := srv.Client().Do(req)
 	if err != nil {
+		if ctx.Err() != nil {
+			t.Fatalf("SSE stream did not open within %v (deadline exceeded under load): %v", streamTimeout, err)
+		}
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
@@ -205,17 +214,28 @@ func TestStreamableHTTP_SSEStreamAndReplay(t *testing.T) {
 	}
 
 	reader := bufio.NewReader(resp.Body)
-	line, err := reader.ReadString('\n')
-	if err != nil || !strings.HasPrefix(line, ": stream-open") {
-		t.Fatalf("SSE first line: %q %v", line, err)
+	readLine := func(what string) string {
+		t.Helper()
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			if ctx.Err() != nil {
+				t.Fatalf("%s: SSE stream stalled; no frame within %v (deadline exceeded under load): %v", what, streamTimeout, err)
+			}
+			t.Fatalf("%s: read error: %v", what, err)
+		}
+		return line
+	}
+	line := readLine("SSE first line")
+	if !strings.HasPrefix(line, ": stream-open") {
+		t.Fatalf("SSE first line: %q", line)
 	}
 	_, _ = reader.ReadString('\n') // blank separator after stream-open
 
 	// Broadcast a notification: must arrive with an id: frame.
 	tr.BroadcastNotification("resources/list_changed", map[string]string{"x": "y"})
-	line, err = reader.ReadString('\n')
-	if err != nil || !strings.HasPrefix(line, "id: ") {
-		t.Fatalf("broadcast frame: %q %v", line, err)
+	line = readLine("broadcast frame")
+	if !strings.HasPrefix(line, "id: ") {
+		t.Fatalf("broadcast frame: %q", line)
 	}
 	dataLine, _ := reader.ReadString('\n')
 	if !strings.Contains(dataLine, "resources/list_changed") {
@@ -231,8 +251,8 @@ func TestStreamableHTTP_SSEStreamAndReplay(t *testing.T) {
 	cancel() // end the SSE stream
 	time.Sleep(50 * time.Millisecond)
 
-	// Reconnect with Last-Event-ID replay.
-	ctx2, cancel2 := context.WithCancel(context.Background())
+	// Reconnect with Last-Event-ID replay, bounded by its own deadline.
+	ctx2, cancel2 := context.WithTimeout(context.Background(), streamTimeout)
 	defer cancel2()
 	req2, _ := http.NewRequest(http.MethodGet, srv.URL+"/mcp", nil)
 	req2.Header.Set("Mcp-Session-Id", sess.id)
@@ -240,6 +260,9 @@ func TestStreamableHTTP_SSEStreamAndReplay(t *testing.T) {
 	req2 = req2.WithContext(ctx2)
 	resp2, err := srv.Client().Do(req2)
 	if err != nil {
+		if ctx2.Err() != nil {
+			t.Fatalf("SSE replay did not open within %v (deadline exceeded under load): %v", streamTimeout, err)
+		}
 		t.Fatal(err)
 	}
 	defer resp2.Body.Close()
@@ -248,6 +271,9 @@ func TestStreamableHTTP_SSEStreamAndReplay(t *testing.T) {
 	for i := 0; i < 4; i++ {
 		l, err := r2.ReadString('\n')
 		if err != nil {
+			if ctx2.Err() != nil {
+				t.Fatalf("SSE replay stalled; no frame within %v (deadline exceeded under load): %v", streamTimeout, err)
+			}
 			break
 		}
 		seen += l
