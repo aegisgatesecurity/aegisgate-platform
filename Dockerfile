@@ -17,15 +17,23 @@
 # future retrained model needs native inference, prefer the Go-native
 # Phase 4b constraint (no CGO, no vendored native libs).
 #
-# Uses Debian bookworm-slim base (not Alpine) for glibc compatibility of the
-# production stage tooling (wget healthcheck). The ~67MB size increase over
-# Alpine is acceptable for a production security platform.
+# DISTROLESS RUNTIME (2026-12-07): the production stage moved from
+# debian:bookworm-slim to gcr.io/distroless/static-debian12:nonroot. The
+# binary is CGO_ENABLED=0 static Go — it links none of the base image's
+# system libraries, so the entire system-library CVE class (glibc, openssl,
+# libseccomp, PAM, libstdc++, xz advisories flagged by code scanning on the
+# shipped SBOM) is eliminated at the root rather than chased per-distro.
+# Distroless ships no shell, no package manager, no wget — the in-image
+# HEALTHCHECK was removed with this change; health probing is owned by the
+# orchestrator (k8s liveness/readiness probes against :8081/healthz, or
+# docker --health-cmd from the host). All filesystem prep (user ownership,
+# writable dirs) happens in the builder stage because the runtime stage has
+# no shell to run mkdir/chown.
 #
 # Hardening:
-#   - Production stage runs as non-root via USER appuser.
-#   - HEALTHCHECK directive is set to hit the dashboard's /health endpoint.
-#   - Only ca-certificates and wget added (minimal attack surface, wget needed for HEALTHCHECK).
-#   - gnutls, bash, perl-base, and apt purged in single RUN to eliminate CVEs and reduce image size.
+#   - Production stage runs as non-root (distroless nonroot, UID 65532).
+#   - Read-only runtime surface: no shell, no package manager, no tools.
+#   - TLS trust via distroless-static's bundled ca-certificates.
 # =========================================================================
 
 # Builder stage: Go on Debian bookworm (pure Go, no CGO).
@@ -53,48 +61,37 @@ RUN go build \
     -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${BUILD_DATE}" \
     -o /aegisgate-platform ./cmd/aegisgate-platform
 
-# Production stage: minimal Debian bookworm-slim.
-FROM debian:bookworm-slim
+# --- Filesystem prep for the distroless runtime (no shell there) ---
+# Writable data skeleton: /data is the single writable volume (audits,
+# certs, logs); /app/certs kept for legacy cert path resolution. The ML
+# model directory is a legacy mount point (ML withdrawn — kept only so
+# existing volume mounts do not break). distroless nonroot runs as
+# UID 65532 — everything writable must be owned by it, prepared here in
+# the builder where a shell exists.
+RUN mkdir -p /data-skel/certs /data-skel/audit /data-skel/logs \
+        /app-skel/certs /ml-models && \
+    chown -R 65532:65532 /data-skel /app-skel /ml-models
 
-# Install runtime dependencies: ca-certificates (TLS), wget (healthcheck only).
-# Then purge non-essential packages to reduce attack surface (bash, perl-base, gnutls, apt).
-# apt-get upgrade pulls in security patches for base image packages.
-# Note: apt depends on libgnutls30, so apt must be purged alongside gnutls.
-# autoremove runs BEFORE apt is purged. All apt operations in one RUN to avoid
-# DS-0017 (apt-get update must be paired with apt-get install) and to minimize layers.
-RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
-        ca-certificates wget && \
-    apt-get autoremove -y && \
-    apt-get purge -y --allow-remove-essential bash perl-base \
-        gnutls-bin libgnutls30 libgnutlsxx30 gnutls-doc apt && \
-    rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/* && \
-    useradd -m -s /usr/sbin/nologin appuser
+# Production stage: distroless static — no shell, no package manager,
+# no system libraries the static binary doesn't embed itself.
+FROM gcr.io/distroless/static-debian12:nonroot
 
 # Copy binary and UI assets
 COPY --from=builder /aegisgate-platform /usr/local/bin/aegisgate-platform
 COPY --from=builder /build/aegisgate-platform/ui/frontend /opt/aegisgate-platform/ui/frontend
 
-# Create ML model directory (legacy mount point; ML is withdrawn and no model
-# is loaded — directory kept only so existing volume mounts do not break).
-RUN mkdir -p /opt/aegisgate-platform/pkg/ml/models
-
-# Create writable data directories (audits, certs, logs)
-# /data is the single writable volume — everything else is read-only
-RUN mkdir -p /data/certs /data/audit /data/logs /app/certs && \
-    chown -R appuser:appuser /data /app/certs
-
 # Copy default Community tier config (embedded in binary, but also available on disk)
 COPY --from=builder /build/aegisgate-platform/configs/community.yaml /opt/aegisgate-platform/configs/community.yaml
 
-# Run as non-root user (shell disabled via /usr/sbin/nologin)
-USER appuser
+# Writable directories (owned by the nonroot runtime user, UID 65532)
+COPY --from=builder --chown=65532:65532 /data-skel /data
+COPY --from=builder --chown=65532:65532 /app-skel /app
+
+# Legacy ML model mount point (owned by the nonroot runtime user)
+COPY --from=builder --chown=65532:65532 /ml-models /opt/aegisgate-platform/pkg/ml/models
 
 # Expose ports: 8080 (HTTP), 8081 (dashboard), 8443 (HTTPS)
 EXPOSE 8080 8081 8443
-
-# Health check hits the dashboard health endpoint
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD wget -q --spider http://localhost:8081/healthz || exit 1
 
 # Single writable volume for audit logs, certificates, etc.
 VOLUME ["/data"]
