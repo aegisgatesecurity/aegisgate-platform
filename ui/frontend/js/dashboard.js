@@ -59,11 +59,35 @@ class AegisGateDashboard {
         }
     }
 
+    // M-2 minimal-response hardening: unauthenticated GET /health returns
+    // only {"status":"healthy"} — no version — so the header badge rendered
+    // blank in unauthenticated sessions. The version is also published by
+    // /api/v1/posture (auth-gated, same session auth as every other
+    // dashboard API call), so fall back to it whenever /health omits the
+    // version. This makes the header populate in ALL sessions.
+    async fetchVersionFromPosture() {
+        try {
+            const response = await fetch(`${this.apiBase}/posture`);
+            if (response.ok) {
+                const data = await response.json();
+                if (data && data.version) {
+                    return String(data.version).replace(/^v/, "");
+                }
+            }
+        } catch (error) {
+            console.error("Error fetching version from posture:", error);
+        }
+        return "";
+    }
+
     async fetchHealth() {
         try {
             const response = await fetch("/health");
             if (response.ok) {
-                const data = await response.json();
+                let data = await response.json();
+                if (!data.version) {
+                    data.version = await this.fetchVersionFromPosture();
+                }
                 this.lastHealth = data;
                 this.updateHealthDisplay(data);
                 this.updateGettingStarted();
