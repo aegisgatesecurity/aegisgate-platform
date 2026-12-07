@@ -191,7 +191,9 @@ func TestStreamableHTTP_SSEStreamAndReplay(t *testing.T) {
 	// Bound the SSE stream with a deadline well under `go test`'s default
 	// timeout so a stalled stream under CI runner load fails fast with a
 	// clear error instead of hanging until the 10m package timeout.
-	const streamTimeout = 10 * time.Second
+	// 60s ceiling: generous for -race (5-20x slowdown) and runner load,
+	// still fails fast vs go test's 10m default. 10s tripped under -race.
+	const streamTimeout = 60 * time.Second
 
 	ctx, cancel := context.WithTimeout(context.Background(), streamTimeout)
 	defer cancel()
