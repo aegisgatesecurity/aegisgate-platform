@@ -129,7 +129,7 @@ jobs:
           cosign sign-blob --yes --bundle aegisgate-platform.bundle aegisgate-platform
 
       - name: Upload to Release
-        uses: softprops/action-gh-release@40c2ca6ddd77ba2a30bbea8f67409c0f76868d67 # v3
+        uses: softprops/action-gh-release@6078ae6d65ada3719307dac387f99d2e809e103d # v3
         with:
           tag_name: v${{ steps.version.outputs.VERSION }}
           draft: false
@@ -333,7 +333,7 @@ jobs:
           ./scripts/generate-aibom.sh "${{ steps.version.outputs.VERSION }}" .
 
       - name: Upload SBOM and AIBOM to Release
-        uses: softprops/action-gh-release@40c2ca6ddd77ba2a30bbea8f67409c0f76868d67 # v3
+        uses: softprops/action-gh-release@6078ae6d65ada3719307dac387f99d2e809e103d # v3
         with:
           tag_name: v${{ steps.version.outputs.VERSION }}
           files: |
