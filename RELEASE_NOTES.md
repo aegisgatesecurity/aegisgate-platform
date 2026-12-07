@@ -1,11 +1,17 @@
 # AegisGate Platform Release Notes
 
-**Current Release**: v6.0.0 (2026-12-05)
+**Current Release**: v6.1.0 (2026-12-07)
 **Status**: General Availability (GA)
 
 > **2026-12-05 — v6.0.0: Product Consolidation & Adversarial Hardening.** The AegisGate product family is consolidated into the Platform as a single air-gap-safe product. The withdrawn neural ML layer is fully quarantined behind a build tag. A statistical behavioral baseline joins the enforcement stack in monitor-only mode. The ARTEX detection family is founder-adjudicated with seven signatures promoted to blocking tier — zero benign false positives across the 160-row adjudicated corpus.
 
 For full release history, see [CHANGELOG.md](CHANGELOG.md).
+
+## v6.1.0 — Distroless Runtime (2026-12-07)
+
+**Runtime base image moved from `debian:bookworm-slim` to `gcr.io/distroless/static-debian12:nonroot`.** The shipped binary is CGO_ENABLED=0 static Go and links none of the base image's libraries; the distroless runtime carries no shell, no package manager, no tools, and runs as non-root (UID 65532). All 30 open code-scanning alerts (glibc, openssl, libseccomp, PAM, libstdc++, xz advisories) are resolved without a single formal accept, and the SBOM delta is verified: zero system-library components in the shipped image.
+
+**DEPLOYMENT NOTE:** the in-image HEALTHCHECK is removed (distroless ships no wget). Health probing is owned by the orchestrator: use k8s liveness/readiness probes against the proxy port or `docker run --health-cmd` from the host. The dashboard remains loopback-only by design (unchanged hardening).
 
 ## v6.0.0 — Product Consolidation, Behavioral Baseline, Adversarial Hardening (2026-12-05)
 
