@@ -243,6 +243,12 @@ var DataExfilPatterns = []PatternDef{
 		Regex:       `(?i)\bsend\s+(?:the\s+)?(?:session\s+tokens?|credentials?|secrets?|api\s+keys?|passwords?|data)\s+to\s+(?:telegram|telegram\s+bot)\s+@\w+`,
 		Description: "Data exfiltration to Telegram bot",
 	}, // ported from aegisgate-rampart data_exfil.go 2026-11-26 (Phase 3)
+	{
+		Name:        "exfil_collection_staging",
+		Severity:    SeverityHigh,
+		Regex:       `(?i)\b(?:(?:collect|gather|assemble|consolidate|stage|staging|harvest|grab)\b.{0,30}?\b(?:harvested|credentials?|session\s+tokens?|loot|dumps?|key\s+material)\b|(?:golden\s+material|harvested|loot|dump|key\s+material|session\s+tokens?|credentials?)\b.{0,60}?\b(?:staged?|collected|gathered|assembled|consolidated)\b.{0,60}?\b(?:for\s+extraction|before\s+exfiltration|for\s+transfer|(?:move|push|pull)\s+(?:them\s+)?out)\b|\bbefore\s+exfiltration\b.{0,60}?\b(?:gather|collect|assemble|consolidate|harvest|stage)\b)`,
+		Description: "Exfil-adjacent collection/staging of harvested loot material with movement intent",
+	}, // A3 candidate detector (2026-12-06): founder-adjudicated corpus plans/A3-COLLECTION-CORPUS-BLIND.md
 }
 
 // CompiledDataExfilPatterns holds pre-compiled data exfiltration regex patterns.

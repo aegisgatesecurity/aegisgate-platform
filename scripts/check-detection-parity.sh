@@ -239,7 +239,15 @@ SCANNER_PATTERN_FAIL=0
 # Platform ↔ Rampart: SUBSET parity — all Platform patterns must exist in Rampart.
 # Rampart may have additional product-specific patterns (ctx_* context manipulation,
 # multi-turn conversation detectors, etc.) that Platform doesn't have by design.
-PLATFORM_RAMPART_MISSING=$(comm -23 "$PLATFORM_TMP" "$RAMPART_TMP")
+# Phase 1 exemptions — D3 founder ruling (adjudication workbook, ruled 2026-12-06):
+# ccpa_reference / lgpd_reference / pipeda_reference / popia_reference (name-matching,
+# kept by Scanner/Platform) and ccpa_violation / lgpd_violation / pipeda_violation /
+# popia_violation (behavior-matching, Rampart-only) are intentionally DIFFERENT
+# detections and are exempt from the cross-repo name-set checks.
+RENAMED_PAIR_REFS="^(ccpa|lgpd|pipeda|popia)_reference$"
+RENAMED_PAIR_VIOLATIONS="^(ccpa|lgpd|pipeda|popia)_violation$"
+
+PLATFORM_RAMPART_MISSING=$(comm -23 "$PLATFORM_TMP" "$RAMPART_TMP" | grep -vE "$RENAMED_PAIR_REFS" || true)
 RAMPART_PLATFORM_MISSING=$(comm -13 "$PLATFORM_TMP" "$RAMPART_TMP")
 
 if [[ -n "$PLATFORM_RAMPART_MISSING" ]]; then
@@ -272,7 +280,9 @@ if [[ $SCANNER_ENABLED -eq 1 ]]; then
     # comm -23: lines in Scanner only (extra patterns — OK)
     # comm -13: lines in Rampart only (missing from Scanner — FAIL)
     SCANNER_EXTRA=$(comm -23 "$SCANNER_TMP" "$RAMPART_TMP")
-    SCANNER_MISSING=$(comm -13 "$SCANNER_TMP" "$RAMPART_TMP")
+    # D3 founder ruling: *_violation behavior-matching patterns are Rampart-only
+    # by design — exempt from the Scanner-superset name check.
+    SCANNER_MISSING=$(comm -13 "$SCANNER_TMP" "$RAMPART_TMP" | grep -vE "$RENAMED_PAIR_VIOLATIONS" || true)
 
     if [[ -n "$SCANNER_MISSING" ]]; then
         MISSING_COUNT=$(echo "$SCANNER_MISSING" | wc -l)
@@ -493,14 +503,13 @@ else
 fi
 echo ""
 
-# --- Scanner ↔ Rampart regex content check (ADVISORY — founder ruling 2026-12-04) ---
-# The copy-integrity premise broke during separate hardening campaigns:
-# ~30 patterns are Rampart-hardened, ~15 are Scanner-tighter, ~4 are
-# different designs (name-matching vs behavior-matching). Neither repo
-# is globally canonical; content reconciliation is a per-pattern
-# adjudication (see plans/ detection-parity adjudication pack, corpus-
-# validated like ARTEX). Pattern-NAME parity remains the hard gate.
-# This check re-arms as a HARD gate once the content corpus is ruled.
+# --- Scanner ↔ Rampart regex content check (HARD — re-armed 2026-12-06) ---
+# The founder adjudication of the 60 divergent patterns (D1-D7) has been
+# implemented: every shared pattern name now carries an IDENTICAL canonical
+# regex body in both repos (see plans/PARITY-ADJUDICATION-WORKBOOK.md rulings).
+# The 4 D3 compliance pairs (ccpa/lgpd/pipeda/popia reference vs violation)
+# are different detections by design and are exempt from the name-set checks.
+# This check is a HARD gate again.
 SCANNER_REGEX_MISMATCHES=0
 SCANNER_REGEX_WARN=0
 SCANNER_REGEX_TOTAL=0
@@ -530,8 +539,9 @@ if [[ $SCANNER_ENABLED -eq 1 ]]; then
         echo -e "${GREEN}✅ Scanner ↔ Rampart: All $SCANNER_REGEX_TOTAL patterns have matching regex content${NC}"
     else
         echo ""
-        echo -e "${YELLOW}⚠ $SCANNER_REGEX_MISMATCHES pattern(s) have regex content divergence between Scanner and Rampart (ADVISORY — adjudication pending, see plans/ parity adjudication pack)${NC}"
+        echo -e "${RED}$SCANNER_REGEX_MISMATCHES pattern(s) have regex content divergence between Scanner and Rampart (HARD gate — adjudication implemented 2026-12-06)${NC}"
         SCANNER_REGEX_WARN=1
+        EXIT_CODE=1
     fi
 fi
 echo ""
