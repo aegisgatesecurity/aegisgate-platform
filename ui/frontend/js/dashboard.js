@@ -1,4 +1,4 @@
-// AegisGate Dashboard JavaScript — v4.3.0 API-aligned
+// AegisGate Dashboard JavaScript — version rendered live from /api/v1/health
 // All endpoints use the canonical /api/v1/* routes
 class AegisGateDashboard {
     constructor() {
@@ -14,7 +14,7 @@ class AegisGateDashboard {
     }
 
     async init() {
-        console.log("AegisGate Dashboard v4.3.0 initialized");
+        console.log("AegisGate Dashboard initialized");
         await this.fetchAggregatedStats();
         await this.fetchHealth();
         await this.fetchTier();
@@ -476,7 +476,8 @@ class AegisGateDashboard {
         const h = this.lastHealth;
         if (!h) return;
 
-        this.setText("cfg-sys-version", h.version ? "v" + h.version : "v4.2.0");
+        this.setText("cfg-sys-version", h.version ? "v" + h.version : "unknown");
+        this.setText("app-version", h.version ? "v" + h.version : "");
         this.setText("cfg-sys-tier", h.tier || "—");
         this.setText("cfg-sys-uptime", h.uptime ? this.formatUptime(h.uptime) : "—");
 
