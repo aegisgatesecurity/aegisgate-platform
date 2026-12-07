@@ -134,9 +134,13 @@ jobs:
         # Collision-proofing: ~/go/pkg/mod may already contain the toolchain
         # module downloaded by the earlier `go mod edit` step. Extracting the
         # module-cache archive over pre-existing files makes tar abort with
-        # "Cannot open: File exists". Clear the target dir so the restore
+        # "Cannot open: File exists". Go writes module-cache files read-only,
+        # so make them writable before clearing the target dir so the restore
         # below always extracts into an empty directory.
-        run: rm -rf ~/go/pkg/mod && mkdir -p ~/go/pkg/mod
+        run: |
+          chmod -R u+w "$HOME/go/pkg/mod" 2>/dev/null || true
+          rm -rf "$HOME/go/pkg/mod"
+          mkdir -p "$HOME/go/pkg/mod"
 
       - name: Cache Go modules
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # actions/cache@v6
