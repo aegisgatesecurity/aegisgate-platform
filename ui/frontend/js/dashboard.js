@@ -8,6 +8,8 @@ class AegisGateDashboard {
         this.lastStats = null;
         this.lastHealth = null;
         this.lastTier = null;
+        this.lastBridge = null;
+        this.guardrailsBlocked = null;
         this.auditEventSource = null;
     }
 
@@ -17,6 +19,7 @@ class AegisGateDashboard {
         await this.fetchHealth();
         await this.fetchTier();
         await this.fetchGuardrails();
+        await this.fetchBridge();
         this.renderComplianceFrameworks();
         this.setupComplianceFilters();
         this.fetchMaintenanceStatus();
@@ -103,22 +106,48 @@ class AegisGateDashboard {
         }
     }
 
+    // Bridge API — true proxy request/block totals (proxied traffic)
+    async fetchBridge() {
+        try {
+            const response = await fetch(`${this.apiBase}/bridge`);
+            if (response.ok) {
+                const data = await response.json();
+                this.lastBridge = data?.data || data || null;
+                this.renderTrafficTiles();
+            }
+        } catch (error) {
+            console.error("Error fetching bridge stats:", error);
+        }
+    }
+
     // ── Display Update Methods ───────────────────────────────────
+
+    // Total Requests = bridge.total_requests (proxied through AegisGate)
+    // Threats Blocked = bridge.blocked (proxy 403s) + guardrails.blocked_requests
+    // (MCP guardrail blocks) — the honest total. Rendered only when bridge data
+    // is available; on fetch failure the previous value stays on screen.
+    renderTrafficTiles() {
+        const b = this.lastBridge;
+        if (!b) return;
+
+        const totalReqs = b.total_requests != null ? b.total_requests : "—";
+        this.setText("metric-requests-value", this.formatNumber(totalReqs));
+
+        const proxyBlocked = b.blocked != null ? b.blocked : 0;
+        const guardrailBlocked = this.guardrailsBlocked != null ? this.guardrailsBlocked : 0;
+        this.setText("metric-threats-value", this.formatNumber(proxyBlocked + guardrailBlocked));
+    }
 
     updateMetricsDisplay(payload) {
         const d = payload?.data || payload;
         if (!d) return;
 
-        // Total Requests — v6 API returns persistence.entry_count
-        // (legacy field name total_entries kept for older payloads)
-        const totalReqs = d.persistence?.entry_count ?? d.persistence?.total_entries ?? d.total_entries ?? "—";
-        this.setText("metric-requests-value", this.formatNumber(totalReqs));
-
-        // Threats Blocked — v6 API returns guardrails.blocked_requests
-        // (legacy field name rejected_calls kept for older payloads)
+        // Guardrails blocked count feeds the Threats Blocked tile
+        // (summed with bridge.blocked in renderTrafficTiles)
         const g = d.guardrails;
-        const rejected = g?.blocked_requests ?? g?.rejected_calls ?? g?.RejectedCalls ?? "—";
-        this.setText("metric-threats-value", this.formatNumber(rejected));
+        const grBlocked = g?.blocked_requests ?? g?.rejected_calls ?? null;
+        if (grBlocked != null) this.guardrailsBlocked = grBlocked;
+        this.renderTrafficTiles();
 
         // Active Sessions — from guardrails active_sessions
         const sessions = g?.active_sessions ?? g?.ActiveSessions ?? "—";
@@ -198,6 +227,11 @@ class AegisGateDashboard {
         this.setText("guardrails-sessions", g.active_sessions != null ? g.active_sessions : "0");
         this.setText("guardrails-tool-calls", g.total_tool_calls != null ? g.total_tool_calls : "0");
         this.setText("guardrails-rejected", g.blocked_requests != null ? g.blocked_requests : (g.rejected_calls != null ? g.rejected_calls : "0"));
+        // Guardrails blocked count feeds the Threats Blocked tile
+        if (g.blocked_requests != null) {
+            this.guardrailsBlocked = g.blocked_requests;
+            this.renderTrafficTiles();
+        }
     }
 
     // ── Compliance Dashboard ─────────────────────────────────────
@@ -572,6 +606,7 @@ class AegisGateDashboard {
         this.updateTimers.push(setInterval(() => {
             this.fetchAggregatedStats();
             this.fetchHealth();
+            this.fetchBridge();
             this.fetchMaintenanceStatus();
         }, this.refreshInterval));
     }
@@ -962,6 +997,7 @@ class AegisGateDashboard {
         this.fetchHealth();
         this.fetchTier();
         this.fetchGuardrails();
+        this.fetchBridge();
     }
     // ── Config API ───────────────────────────────────────────────
 
