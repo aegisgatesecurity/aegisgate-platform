@@ -297,6 +297,54 @@ type RateLimiter struct {
 }
 
 // New creates a new hardened proxy
+// blockReasonFromFindings recovers the ACTUAL triggering detection's reason
+// from the scan findings before the enforcement choke point flattens it.
+// Defect (2026-12-07): recordBlock labeled every critical-data request-side
+// block "secrets" regardless of what fired — prompt injection, XSS, etc.
+// all lost their identity in the audit event. The FIRST blocking-severity
+// finding decides the reason; credential/cryptographic/network/financial
+// (secrets-shaped) categories keep the ReasonSecrets default.
+func blockReasonFromFindings(findings []scanner.Finding) string {
+	for _, f := range findings {
+		if f.Pattern == nil || f.Pattern.Severity < scanner.High {
+			continue
+		}
+		switch f.Pattern.Category {
+		case scanner.CategoryPrompt, scanner.CategoryXSS:
+			return metrics.ReasonInjection
+		case scanner.CategoryPII:
+			return metrics.ReasonPII
+		default:
+			// Credential, Cryptographic, Financial, Network, Compliance,
+			// Healthcare, Cloud, Document — genuinely secrets-shaped.
+			return metrics.ReasonSecrets
+		}
+	}
+	return metrics.ReasonSecrets
+}
+
+// blockReasonFromDetectorCategories maps vendored detector categories
+// ("injection", "prompt_injection_request", "xss_request", "secrets", ...)
+// to the block-reason taxonomy used by the block metrics. Detector names
+// returned by ScanVariants are category strings, not raw pattern IDs.
+func blockReasonFromDetectorCategories(names []string) string {
+	for _, n := range names {
+		l := strings.ToLower(n)
+		switch {
+		case strings.Contains(l, "atlas"):
+			return metrics.ReasonAtlas
+		case strings.Contains(l, "injection"), strings.Contains(l, "xss"):
+			return metrics.ReasonInjection
+		case strings.Contains(l, "malware"):
+			return metrics.ReasonMalware
+		case strings.Contains(l, "pii"):
+			return metrics.ReasonPII
+		}
+	}
+	// "secrets" and other data categories are genuinely secrets-shaped.
+	return metrics.ReasonSecrets
+}
+
 // recordBlock records a security enforcement action: increments the metrics
 // counter and, when wired, invokes the audit callback. Single choke point
 // for enforcement auditing (12h GHOSTS burn-in finding, 2026-11-29).
@@ -954,12 +1002,17 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			// Priority: L1 critical > L2 ATLAS > scanner detector
 			// Shadow headers MUST be set before writing the 403 response so
 			// k6 can measure per-detector FPR/TPR on blocked traffic too.
-			if l1Blocked && !p.monitorBypass(metrics.ReasonSecrets, req) {
+			l1Reason := blockReasonFromFindings(requestFindings)
+			if l1Blocked && !p.monitorBypass(l1Reason, req) {
+				// 2026-12-07 lossy-reason fix: audit the ACTUAL triggering
+				// detection's reason (first blocking finding's category), not
+				// a blanket "secrets" label for every critical-data block.
 				slog.Error("Request blocked: Critical data found in request body",
 					"client", req.RemoteAddr,
 					"path", req.URL.Path,
+					"reason", l1Reason,
 				)
-				p.recordBlock(metrics.ReasonSecrets, req, "secrets/critical data detected")
+				p.recordBlock(l1Reason, req, "critical data detected: "+l1Reason)
 				if sac != nil {
 					sac.SetResponseHeaders(w)
 				}
@@ -982,12 +1035,17 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				w.Write([]byte(fmt.Sprintf("Request blocked: MITRE ATLAS violation detected (%s)", strings.Join(techniqueIDs, ", "))))
 				return
 			}
-			if detectorBlocked && !p.monitorBypass(metrics.ReasonSecrets, req) {
+			detReason := blockReasonFromDetectorCategories(detectorPatternNames)
+			if detectorBlocked && !p.monitorBypass(detReason, req) {
+				// 2026-12-07 lossy-reason fix: detector blocks were also blanket-
+				// labeled "secrets"; audit the actual detector category reason.
 				slog.Error("Request blocked: scanner detector threat detected",
 					"client", req.RemoteAddr,
 					"path", req.URL.Path,
+					"reason", detReason,
+					"detectors", strings.Join(detectorPatternNames, ", "),
 				)
-				p.recordBlock(metrics.ReasonSecrets, req, "secrets/critical data detected")
+				p.recordBlock(detReason, req, strings.Join(detectorPatternNames, ", "))
 				if sac != nil {
 					sac.SetResponseHeaders(w)
 				}
