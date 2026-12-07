@@ -25,7 +25,7 @@ require (
 	github.com/aegisgatesecurity/aegisgate v0.0.0-00010101000000-000000000000
 	github.com/aegisgatesecurity/aegisgate/pkg/resilience/ratelimit v0.0.0
 	github.com/aegisgatesecurity/aegisguard v0.0.0-00010101000000-000000000000
-	github.com/golang-jwt/jwt/v5 v5.3.1
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/prometheus/client_golang v1.25.0
