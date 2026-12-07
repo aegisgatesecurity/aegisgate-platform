@@ -2745,16 +2745,15 @@ func main() {
 
 	// Bridge status endpoint — requires auth to prevent unauthenticated
 	// disclosure of AI model configuration and traffic statistics.
-	dashMux.HandleFunc("/api/v1/bridge", authMiddleware.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if platformBridge != nil {
-			stats := platformBridge.GetStats()
-			fmt.Fprintf(w, `{"enabled":%v,"total_requests":%d,"allowed":%d,"blocked":%d}`,
-				platformBridge.IsEnabled(), stats.TotalRequests, stats.AllowedRequests, stats.BlockedRequests)
-		} else {
-			fmt.Fprintf(w, `{"enabled":false}`)
-		}
-	}))
+	//
+	// FIX (2026-12-07): counters previously came from
+	// platformBridge.GetStats() — the AegisGuard bridge gateway counters
+	// only incremented inside Gateway.RouteLLMCall, which has no caller
+	// in the platform, so under real proxy load the endpoint always
+	// returned zeros. They now come from the authoritative proxy
+	// enforcement path (see bridge_stats_http.go). "enabled" remains the
+	// platform bridge state.
+	dashMux.HandleFunc("/api/v1/bridge", authMiddleware.RequireAuth(bridgeStatsHandler(proxyServer, platformBridge)))
 
 	// Tier information endpoint (auth required v4.2.0+)
 	dashMux.HandleFunc("/api/v1/tier", authMiddleware.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
