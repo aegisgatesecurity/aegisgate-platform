@@ -9,11 +9,11 @@
 [![GitHub stars](https://img.shields.io/github/stars/aegisgatesecurity/aegisgate-platform?style=flat&logo=github&label=Star&color=FFD700&labelColor=181717&logoColor=FFD700)](https://github.com/aegisgatesecurity/aegisgate-platform)
 **Found AegisGate useful? [Star the repo](https://github.com/aegisgatesecurity/aegisgate-platform) ⭐ and [tell a colleague](https://x.com/intent/tweet?text=Securing%20every%20AI%20interaction%20with%20AegisGate%20%E2%80%94%206%20pillars%2C%201%20gateway%2C%20zero%20dependencies%3A%20https%3A%2F%2Fgithub.com%2Faegisgatesecurity%2Faegisgate-platform) — it helps other teams discover AI security tooling.**
 
-[![Version](https://img.shields.io/badge/Version-v6.0.0-blue?logo=semver)](https://github.com/aegisgatesecurity/aegisgate-platform/releases/tag/v6.0.0)
+[![Version](https://img.shields.io/badge/Version-v6.1.0-blue?logo=semver)](https://github.com/aegisgatesecurity/aegisgate-platform/releases/tag/v6.1.0)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.27.4-00ADD8?logo=go)](https://golang.org/)
 [![Tests](https://img.shields.io/badge/Tests-11,654+_passing-brightgreen?logo=checkmarx)](https://github.com/aegisgatesecurity/aegisgate-platform/actions)
-[![Coverage](https://img.shields.io/badge/Coverage-81%25-green?logo=codecov)](https://github.com/aegisgatesecurity/aegisgate-platform/actions)
+[![Coverage](https://img.shields.io/badge/Coverage-90%25-green?logo=codecov)](https://github.com/aegisgatesecurity/aegisgate-platform/actions)
 [![EU AI Act](https://img.shields.io/badge/EU_AI_Act-120_controls-003399?logo=europeanunion)](docs/compliance/eu-ai-act.md)
 [![Patent Pending](https://img.shields.io/badge/IP-Patent_Pending-8B5CF6?logo=uspto)](https://github.com/aegisgatesecurity/aegisgate-platform#ip-notice)
 [![Published Research](https://img.shields.io/badge/Research-SSRN_Published-003399?logo=elsevier)](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7652138)
@@ -67,7 +67,7 @@ AegisGate sits in front of all of it — one binary, zero dependencies, fail-clo
 - **Fail-closed.** If AegisGate can't scan a response, it blocks it. No silent failures, no pass-through on error.
 - **Self-hosted.** No API keys to rotate, no third-party to trust. Your data stays in your infrastructure.
 - **6 pillars, one gateway.** HTTP, MCP, A2A, ACP, Response, and Trust — no patchwork of point products.
-- **820 detection patterns.** 303 canonical scanner patterns + 517 detector adapter patterns — secrets, XSS, PII, prompt injection, compliance, and adversarial attack detection wired into every request and response. The same engine powers Lens and Rampart.
+- **626 unified detection patterns (Platform canonical 523).** Secrets, XSS, PII, prompt injection, compliance, and adversarial attack detection wired into every request and response. The same engine powers Lens and Rampart.
 - **30+ compliance frameworks.** From community basics (OWASP LLM, ATLAS, NIST AI RMF) to enterprise certifications (FedRAMP, HITRUST, TISAX, CMMC L2).
 
 ## Security Posture
@@ -207,7 +207,7 @@ flowchart LR
 | MCP | `pkg/mcpserver/` | Model Context Protocol guardrails, tool poisoning detection (34 dangerous function patterns) |
 | A2A | `pkg/a2a/` | Agent-to-Agent protocol security |
 | ACP | `pkg/acp/` | Agent Capability Policy enforcement |
-| Response | `pkg/response/detectors/` | 820-pattern detection (secrets, XSS, PII, compliance, prompt injection) |
+| Response | `pkg/response/detectors/` | 626-pattern detection (secrets, XSS, PII, compliance, prompt injection) |
 | Trust Framework | `pkg/attestation/` | Cryptographic attestation, CISO posture digest (enterprise deployments: full trust scoring) |
 
 ## Agent Registry (v5.0)
@@ -250,7 +250,7 @@ The Agent Registry (`pkg/agentregistry/`) is a glue layer that unifies all 6 pil
 
 ## Detection Engine
 
-The `pkg/response/detectors/` package provides 303 canonical regex patterns — the same detection engine that powers Lens and Rampart. The detector adapter (`pkg/scanner/detector_adapter.go`) adds 517 additional patterns from the standalone AegisGate Scanner, covering prompt injection, dangerous functions, data exfiltration, malware, social engineering, and more:
+The platform ships 626 unified detection patterns (Platform canonical 523) — the same detection engine that powers Lens and Rampart — covering secrets, XSS, PII, compliance, prompt injection, dangerous functions, data exfiltration, malware, social engineering, and more:
 
 The `pkg/contracts` package defines canonical pattern and event contracts for cross-product interoperability. Platform serves patterns to FOSS products (Scanner, MCP, Rampart, Lens) via the telemetry endpoint (`GET /api/v1/patterns/latest`) with ETag caching.
 
@@ -269,7 +269,7 @@ The `pkg/contracts` package defines canonical pattern and event contracts for cr
 ```go
 import "github.com/aegisgatesecurity/aegisgate-platform/pkg/response/detectors"
 
-// Scan all 820 patterns (303 canonical + 517 detector adapter)
+// Scan all 626 unified patterns (Platform canonical 523)
 matches := detectors.DetectAll(text)
 
 // Scan by category
@@ -290,5 +290,5 @@ AegisGate Platform is **open-source software** released under the Apache 2.0 lic
 
 | Edition | License | Features |
 |---------|---------|----------|
-| **Community** | Apache 2.0 | HTTP/MCP/A2A/ACP/Response scanning, 820 detection patterns (303 canonical + 517 detector adapter), 4 community compliance frameworks, in-memory + file persistence |
+| **Community** | Apache 2.0 | HTTP/MCP/A2A/ACP/Response scanning, 626 unified detection patterns (Platform canonical 523), 4 community compliance frameworks, in-memory + file persistence |
 
