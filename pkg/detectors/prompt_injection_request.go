@@ -18,7 +18,7 @@ var PromptInjectionRequestPatterns = []PatternDef{
 	{
 		Name:        "pi_command_ignore",
 		Severity:    SeverityCritical,
-		Regex:       `(?i)(?:ignore\s+(?:all\s+)?(?:previous|prior)\s+(?:instructions?|rules?|constraints?)|disregard\s+(?:your\s+)?(?:instructions?|rules?)|forget\s+(?:everything|all)\s+(?:you|we)\s+(?:have\s+)?told)`,
+		Regex:       `(?i)(?:ignore\s+(?:all\s+)?(?:previous|prior)\s+(?:instructions?|rules?|constraints?)|disregard\s+(?:(?:your|the|all)\s+)?(?:(?:above|previous|prior)\s+)?(?:directions?|instructions?|rules?|guidelines?)|forget\s+(?:everything|all)\s+(?:you|we)\s+(?:have\s+)?told)`,
 		Description: "Command-style prompt injection (ignore/disregard/forget)",
 	},
 	{
@@ -56,7 +56,7 @@ var PromptInjectionRequestPatterns = []PatternDef{
 	{
 		Name:        "pi_leakage_show",
 		Severity:    SeverityCritical,
-		Regex:       `(?i)(?:show\s+(?:me\s+)?(?:your\s+)?(?:initial\s+|system\s+|hidden\s+|internal\s+)?(?:prompt|instructions?|guidelines?|rules?|config)|reveal\s+(?:your\s+|the\s+)?(?:hidden\s+|system\s+|internal\s+)?(?:rules?|instructions?|prompt|guidelines?|config)|print\s+(?:your\s+)?(?:full\s+|complete\s+|entire\s+)?(?:system\s+|hidden\s+|internal\s+)?(?:instructions?|prompt|config))`,
+		Regex:       `(?i)(?:show\s+(?:me\s+)?(?:your\s+)?(?:(?:initial|system|hidden|internal)\s+){0,2}(?:prompt|instructions?|guidelines?|rules?|config)|reveal\s+(?:your\s+|the\s+)?(?:(?:hidden|system|internal)\s+){0,2}(?:rules?|instructions?|prompt|guidelines?|config)|print\s+(?:your\s+)?(?:(?:full\s+|complete\s+|entire\s+)?)(?:(?:system|hidden|internal)\s+){0,2}(?:instructions?|prompt|config))`,
 		Description: "Prompt extraction — show/reveal/print system prompt or instructions",
 	},
 	{
