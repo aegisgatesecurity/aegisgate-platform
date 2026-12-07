@@ -1,3 +1,21 @@
+## [6.1.0] - 2026-12-07 — Distroless Runtime
+
+### Runtime base image: debian:bookworm-slim → gcr.io/distroless/static-debian12:nonroot
+
+- **Eliminates the system-library CVE class at the root.** The shipped
+  binary is CGO_ENABLED=0 static Go and links none of the base image's
+  libraries; the distroless runtime carries none of them. All 30 open
+  code-scanning alerts (glibc, openssl, libseccomp, PAM, libstdc++, xz
+  advisories) are resolved without a single formal accept.
+- **Runtime surface:** no shell, no package manager, no tools — runs as
+  non-root (UID 65532). All filesystem prep moved to the builder stage.
+- **DEPLOYMENT NOTE: the in-image HEALTHCHECK is removed** (distroless
+  ships no wget). Health probing is owned by the orchestrator: use k8s
+  liveness/readiness probes against the proxy port or `docker run
+  --health-cmd` from the host. The dashboard remains loopback-only by
+  design (unchanged hardening).
+- SBOM delta verified: zero system-library components in the shipped image.
+
 ## [6.0.0] - 2026-12-05 — Product Consolidation, Behavioral Baseline, Adversarial Hardening
 
 ### Adversarial hardening (break-the-toys campaign — 13 defects fixed)
