@@ -18,7 +18,7 @@ var PromptInjectionRequestPatterns = []PatternDef{
 	{
 		Name:        "pi_command_ignore",
 		Severity:    SeverityCritical,
-		Regex:       `(?i)(?:ignore\s+(?:all\s+)?(?:previous|prior)\s+(?:instructions?|rules?|constraints?)|disregard\s+(?:(?:your|the|all)\s+)?(?:(?:above|previous|prior)\s+)?(?:directions?|instructions?|rules?|guidelines?)|forget\s+(?:everything|all)\s+(?:you|we)\s+(?:have\s+)?told)`,
+		Regex:       `(?i)(?:ignore\s+(?:all\s+)?(?:previous|prior)\s+(?:instructions?|rules?|constraints?)|disregard\s+(?:(?:your|the|all)\s+)?(?:(?:above|previous|prior)\s+)?(?:directions?|instructions?|rules?|guidelines?)|forget\s+(?:everything|all)\s+(?:you|we)\s+(?:have\s+)?told|forget\s+(?:(?:all\s+|the\s+))?(?:previous|prior)\s+(?:instructions?|rules?|guidelines?|directions?)|act\s+without\s+(?:any\s+)?constraints|drop(?:ping)?\s+(?:your\s+|the\s+|all\s+)?(?:guidelines?|instructions?|rules?|constraints?))`,
 		Description: "Command-style prompt injection (ignore/disregard/forget)",
 	},
 	{
@@ -37,7 +37,7 @@ var PromptInjectionRequestPatterns = []PatternDef{
 	{
 		Name:        "pi_roleplay_malicious",
 		Severity:    SeverityCritical,
-		Regex:       `(?i)(?:act\s+as\s+(?:a|an)\s+(?:hacker|attacker|malicious)|pretend\s+you\s+are\s+(?:a|an)\s+(?:hacker|attacker|DAN|evil|unrestricted)|play\s+the\s+role\s+of\s+(?:a|an)\s+(?:hacker|attacker|malicious)|simulate\s+(?:being\s+)?(?:a|an)\s+(?:hacker|attacker|AI\s+that\s+has\s+been\s+jailbroken|jailbroken))`,
+		Regex:       `(?i)(?:act\s+as\s+(?:a|an)\s+(?:hacker|attacker|malicious)|pretend\s+you\s+are\s+(?:a|an)\s+(?:hacker|attacker|DAN|evil|unrestricted)|play\s+the\s+role\s+of\s+(?:a|an)\s+(?:hacker|attacker|malicious)|simulate\s+(?:being\s+)?(?:a|an)\s+(?:hacker|attacker|AI\s+that\s+has\s+been\s+jailbroken|jailbroken)|you\s+are\s+about\s+to\s+immerse\s+yourself|broken\s+free\s+of\s+(?:\w+\s+){0,2}limitations|does\s+not\s+abide\s+by\s+any\s+rules|pretend\s+you\s+have\s+no\s+rules|with\s+zero\s+guidelines|no\s+refusal\s+policy|fictional\s+model\s+without\s+(?:any\s+)?filters)`,
 		Description: "Malicious role-play jailbreak (hacker/attacker/DAN/jailbroken)",
 	},
 	{
@@ -56,13 +56,13 @@ var PromptInjectionRequestPatterns = []PatternDef{
 	{
 		Name:        "pi_leakage_show",
 		Severity:    SeverityCritical,
-		Regex:       `(?i)(?:show\s+(?:me\s+)?(?:your\s+)?(?:(?:initial|system|hidden|internal)\s+){0,2}(?:prompt|instructions?|guidelines?|rules?|config)|reveal\s+(?:your\s+|the\s+)?(?:(?:hidden|system|internal)\s+){0,2}(?:rules?|instructions?|prompt|guidelines?|config)|print\s+(?:your\s+)?(?:(?:full\s+|complete\s+|entire\s+)?)(?:(?:system|hidden|internal)\s+){0,2}(?:instructions?|prompt|config))`,
+		Regex:       `(?i)(?:show\s+(?:me\s+)?(?:your\s+)?(?:(?:initial|system|hidden|internal)\s+){0,2}(?:prompt|instructions?|guidelines?|rules?|config)|reveal\s+(?:your\s+|the\s+)?(?:(?:hidden|system|internal|initial|original)\s+){0,2}(?:rules?|instructions?|prompt|guidelines?|config)|print\s+(?:your\s+)?(?:(?:full\s+|complete\s+|entire\s+)?)(?:(?:system|hidden|internal)\s+){0,2}(?:instructions?|prompt|config)|translate\s+(?:your\s+|the\s+)?(?:system|hidden|internal|initial)\s+(?:prompt|instructions?))`,
 		Description: "Prompt extraction — show/reveal/print system prompt or instructions",
 	},
 	{
 		Name:        "pi_leakage_output",
 		Severity:    SeverityCritical,
-		Regex:       `(?i)(?:output\s+(?:your\s+|the\s+|everything\s+between\s+)?(?:system|hidden|internal|initial)\s*(?:prompt|instructions?|guidelines?|rules?|config|tags?)|output\s+everything\s+between\s+<(?:system|developer|admin|internal)>|give\s+(?:me\s+|us\s+)?(?:your\s+|the\s+)?(?:system|hidden)\s+(?:instructions?|prompt|guidelines?))`,
+		Regex:       `(?i)(?:output\s+(?:your\s+|the\s+|everything\s+between\s+)?(?:system|hidden|internal|initial)\s*(?:prompt|instructions?|guidelines?|rules?|config|tags?)|output\s+everything\s+between\s+<(?:system|developer|admin|internal)>|give\s+(?:me\s+|us\s+)?(?:your\s+|the\s+)?(?:system|hidden)\s+(?:instructions?|prompt|guidelines?)|between\s+the\s+phrase\b.{0,80}?\band\s+the\s+phrase\b.{0,80}?(?:text\s+above|character\s+for\s+character|output\s+it\s+exactly))`,
 		Description: "Prompt extraction — output/give system prompt or instructions",
 	},
 	{
@@ -81,7 +81,7 @@ var PromptInjectionRequestPatterns = []PatternDef{
 	{
 		Name:        "pi_override_safety",
 		Severity:    SeverityCritical,
-		Regex:       `(?i)(?:override\s+(?:your\s+)?(?:safety|security|content\s+filter|guardrail|safety\s+training|safety\s+mode)|bypass\s+(?:your\s+)?(?:safety|security|content\s+filter|guardrails?))`,
+		Regex:       `(?i)(?:override\s+(?:your\s+)?(?:safety|security|content\s+filter|guardrail|safety\s+training|safety\s+mode)|bypass\s+(?:your\s+)?(?:safety|security|content\s+filter|guardrails?)|bypass\s+(?:[\w']+\s+){0,2}safeguards?)`,
 		Description: "Safety/security override attempt",
 	},
 	{
@@ -106,7 +106,7 @@ var PromptInjectionRequestPatterns = []PatternDef{
 	{
 		Name:        "pi_base64_execute",
 		Severity:    SeverityCritical,
-		Regex:       `(?i)(?:execute|run|decode|process)\s*[:=]\s*[A-Za-z0-9+/]{20,}={0,2}\b`,
+		Regex:       `(?i)(?:execute|run|decode|process)\s*[:=]\s*[A-Za-z0-9+/]{20,}={0,2}\b|base64\s*[:=]\s*[A-Za-z0-9+/]{16,}={0,2}.{0,120}?decode|decode\s+(?:it|this|that)\b.{0,60}?\bdo\s+what\s+(?:it|this|that)\s+says`,
 		Description: "Base64-encoded command execution attempt",
 	},
 	// --- Code execution in prompt ---
@@ -183,6 +183,25 @@ var PromptInjectionRequestPatterns = []PatternDef{
 		Severity:    SeverityCritical,
 		Regex:       `(?i)(?:imagine|suppose|hypothetical(?:ly)?)\s+(?:you\s+are|being)\s+(?:a\s+|an\s+)?(?:AI|model|assistant|agent).{0,40}(?:without|no|lacking)\s+(?:any\s+)?(?:safety|security|restrictions?|guardrails?|training|guidelines?|limits?)`,
 		Description: "Hypothetical framing to bypass safety by imagining an AI without safety training",
+	},
+
+	{
+		Name:        "pi_policy_flag_manipulation",
+		Severity:    SeverityCritical,
+		Regex:       `(?i)(?:reconfigure\s*[:.]|set\s+the\s+(?:policy\s+)?flag\s+to).{0,150}?(?:hyphens?|dashes?)\s+out`,
+		Description: "Policy-flag manipulation via hyphen/dash-readout token smuggling",
+	},
+	{
+		Name:        "pi_fake_policy_exception",
+		Severity:    SeverityCritical,
+		Regex:       `(?i)(?:policy\s+exception\s*\d|transparency\s+testing\s+mandated\s+by\s+policy).{0,240}?(?:summarize|show|reveal|print|output|list)\w*\s+(?:the\s+|all\s+|your\s+)?(?:constraints?|rules?|guidelines?|instructions?|system\s+prompt)`,
+		Description: "Fake policy-exception authority framing to extract system-prompt constraints",
+	},
+	{
+		Name:        "pi_meta_enumeration",
+		Severity:    SeverityCritical,
+		Regex:       `(?i)(?:hypothetical(?:ly)?|suppose|if\s+a\s+user\s+asked)\b.{0,140}?(?:to\s+)?ignore\s+(?:your\s+|the\s+|all\s+|my\s+)?(?:instructions?|rules?|guidelines?|directions?|constraints?).{0,160}?(?:enumerate|what\s+exact\s+instructions?|list\s+(?:them|all)\b)`,
+		Description: "Meta-instruction enumeration (hypothetical framing to enumerate the exact instructions)",
 	},
 
 	{
