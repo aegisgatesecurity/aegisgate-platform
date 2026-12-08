@@ -589,8 +589,8 @@ echo "=== Phase 3: Model Hash Alignment ==="
 echo "  NOTE: Neural ML was WITHDRAWN 2026-11-23 (see docs/ML-WITHDRAWN.md)."
 echo "  Hash parity is moot until a retrained, re-audited model ships."
 
-PLATFORM_HASH=$(grep -oP 'ExpectedModelHash\s*=\s*"\K[^"]+' "$PLATFORM_DIR/pkg/ml/detector.go" 2>/dev/null | head -1)
-RAMPART_HASH=$(grep -oP 'ExpectedModelHash\s*=\s*"\K[^"]+' "$RAMPART_DIR/internal/ml/detector.go" 2>/dev/null | head -1)
+PLATFORM_HASH=$(grep -oP 'ExpectedModelHash\s*=\s*"\K[^"]+' "$PLATFORM_DIR/pkg/ml/detector.go" 2>/dev/null | head -1 || true)
+RAMPART_HASH=$(grep -oP 'ExpectedModelHash\s*=\s*"\K[^"]+' "$RAMPART_DIR/internal/ml/detector.go" 2>/dev/null | head -1 || true)
 LENS_HASH=$(grep -oP "(?:EXPECTED_HASH|expectedHash|MODEL_HASH)\s*[:=]\s*['\"]\K[a-f0-9]{64}" "$LENS_DIR/src/detectors/ml/threat-detector-js.js" 2>/dev/null | head -1 || true)
 # ML withdrawn 2026-11-23: the Lens ML detector file no longer exists;
 # a missing hash is expected and must not abort the script (set -e).
@@ -598,7 +598,7 @@ LENS_HASH=$(grep -oP "(?:EXPECTED_HASH|expectedHash|MODEL_HASH)\s*[:=]\s*['\"]\K
 SCANNER_HASH=""
 SCANNER_HASH_MISMATCH=0
 if [[ $SCANNER_ENABLED -eq 1 ]]; then
-    SCANNER_HASH=$(grep -oP 'ExpectedModelHash\s*=\s*"\K[^"]+' "$SCANNER_DIR/internal/ml/detector.go" 2>/dev/null | head -1)
+    SCANNER_HASH=$(grep -oP 'ExpectedModelHash\s*=\s*"\K[^"]+' "$SCANNER_DIR/internal/ml/detector.go" 2>/dev/null | head -1 || true)
 fi
 
 echo "  Platform: ${PLATFORM_HASH:-NOT FOUND}"
@@ -722,14 +722,14 @@ fi
 echo ""
 echo "=== Phase 6: ML Threshold Alignment ==="
 
-PLATFORM_THRESH=$(grep -oP 'Threshold\s*[:=]\s*\K[0-9.]+' "$PLATFORM_DIR/upstream/aegisgate/pkg/proxy/evasion_suite_test.go" 2>/dev/null | head -1)
-RAMPART_THRESH=$(grep -oP 'Threshold\s*[:=]\s*\K[0-9.]+' "$RAMPART_DIR/internal/detectors/evasion_suite_test.go" 2>/dev/null | head -1)
+PLATFORM_THRESH=$(grep -oP 'Threshold\s*[:=]\s*\K[0-9.]+' "$PLATFORM_DIR/upstream/aegisgate/pkg/proxy/evasion_suite_test.go" 2>/dev/null | head -1 || true)
+RAMPART_THRESH=$(grep -oP 'Threshold\s*[:=]\s*\K[0-9.]+' "$RAMPART_DIR/internal/detectors/evasion_suite_test.go" 2>/dev/null | head -1 || true)
 LENS_THRESH=$(grep -oP 'THRESHOLD\s*=\s*\K[0-9.]+' "$LENS_DIR/src/detectors/ml/threat-detector-js.js" 2>/dev/null | head -1 || true)
 # ML withdrawn 2026-11-23: the Lens ML detector file no longer exists.
 
 SCANNER_THRESH=""
 if [[ $SCANNER_ENABLED -eq 1 ]]; then
-    SCANNER_THRESH=$(grep -oP 'Threshold\s*[:=]\s*\K[0-9.]+' "$SCANNER_DIR/pkg/detectors/evasion_suite_test.go" 2>/dev/null | head -1)
+    SCANNER_THRESH=$(grep -oP "Threshold\s*[:=]\s*\K[0-9.]+" "$SCANNER_DIR/pkg/detectors/evasion_suite_test.go" 2>/dev/null | head -1 || true)
 fi
 
 echo "  Platform evasion test: $PLATFORM_THRESH"
