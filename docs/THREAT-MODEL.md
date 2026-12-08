@@ -339,7 +339,7 @@ Three vulnerabilities reported by @kta1kri:
 | **Progressive Stress Test** | **Void for ML metrics (2026-11-23)** | 8,546,186 requests, 50→10K VUs, 28K RPS; TPR figures were model-level and are void |
 | **Evasion Resistance** | **Void (2026-11-23)** | 10 attack types × 50 transforms (v15 model); figure void with model withdrawal |
 | **Model Parity** | **N/A (2026-11-23)** | ML withdrawn; no model parity to verify — see [ML-WITHDRAWN.md](ML-WITHDRAWN.md) |
-| **CI Gates** | All green | Detection gate (90% per-package, 85% total), parity gate over the 626-pattern unified corpus (Platform 523 ⊂ Rampart 626 / Scanner 626), adversarial corpus, evasion suite |
+| **CI Gates** | All green | Detection gate (90% per-package, 85% total), parity gate over the 629-pattern unified corpus (Platform 572 ⊂ Rampart 629 / Scanner 629), adversarial corpus, evasion suite |
 | **Test Coverage** | 90%+ per-package (67 packages) | CI-enforced per-package floor; 11 packages use integration tests (testcontainers) to reach 90%+ |
 | **Dependabot** | 0 open alerts | All repos (Platform, Lens, Rampart, Site) |
 | **CodeQL** | 5 Go alerts fixed, 16 container CVEs pending | Go alerts (G304, G306, G114, G104) fixed in commit `5ca56ca` |

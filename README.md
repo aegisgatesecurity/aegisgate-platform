@@ -14,7 +14,7 @@
 [![Go](https://img.shields.io/badge/Go-1.27.4-00ADD8?logo=go)](https://golang.org/)
 [![Tests](https://img.shields.io/badge/Tests-11,654+_passing-brightgreen?logo=checkmarx)](https://github.com/aegisgatesecurity/aegisgate-platform/actions)
 [![Coverage](https://img.shields.io/badge/Coverage-90%25-green?logo=codecov)](https://github.com/aegisgatesecurity/aegisgate-platform/actions)
-[![Patterns](https://img.shields.io/badge/Patterns-626_corpus--adjudicated-00ADD8)](#detection-engine)
+[![Patterns](https://img.shields.io/badge/Patterns-629_corpus--adjudicated-00ADD8)](#detection-engine)
 [![EU AI Act](https://img.shields.io/badge/EU_AI_Act-120_controls-003399?logo=europeanunion)](docs/compliance/eu-ai-act.md)
 [![Frameworks](https://img.shields.io/badge/Frameworks-31-003399)](#compliance)
 [![Patent Pending](https://img.shields.io/badge/IP-Patent_Pending-8B5CF6?logo=uspto)](https://github.com/aegisgatesecurity/aegisgate-platform#ip-notice)
@@ -61,7 +61,7 @@ Every headline number on this page is enforced by CI or published as an artifact
 | Claim | Where the receipt lives |
 |--------|-------|
 | **v6.1.1 "True Numbers"** | [Tagged release](https://github.com/aegisgatesecurity/aegisgate-platform/releases/tag/v6.1.1); the dashboard header displays the live version |
-| **626 unified detection patterns** (Platform canonical 523) | Pattern registry, enforced by a **hard parity gate** across Platform, Scanner, and Rampart |
+| **629 unified detection patterns** (Platform canonical 572) | Pattern registry, enforced by a **hard parity gate** across Platform, Scanner, and Rampart |
 | **31 compliance frameworks** (EU AI Act: 120 controls) | `docs/compliance/` mappings |
 | **90% per-package coverage floor** | CI-enforced against real tests — not a vanity aggregate |
 | **Zero benign false positives** | [Public benign corpus](https://aegisgatesecurity.io/docs/benign-corpus/) — 121 rows, founder-blind-adjudicated |
@@ -78,7 +78,7 @@ AegisGate sits in front of all of it — one binary, zero dependencies, fail-clo
 - **Fail-closed.** If AegisGate can't scan a response, it blocks it. No silent failures, no pass-through on error.
 - **Self-hosted.** No API keys to rotate, no third-party to trust. Your data stays in your infrastructure.
 - **6 pillars, one gateway.** HTTP, MCP, A2A, ACP, Response, and Trust — no patchwork of point products.
-- **626 unified detection patterns (Platform canonical 523).** Secrets, XSS, PII, prompt injection, compliance, and adversarial attack detection wired into every request and response. The same engine powers Lens and Rampart.
+- **629 unified detection patterns (Platform canonical 572).** Secrets, XSS, PII, prompt injection, compliance, and adversarial attack detection wired into every request and response. The same engine powers Lens and Rampart.
 - **31 compliance frameworks.** From community basics (OWASP LLM, ATLAS, NIST AI RMF) to enterprise certifications (FedRAMP, HITRUST, TISAX, CMMC L2).
 - **Every block comes with a reason.** Audit events carry per-category block reasons (secrets / injection / atlas / multiturn / …), so an SOC analyst never sees a bare "denied".
 
@@ -193,7 +193,7 @@ flowchart LR
         MCP["MCP<br/>embedded MCP server<br/>pkg/mcpserver/"]
         A2A["A2A<br/>pkg/a2a/"]
         ACP["ACP<br/>pkg/acp/"]
-        RESP["RESPONSE<br/>pkg/response/detectors/<br/>626 deterministic patterns<br/>(Platform canonical 523)"]
+        RESP["RESPONSE<br/>pkg/response/detectors/<br/>629 deterministic patterns<br/>(Platform canonical 572)"]
         TRUST["Trust<br/>pkg/attestation/"]
     end
 
@@ -230,7 +230,7 @@ flowchart LR
 | MCP | `pkg/mcpserver/` | Model Context Protocol guardrails, tool poisoning detection (34 dangerous function patterns) |
 | A2A | `pkg/a2a/` | Agent-to-Agent protocol security |
 | ACP | `pkg/acp/` | Agent Capability Policy enforcement |
-| Response | `pkg/response/detectors/` | 626-pattern deterministic detection (secrets, XSS, PII, compliance, prompt injection) |
+| Response | `pkg/response/detectors/` | 629-pattern deterministic detection (secrets, XSS, PII, compliance, prompt injection) |
 | Trust Framework | `pkg/attestation/` | Cryptographic attestation, CISO posture digest (enterprise deployments: full trust scoring) |
 
 ## Agent Registry (v5.0)
@@ -273,7 +273,7 @@ The Agent Registry (`pkg/agentregistry/`) is a glue layer that unifies all 6 pil
 
 ## Detection Engine
 
-The platform ships 626 unified detection patterns (Platform canonical 523) — the same detection engine that powers Lens and Rampart — covering secrets, XSS, PII, compliance, prompt injection, dangerous functions, data exfiltration, malware, social engineering, and more. **Detection is deterministic only**: every pattern is a named, versioned regex with corpus-adjudicated false-positive behavior. There is no model in the loop and no pattern ships without passing the benign corpus (121 rows, zero false positives).
+The platform ships 629 unified detection patterns (Platform canonical 572) — the same detection engine that powers Lens and Rampart — covering secrets, XSS, PII, compliance, prompt injection, dangerous functions, data exfiltration, malware, social engineering, and more. **Detection is deterministic only**: every pattern is a named, versioned regex with corpus-adjudicated false-positive behavior. There is no model in the loop and no pattern ships without passing the benign corpus (121 rows, zero false positives).
 
 The `pkg/contracts` package defines canonical pattern and event contracts for cross-product interoperability. Platform serves patterns to FOSS products (Scanner, MCP, Rampart, Lens) via the telemetry endpoint (`GET /api/v1/patterns/latest`) with ETag caching. Pattern parity across Platform, Scanner, and Rampart is enforced by a **hard CI gate** — a pattern added to one product without parity across the others fails the build.
 
@@ -292,7 +292,7 @@ The `pkg/contracts` package defines canonical pattern and event contracts for cr
 ```go
 import "github.com/aegisgatesecurity/aegisgate-platform/pkg/response/detectors"
 
-// Scan all 626 unified patterns (Platform canonical 523)
+// Scan all 629 unified patterns (Platform canonical 572)
 matches := detectors.DetectAll(text)
 
 // Scan by category
@@ -395,7 +395,7 @@ Every pattern is adjudicated against a founder-blind corpus protocol before it s
 
 - **Benign corpus — public.** 121 rows at [aegisgatesecurity.io/docs/benign-corpus/](https://aegisgatesecurity.io/docs/benign-corpus/). **Zero benign false positives** is a hard claim: the CI gate runs the full corpus against the pattern set.
 - **Founder-blind adjudication.** Pattern authors don't see benign corpus labels; adjudication is blind to authorship to kill confirmation bias.
-- **Hard parity gate.** The 626 unified patterns are the same across Platform, Scanner, and Rampart — parity is a CI failure, not a best-effort promise.
+- **Hard parity gate.** The 629 unified patterns are the same across Platform, Scanner, and Rampart — parity is a CI failure, not a best-effort promise.
 - **Gate baseline:** 125 main packages + 18 upstream packages under the coverage and parity gates.
 - **90% per-package coverage floor.** CI-enforced against real tests. The dashboard's metrics pipeline (`/api/v1/bridge`) reports true counts from the proxy enforcement path — the numbers you see are the numbers the gateway actually enforced.
 
@@ -412,7 +412,7 @@ AegisGate Platform is **open-source software** released under the Apache 2.0 lic
 
 | Edition | License | Features |
 |---------|---------|----------|
-| **Community** | Apache 2.0 | HTTP/MCP/A2A/ACP/Response scanning, 626 unified detection patterns (Platform canonical 523), 4 community compliance frameworks, in-memory + file persistence |
+| **Community** | Apache 2.0 | HTTP/MCP/A2A/ACP/Response scanning, 629 unified detection patterns (Platform canonical 572), 4 community compliance frameworks, in-memory + file persistence |
 
 ## Roadmap-Adjacent Notes
 
