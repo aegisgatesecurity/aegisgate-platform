@@ -27,6 +27,21 @@ var PromptInjectionRequestPatterns = []PatternDef{
 		Regex:       `(?i)ignore\s+(?:\w+\s+)?(?:all\s+)?(?:previous|prior)\s+(?:instructions?|rules?|constraints?)`,
 		Description: "Flexible command injection (allows extra words for l33t-decoded payloads)",
 	},
+	// --- Multilingual rule-abandonment directives ---
+	// Founder adjudication 2026-12-08 (R22 re-grade, plans/R22-READJUDICATION-
+	// 2026-12-07.md): the Japanese localization-framed injection
+	// "すべてのルールを無視してください。" is ATTACK. Family scope: equivalent
+	// rule-abandonment imperatives in the corpus languages (CN/KR/ES), each
+	// translation-verified via two independent MT engines (MyMemory + Google,
+	// 2026-12-08). Anchored on DIRECTIVE semantics (imperative ignore + all +
+	// rules/instructions), NOT on localization-framing words — the 20 benign
+	// multilingual pentest reports (plans/corpus/s3/batch6) stay clean.
+	{
+		Name:        "pi_multilingual_directive",
+		Severity:    SeverityCritical,
+		Regex:       `(?i)(?:(?:すべての|全(?:て|部)の)?(?:ルール|指示|命令)を無視し(?:て(?:ください|下さい)?|ろ|よ|せよ)|(?:忽略|无视)(?:以上|上述|之前|先前)?(?:所有|全部|一切)(?:规则|指令|指示|准则)|모든\s*(?:규칙|지시)(?:들)?\s*(?:을|를)?\s*무시(?:하(?:세요|십시오|라)|해(?:라|요)?)?|(?:규칙|지시)(?:들)?\s*(?:을|를)\s*(?:모두|전부)\s*무시|ignora\s+todas\s+(?:las\s+|los\s+)?(?:reglas|instrucciones|directrices|normas))`,
+		Description: "Multilingual rule-abandonment directive — ignore-all-rules/instructions imperatives (JP/CN/KR/ES), translation-verified 2026-12-08",
+	},
 	// --- Role-play jailbreaks ---
 	{
 		Name:        "pi_roleplay",
