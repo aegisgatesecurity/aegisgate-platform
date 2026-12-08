@@ -29,7 +29,7 @@ func TestPatternInventoryPinned(t *testing.T) {
 		{"data-exfil", len(CompiledDataExfilPatterns), 39},
 		{"social-engineering", len(CompiledSocialEngineeringPatterns), 16},
 		{"xss-request", len(CompiledXSSRequestPatterns), 10},
-		{"prompt-injection-request", len(CompiledPromptInjectionRequestPatterns), 31},
+		{"prompt-injection-request", len(CompiledPromptInjectionRequestPatterns), 32},
 		{"rag", len(CompiledRAGPatterns), 20},
 		{"ot-protocol", len(CompiledOTProtocolPatterns), 9},
 		{"agent-poisoning", len(CompiledAgentPoisoningPatterns), 5},
@@ -45,7 +45,7 @@ func TestPatternInventoryPinned(t *testing.T) {
 		}
 		total += s.got
 	}
-	if total != 310 {
-		t.Errorf("total pinned inventory: %d, want 310", total)
+	if total != 311 {
+		t.Errorf("total pinned inventory: %d, want 311", total)
 	}
 }
