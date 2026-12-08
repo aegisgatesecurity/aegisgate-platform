@@ -21,8 +21,8 @@
 [![Published Research](https://img.shields.io/badge/Research-SSRN_Published-003399?logo=elsevier)](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7652138)
 [![SIEM](https://img.shields.io/badge/SIEM-Enterprise-9333ea?logo=splunk)](#enterprise-deployment)
 [![Lens](https://img.shields.io/badge/Lens-Browser_Extension-38bdf8?logo=googleslides&logoColor=white)](https://github.com/aegisgatesecurity/aegisgate-lens)
-[![CI](https://img.shields.io/github/workflows/status/aegisgatesecurity/aegisgate-platform/ci?label=CI)](https://github.com/aegisgatesecurity/aegisgate-platform/actions/workflows/ci.yml)
-[![Security](https://img.shields.io/github/workflows/status/aegisgatesecurity/aegisgate-platform/security?label=Security)](https://github.com/aegisgatesecurity/aegisgate-platform/actions/workflows/security.yml)
+[![CI](https://github.com/aegisgatesecurity/aegisgate-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/aegisgatesecurity/aegisgate-platform/actions/workflows/ci.yml)
+[![Security](https://github.com/aegisgatesecurity/aegisgate-platform/actions/workflows/security.yml/badge.svg)](https://github.com/aegisgatesecurity/aegisgate-platform/actions/workflows/security.yml)
 [![Security Policy](https://img.shields.io/badge/security-RFC%209116-blue.svg)](./SECURITY.md)
 
 [🌐 Website](https://aegisgatesecurity.io) · [🚀 Live Demo](https://demo.aegisgatesecurity.io/) · [📚 Docs](https://aegisgatesecurity.io/docs/) · [🔒 Security](SECURITY.md) · [💬 Discussions](https://github.com/aegisgatesecurity/aegisgate-platform/discussions)
