@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="318" height="28" role="img" aria-label="AI Lounge: AegisGate Security is on AI Lounge">
+  <title>AI Lounge: AegisGate Security is on AI Lounge</title>
+  <defs><linearGradient id="s" x2="0" y2="100%"><stop offset="0" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-opacity=".08"/></linearGradient><clipPath id="r"><rect width="318" height="28" rx="6" fill="#fff"/></clipPath></defs>
+  <g clip-path="url(#r)"><rect width="91" height="28" fill="#0f172a"/><rect x="91" width="227" height="28" fill="#b45309"/><rect width="318" height="28" fill="url(#s)"/></g>
+  <g fill="#fff" font-family="ui-sans-serif,system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="700">
+    <path d="M9 9l-4 5 4 5M17 9l4 5-4 5" stroke="#f59e0b" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="26" y="18">AI Lounge</text><text x="99" y="18">AegisGate Security is on AI Lounge</text>
+  </g>
+</svg>
