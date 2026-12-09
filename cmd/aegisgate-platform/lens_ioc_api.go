@@ -203,11 +203,20 @@ func wireLensIOC(mux *http.ServeMux, authMW *auth.Middleware, iocW *iocWiring) {
 		return att
 	}
 
+	// P7 telemetry: the queryable PQ-verify-ratio counters (Lens
+	// feature-detect reports), same mux as the pull that feeds them.
+	mux.HandleFunc("/api/v1/pqc/stats", authMW.RequireAuth(pqcStatsHandler()))
+
 	mux.HandleFunc("/api/v1/ioc/latest", authMW.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
+
+		// P7 telemetry: Lens reports its WebCrypto ML-DSA feature-detect
+		// result on every pull (X-Aegisgate-Lens-Mldsa: 1|0). Counted at
+		// this single choke point; served at /api/v1/pqc/stats.
+		recordLensMldsaReport(r.Header.Get("X-Aegisgate-Lens-Mldsa"))
 
 		// since=<rfc3339> delta pull (Lens sends its last updated_at).
 		var since time.Time
