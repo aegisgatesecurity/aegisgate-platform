@@ -204,17 +204,48 @@ func Serve(server *grpc.Server, addr string) error {
 	return server.Serve(lis)
 }
 
+// resolveGRPCMinVersion maps the platform TLS min_version knob to a
+// tls.Config MinVersion. PQC Phase B: "" (unset) and "1.3" resolve to TLS 1.3
+// so the post-quantum hybrid X25519MLKEM768 key exchange negotiates by
+// default; "1.2" is the documented legacy-client escape hatch. Any other
+// value is an error — no silent downgrades or silent upgrades.
+func resolveGRPCMinVersion(minVersion string) (uint16, error) {
+	switch minVersion {
+	case "", "1.3":
+		return tls.VersionTLS13, nil
+	case "1.2":
+		return tls.VersionTLS12, nil
+	default:
+		return 0, fmt.Errorf("grpc: unsupported TLS min_version %q — must be \"1.2\" or \"1.3\"", minVersion)
+	}
+}
+
 // ServeTLS starts the gRPC server on the given address with TLS encryption.
 // certFile and keyFile are PEM-encoded certificate and private key paths.
 // This ensures gRPC auth tokens are encrypted in transit.
+//
+// PQC Phase B: defaults to TLS 1.3 (hybrid-capable X25519MLKEM768). For the
+// documented legacy-client escape hatch, use ServeTLSWithOptions with
+// minVersion "1.2".
 func ServeTLS(server *grpc.Server, addr, certFile, keyFile string) error {
+	return ServeTLSWithOptions(server, addr, certFile, keyFile, "")
+}
+
+// ServeTLSWithOptions starts the gRPC server with TLS encryption and an
+// explicit min_version knob ("" / "1.3" → TLS 1.3 default; "1.2" → legacy
+// opt-in). Any other value fails fast rather than silently downgrading.
+func ServeTLSWithOptions(server *grpc.Server, addr, certFile, keyFile, minVersion string) error {
 	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
 	if err != nil {
 		return fmt.Errorf("grpc: load TLS cert/key: %w", err)
 	}
+	minVer, err := resolveGRPCMinVersion(minVersion)
+	if err != nil {
+		return err
+	}
 	tlsConfig := &tls.Config{
 		Certificates: []tls.Certificate{cert},
-		MinVersion:   tls.VersionTLS12,
+		MinVersion:   minVer,
 	}
 	lis, err := net.Listen("tcp", addr)
 	if err != nil {
