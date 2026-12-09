@@ -42,6 +42,7 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/auth"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/entitlement"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/pqcsign"
 )
 
 // lensEntitlementConfig controls minting of Lens entitlements.
@@ -106,6 +107,58 @@ type lensIOCResponse struct {
 	Entitlement *entitlement.EntitlementAttestation `json:"entitlement,omitempty"`
 }
 
+// loadLensPQCSignKey loads the Phase 6 (surface 6) ML-DSA-65 sign
+// key for entitlement dual-signing. AEGISGATE_LENS_PQC_SEED carries
+// the recorded ceremony seed (hex, 32 bytes): the key is
+// reconstructed deterministically from it (pqcsign ceremony flow),
+// so the public half is stable and anchored in the Lens embedded
+// keyset (src/entitlement-keyset.js) and the served keyset. Empty/
+// unset seed => nil (legacy classical-only minting, back-compat).
+func loadLensPQCSignKey() pqcsign.SignKey {
+	h := strings.TrimSpace(os.Getenv("AEGISGATE_LENS_PQC_SEED"))
+	if h == "" {
+		return pqcsign.SignKey{}
+	}
+	seed, err := pqcsign.CeremonySeedFromHex(h)
+	if err != nil {
+		log.Printf("[LENS-IOC] invalid AEGISGATE_LENS_PQC_SEED (want 64 hex chars): %v", err)
+		return pqcsign.SignKey{}
+	}
+	sk, err := pqcsign.NewSeededSignKey(pqcsign.AlgMLDSA65, seed, "")
+	if err != nil {
+		log.Printf("[LENS-IOC] ML-DSA-65 ceremony key reconstruct failed: %v", err)
+		return pqcsign.SignKey{}
+	}
+	return sk
+}
+
+// lensEntitlementPQCKeySet builds the served keyset (Lens anchor
+// update path, GET /api/v1/entitlement/keyset): the keyring's
+// current ECDSA P-256 public key plus the ML-DSA-65 ceremony public
+// key, both keyed by the keyIds used in signatures. Returns nil
+// when dual-signing is not fully configured (handler then 503s).
+func lensEntitlementPQCKeySet(kr *ioc.KeyRing, pq pqcsign.SignKey) *pqcsign.KeySet {
+	if kr == nil || pq.KeyID == "" || pq.Alg == "" {
+		return nil
+	}
+	keyID, priv, err := kr.CurrentKey()
+	if err != nil {
+		return nil
+	}
+	pubSEC1, err := ioc.PublicKeyToSEC1(&priv.PublicKey)
+	if err != nil {
+		return nil
+	}
+	ks := pqcsign.NewKeySet()
+	if err := ks.AddKey(pqcsign.PublicKeyEntry{KeyID: keyID, Alg: pqcsign.AlgECDSAP256, Key: pubSEC1}); err != nil {
+		return nil
+	}
+	if err := ks.AddSignKey(pq); err != nil {
+		return nil
+	}
+	return ks
+}
+
 // wireLensIOC mounts the Lens-facing endpoints. Requires the IOC wiring
 // (store + keyring); nil iocWiring mounts nothing.
 func wireLensIOC(mux *http.ServeMux, authMW *auth.Middleware, iocW *iocWiring) {
@@ -114,6 +167,8 @@ func wireLensIOC(mux *http.ServeMux, authMW *auth.Middleware, iocW *iocWiring) {
 	}
 
 	entCfg := loadLensEntitlementConfig()
+	pqKey := loadLensPQCSignKey()
+	entKS := lensEntitlementPQCKeySet(iocW.KeyRing, pqKey)
 
 	mint := func() *entitlement.EntitlementAttestation {
 		if entCfg.TenantID == "" || iocW.KeyRing == nil {
@@ -132,7 +187,16 @@ func wireLensIOC(mux *http.ServeMux, authMW *auth.Middleware, iocW *iocWiring) {
 			IssuedAt:  now,
 			ExpiresAt: now.Add(entCfg.TTL),
 		}
-		if err := att.SignWithKeyRing(iocW.KeyRing); err != nil {
+		// Phase 6 (surface 6): dual-sign with ML-DSA-65 alongside the
+		// ECDSA keyring leg when the ceremony seed is configured;
+		// otherwise legacy single-sign (compat window, back-compat).
+		var err error
+		if pqKey.KeyID != "" {
+			err = att.SignDualWithKeyRing(iocW.KeyRing, []pqcsign.SignKey{pqKey})
+		} else {
+			err = att.SignWithKeyRing(iocW.KeyRing)
+		}
+		if err != nil {
 			log.Printf("[LENS-IOC] entitlement mint failed: %v", err)
 			return nil
 		}
@@ -203,4 +267,10 @@ func wireLensIOC(mux *http.ServeMux, authMW *auth.Middleware, iocW *iocWiring) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(att)
 	}))
+
+	// Phase 6 (surface 6): the served entitlement dual-sign keyset —
+	// the canonical source of truth for the Lens embedded anchor
+	// (src/entitlement-keyset.js) update path. 503 when dual-signing
+	// is not configured.
+	mux.Handle("/api/v1/entitlement/keyset", entitlement.PQCKeySetHandler(entKS))
 }
