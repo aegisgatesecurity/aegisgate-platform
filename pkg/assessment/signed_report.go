@@ -343,12 +343,14 @@ func LoadOrGenerateMLDSAKey(seedPath string) (pqcsign.SignKey, error) {
 //
 //   - PQCEnvelope present: the envelope is authoritative and is
 //     verified via pqcsign.Verify — strict, fail-closed across the
-//     whole signature list. ks anchors the legs; when ks is nil
-//     the ML-DSA leg is anchored from MLDSAPublicKeyBase64 and the
-//     Ed25519 leg from PublicKeyBase64, preserving the existing
-//     self-contained trust model of this envelope (hardening the
-//     anchor to an embedded keyset is tracked with the Lens §4.1
-//     anchor work and out of scope here).
+//     whole signature list. ks anchors the legs; when ks is nil the
+//     embedded-keyset fallback (ML-DSA leg from
+//     MLDSAPublicKeyBase64, Ed25519 leg from PublicKeyBase64) is
+//     allowed ONLY during the classical transition window (B4,
+//     P7: the fallback is issuance-date-gated — a report issued
+//     after the classical cutoff must verify against an EXTERNAL,
+//     caller-supplied keyset, closing the Lens-class
+//     self-asserted-key hole for all post-window artifacts).
 //   - PQCEnvelope nil (legacy field artifact): the legacy Ed25519
 //     signature is verified exactly as Verify does, then the G2
 //     issuance-date-keyed cutoff is applied to SignedAt (zero
@@ -369,6 +371,17 @@ func (s *SignedAssessmentReport) VerifyWithPolicy(ks *pqcsign.KeySet, pol *pqcsi
 			return nil, fmt.Errorf("verify: decode report: %w", err)
 		}
 		if ks == nil {
+			// B4 (P7): embedded-keyset fallback only during the window.
+			// The fallback anchors the legs from the envelope's own
+			// embedded public keys — self-asserted trust, the same
+			// class as the Lens entitlement bug fixed in 2e63f92. A
+			// report ISSUED after the classical cutoff must instead
+			// verify against a caller-supplied keyset (the platform's
+			// served/embedded anchor); SignedAt zero is fail-closed.
+			if s.SignedAt.IsZero() || !pol.ClassicalAcceptable(s.SignedAt) {
+				return nil, fmt.Errorf("verify: dual-signed report issued %s is past the classical cutoff %s and carries no external keyset — the embedded-key fallback is a window-only trust model; verify with a keyset-anchored caller",
+					s.SignedAt.UTC().Format(time.RFC3339), pol.ClassicalCutoff.UTC().Format(time.RFC3339))
+			}
 			ks, err = s.embeddedKeySet()
 			if err != nil {
 				return nil, err

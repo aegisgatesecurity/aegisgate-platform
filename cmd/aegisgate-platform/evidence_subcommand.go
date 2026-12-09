@@ -28,10 +28,12 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/evidence"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/pqcsign"
 )
 
 // runEvidenceSubcommand implements the "aegisgate evidence" CLI
@@ -144,6 +146,7 @@ func runEvidenceVerify(args []string) {
 	fs := flag.NewFlagSet("evidence verify", flag.ExitOnError)
 	jsonOut := fs.Bool("json", false, "emit JSON only")
 	storeDir := fs.String("store-dir", evidence.DefaultDir, "directory for evidence storage")
+	keysetPath := fs.String("keyset", "", "path to the evidence PQC keyset JSON (default: evidence-keyset.json next to the store dir, the platform wiring's location)")
 	if err := fs.Parse(args); err != nil {
 		log.Fatalf("flag parse: %v", err)
 	}
@@ -161,13 +164,45 @@ func runEvidenceVerify(args []string) {
 	if err != nil {
 		log.Fatalf("get %s: %v", id, err)
 	}
-	res := evidence.VerifyDetailed(m)
+	// P7 switchover: the CLI now verifies through the Phase 2 window
+	// policy (VerifyDetailedWithPolicy): PQC envelopes strictly against
+	// the keyset when available, classical-only artifacts against the G2
+	// issuance-date-keyed cutoff. Keyset discovery: explicit --keyset,
+	// else the platform wiring's canonical location (dataDir/
+	// evidence-keyset.json with the store at dataDir/evidence).
+	var ks *pqcsign.KeySet
+	ksPath := *keysetPath
+	if ksPath == "" {
+		if abs, aerr := filepath.Abs(*storeDir); aerr == nil {
+			cand := filepath.Join(filepath.Dir(abs), "evidence-keyset.json")
+			if _, serr := os.Stat(cand); serr == nil {
+				ksPath = cand
+			}
+		}
+	}
+	if ksPath != "" {
+		data, kerr := os.ReadFile(ksPath)
+		if kerr != nil {
+			log.Fatalf("read keyset %s: %v", ksPath, kerr)
+		}
+		parsed, kerr := pqcsign.UnmarshalKeySet(data)
+		if kerr != nil {
+			log.Fatalf("parse keyset %s: %v", ksPath, kerr)
+		}
+		ks = parsed
+	} else if m.PQCEnvelope != nil {
+		fmt.Fprintln(os.Stderr, "evidence verify: no keyset found (pass --keyset); verifying the classical leg under the window policy (PQ leg not evaluated)")
+	}
+	res := evidence.VerifyDetailedWithPolicy(m, ks, nil, time.Now())
 	if *jsonOut {
 		encodeJSON(os.Stdout, res)
 	} else {
 		if res.Verified {
-			fmt.Printf("VERIFIED %s (key=%s, signed_at=%s)\n",
-				res.ManifestID, res.KeyID, res.SignedAt)
+			fmt.Printf("VERIFIED %s (key=%s, signed_at=%s", res.ManifestID, res.KeyID, res.SignedAt)
+			if res.PQCVerified != nil {
+				fmt.Printf(", pqc=%v", *res.PQCVerified)
+			}
+			fmt.Println(")")
 		} else {
 			fmt.Printf("FAILED %s: %s\n", res.ManifestID, res.Reason)
 			os.Exit(1)
@@ -403,6 +438,8 @@ func runEvidenceBuildCrossProtocol(args []string) {
 	startStr := fs.String("start", "", "period start (YYYY-MM-DD, inclusive)")
 	endStr := fs.String("end", "", "period end (YYYY-MM-DD, inclusive)")
 	jsonOut := fs.Bool("json", false, "emit JSON only")
+	pqcSeed := fs.String("pqc-seed", "", "path to the ML-DSA-65 ceremony seed (hex, 0600) — dual-signs the manifest (v2 pqcsign envelope)")
+	keysetOut := fs.String("keyset-out", "", "write the dual-sign verifier keyset JSON to this path (required to verify a --pqc-seed manifest)")
 	if err := fs.Parse(args); err != nil {
 		log.Fatalf("flag parse: %v", err)
 	}
@@ -423,6 +460,31 @@ func runEvidenceBuildCrossProtocol(args []string) {
 	if err != nil {
 		log.Fatalf("init builder: %v", err)
 	}
+	// P7 (surface-2 tail): wire the PQ key plumbing — with --pqc-seed
+	// the manifest is dual-signed (legacy ECDSA field + v2 pqcsign
+	// envelope with an ML-DSA-65 leg); without it the legacy-only
+	// path is kept with a loud warning (never a silent downgrade).
+	var pqcKeys []pqcsign.SignKey
+	if *pqcSeed != "" {
+		seedHex, serr := os.ReadFile(*pqcSeed)
+		if serr != nil {
+			log.Fatalf("read --pqc-seed: %v", serr)
+		}
+		seed, serr := pqcsign.CeremonySeedFromHex(string(seedHex))
+		if serr != nil {
+			log.Fatalf("parse --pqc-seed %s: %v", *pqcSeed, serr)
+		}
+		sk, serr := pqcsign.NewSeededSignKey(pqcsign.AlgMLDSA65, seed, "")
+		if serr != nil {
+			log.Fatalf("reconstruct ML-DSA key: %v", serr)
+		}
+		pqcKeys = append(pqcKeys, sk)
+		if *keysetOut == "" {
+			fmt.Fprintln(os.Stderr, "evidence build-cross-protocol: --pqc-seed given without --keyset-out; the envelope's PQ leg will not be verifiable later")
+		}
+	} else {
+		fmt.Fprintln(os.Stderr, "WARNING: no --pqc-seed given; the cross-protocol manifest is classical-only. Pass --pqc-seed (and --keyset-out) to dual-sign.")
+	}
 	cp := &evidence.CrossProtocolManifest{
 		ManifestID: randomManifestID(),
 		Period: evidence.Period{
@@ -436,8 +498,35 @@ func runEvidenceBuildCrossProtocol(args []string) {
 		},
 		PerFramework: []evidence.PerFrameworkRef{},
 	}
-	if err := evidence.BuildCrossProtocolCLI(cp, signingKey, keyID, evidenceCLIVersion()); err != nil {
+	if err := evidence.BuildCrossProtocolCLI(cp, signingKey, keyID, evidenceCLIVersion(), pqcKeys...); err != nil {
 		log.Fatalf("build: %v", err)
+	}
+	// Persist the verifier keyset so the envelope can be verified: the
+	// CLI's ECDSA key is ephemeral, so the keyset is the only record of
+	// BOTH legs' public keys (same shape as the platform wiring's
+	// evidenceKeySet: legacy leg under keyID + the PQ leg).
+	if *keysetOut != "" {
+		ks := pqcsign.NewKeySet()
+		ecdsaLeg, kerr := pqcsign.NewSignKey(pqcsign.AlgECDSAP256, keyID, signingKey)
+		if kerr != nil {
+			log.Fatalf("keyset ECDSA leg: %v", kerr)
+		}
+		if kerr := ks.AddSignKey(ecdsaLeg); kerr != nil {
+			log.Fatalf("keyset ECDSA leg: %v", kerr)
+		}
+		for _, k := range pqcKeys {
+			if kerr := ks.AddSignKey(k); kerr != nil {
+				log.Fatalf("keyset PQ leg: %v", kerr)
+			}
+		}
+		ksJSON, kerr := ks.Marshal()
+		if kerr != nil {
+			log.Fatalf("marshal keyset: %v", kerr)
+		}
+		if kerr := os.WriteFile(*keysetOut, ksJSON, 0o644); kerr != nil { // #nosec G306 -- public keys only
+			log.Fatalf("write --keyset-out: %v", kerr)
+		}
+		fmt.Printf("Wrote verifier keyset: %s\n", *keysetOut)
 	}
 	if *jsonOut {
 		encodeJSON(os.Stdout, cp)

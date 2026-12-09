@@ -423,10 +423,14 @@ func TestGenerateStdoutSummaryBranches(t *testing.T) {
 
 func TestRunNonDevKeyChecks(t *testing.T) {
 	dir := t.TempDir()
+	// P7/B3: non-dev runs require --pqc-seed up-front; give both legs a
+	// seed file so these tests still exercise the KEY-loading paths.
+	seedPath := writeTestSeed(t, dir)
 	// Unreadable/bad key file in non-dev mode.
 	resetFlags()
 	*flagCustomer = "acme"
 	*flagKey = filepath.Join(dir, "missing.pem")
+	*flagPQCSeed = seedPath
 	if err := run(); err == nil || !strings.Contains(err.Error(), "failed to load private key") {
 		t.Fatalf("expected load failure, got %v", err)
 	}
@@ -436,6 +440,7 @@ func TestRunNonDevKeyChecks(t *testing.T) {
 	resetFlags()
 	*flagCustomer = "acme"
 	*flagKey = filepath.Join(dir, "private.pem")
+	*flagPQCSeed = seedPath
 	if err := run(); err == nil || !strings.Contains(err.Error(), "does not match embedded public key") {
 		t.Fatalf("expected key-mismatch refusal, got %v", err)
 	}
@@ -490,4 +495,48 @@ func TestParseDurationAndUUID(t *testing.T) {
 	if len(id) != 36 || id[14] != '4' {
 		t.Fatalf("unexpected uuid %q", id)
 	}
+}
+
+// TestGenerateV1WithoutSeedHardFailsOutsideDev (B3, P7): with no
+// --pqc-seed and NOT in --dev mode, licensegen must refuse to mint a
+// v1 classical-only license — v1 is the dev/test escape hatch only;
+// production licenses must be dual-signed.
+func TestGenerateV1WithoutSeedHardFailsOutsideDev(t *testing.T) {
+	dir := t.TempDir()
+	writeTestKey(t, dir)
+	out := filepath.Join(dir, "license-should-not-exist.key")
+
+	resetFlags()
+	*flagCustomer = "Prod Customer"
+	*flagTier = "professional"
+	*flagDuration = "never"
+	*flagKey = filepath.Join(dir, "private.pem")
+	*flagOutput = out
+	*flagDev = false
+	*flagQuiet = true
+	err := run()
+	if err == nil {
+		t.Fatal("generate without --pqc-seed outside --dev must hard-fail")
+	}
+	if !strings.Contains(err.Error(), "--pqc-seed") {
+		t.Fatalf("error must point at the ceremony flow, got: %v", err)
+	}
+	if _, serr := os.Stat(out); serr == nil {
+		t.Fatal("hard-fail must not leave a license file behind")
+	}
+}
+
+// writeTestSeed writes a fresh ML-DSA-65 ceremony seed (hex, 0600)
+// and returns its path — the non-dev generate path requires one.
+func writeTestSeed(t *testing.T, dir string) string {
+	t.Helper()
+	seed, err := pqcsign.NewCeremonySeed()
+	if err != nil {
+		t.Fatalf("ceremony seed: %v", err)
+	}
+	p := filepath.Join(dir, "test-root-seed.hex")
+	if err := os.WriteFile(p, []byte(seed.Hex), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
 }

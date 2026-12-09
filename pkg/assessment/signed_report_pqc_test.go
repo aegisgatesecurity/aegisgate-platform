@@ -297,3 +297,72 @@ func TestClassicalIssuanceCutoff_Assessment(t *testing.T) {
 		t.Errorf("cutoff = %s, want 2027-06-30", c.UTC().Format(time.DateOnly))
 	}
 }
+
+// TestVerifyWithPolicy_EmbeddedFallbackWindowOnly (B4, P7): the
+// embedded-keyset fallback (ks == nil) is a WINDOW-ONLY trust model.
+// A dual-signed report ISSUED after the classical cutoff must NOT
+// verify against its own embedded keys (self-asserted trust, the
+// Lens-class hole) — it must be verified with an external keyset.
+func TestVerifyWithPolicy_EmbeddedFallbackWindowOnly(t *testing.T) {
+	key := testPQCKey(t)
+	env, err := SignReport(testResult(), []byte(`{}`), ReportFormatJSON, SignReportConfig{PQCSignKey: &key})
+	if err != nil {
+		t.Fatalf("SignReport: %v", err)
+	}
+
+	// Simulate the migration end state: same envelope, issued past the
+	// classical cutoff. SignedAt is envelope metadata (not covered by
+	// the pqcsign legs, which carry their own iat), so re-dating it
+	// models a post-window artifact without invalidating the legs.
+	afterCutoff := ClassicalIssuanceCutoff().Add(24 * time.Hour)
+	orig := env.SignedAt
+	env.SignedAt = afterCutoff
+
+	// Window-only fallback: embedded keys are now refused, even though
+	// they are internally consistent (the signature is valid!).
+	if _, err := env.VerifyWithPolicy(nil, DefaultSunsetPolicy(), time.Now().UTC()); err == nil {
+		t.Fatal("post-cutoff dual-signed report verified against its OWN embedded keys — the fallback must be window-only")
+	}
+
+	// An external keyset still verifies the same envelope (both
+	// legs anchored: the ML-DSA sign key + the report's own Ed25519
+	// classical leg, exactly as the platform's served keyset would).
+	ks := pqcsign.NewKeySet()
+	if err := ks.AddSignKey(key); err != nil {
+		t.Fatal(err)
+	}
+	edPub, err := base64.StdEncoding.DecodeString(env.PublicKeyBase64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ks.AddKey(pqcsign.PublicKeyEntry{
+		KeyID:     env.KeyFingerprint,
+		Alg:       pqcsign.AlgEd25519,
+		Key:       edPub,
+		CreatedAt: env.SignedAt,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := env.VerifyWithPolicy(ks, DefaultSunsetPolicy(), time.Now().UTC())
+	if err != nil {
+		t.Fatalf("post-cutoff report with external keyset must still verify: %v", err)
+	}
+	if res == nil || !res.PQVerified {
+		t.Fatalf("expected PQVerified with external keyset, got %+v", res)
+	}
+
+	// Window behavior unchanged: issued inside the window, the
+	// embedded fallback still works (back-compat for existing
+	// self-contained consumers during the migration).
+	env.SignedAt = orig
+	if _, err := env.VerifyWithPolicy(nil, DefaultSunsetPolicy(), time.Now().UTC()); err != nil {
+		t.Fatalf("in-window embedded fallback must keep working: %v", err)
+	}
+
+	// Fail-closed: a dual-signed envelope with no SignedAt and no
+	// external keyset is rejected (cannot evaluate the window).
+	env.SignedAt = time.Time{}
+	if _, err := env.VerifyWithPolicy(nil, DefaultSunsetPolicy(), time.Now().UTC()); err == nil {
+		t.Fatal("zero-SignedAt dual-signed report with nil keyset must be rejected")
+	}
+}

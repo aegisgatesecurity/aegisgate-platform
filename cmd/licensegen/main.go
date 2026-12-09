@@ -91,6 +91,15 @@ func run() error {
 		return fmt.Errorf("--key is required (path to ECDSA P-256 private key PEM)")
 	}
 
+	// B3 (P7 tightening), checked up-front: outside --dev mode a
+	// missing --pqc-seed is a HARD FAIL — v1 classical-only issuance
+	// is the operational escape hatch for dev/test flows only, and
+	// this is an invocation-shape decision that must not depend on
+	// whether the key material happens to load or match.
+	if *flagPQCSeed == "" && !*flagDev {
+		return fmt.Errorf("refusing to issue a v1 classical-only license without --pqc-seed: run the offline ML-DSA-65 ceremony (--pqc-ceremony), record the seed, and pass --pqc-seed (production licenses must be dual-signed; use --dev only for test licenses)")
+	}
+
 	// Parse tier
 	licenseTier, err := tier.ParseTier(*flagTier)
 	if err != nil {
@@ -133,6 +142,12 @@ func run() error {
 	// leg + ML-DSA-65 leg). Without a seed we still emit a v1
 	// classical-only license (the ceremony has not run yet) with a
 	// loud warning — never a silent downgrade.
+	//
+	// B3 (P7 tightening): OUTSIDE --dev mode a missing seed is now a
+	// HARD FAIL — v1 issuance is the operational escape hatch for dev
+	// and test flows only. Every production license must be dual-signed
+	// (a classical-only license issued today stays forgeable the
+	// moment a CRQC exists; the whole point of surface 1).
 	var pqcKeys []pqcsign.SignKey
 	if *flagPQCSeed != "" {
 		sk, err := loadPQCSeedKey(*flagPQCSeed)
@@ -141,7 +156,9 @@ func run() error {
 		}
 		pqcKeys = append(pqcKeys, sk)
 	} else {
-		fmt.Fprintf(os.Stderr, "WARNING: no --pqc-seed given; issuing a v1 classical-only license. Run the offline ceremony (--pqc-ceremony) and pass --pqc-seed to dual-sign.\n")
+		// Unreachable outside --dev (hard-failed up front); kept for
+		// the dev-mode loud warning — never a silent downgrade.
+		fmt.Fprintf(os.Stderr, "WARNING: --dev mode and no --pqc-seed given; issuing a v1 classical-only license. Run the offline ceremony (--pqc-ceremony) and pass --pqc-seed to dual-sign.\n")
 	}
 
 	// Build the license payload
