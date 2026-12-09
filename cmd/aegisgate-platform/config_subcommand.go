@@ -61,8 +61,8 @@ func runConfigSubcommand(args []string) int {
 		return 0
 	}
 
-	verb := args[0]
-	rest := args[1:]
+	verb := args[0]  // #nosec G602 -- safe: len(args) > 0 guaranteed by the guard above
+	rest := args[1:] // #nosec G602 -- safe: slicing at 1 is valid for any len(args) > 0 (guard above)
 
 	switch verb {
 	case "validate":
