@@ -834,7 +834,7 @@ func isBinaryContent(content []byte) bool {
 	// Sample up to binaryCheckBytes bytes.
 	sample := content
 	if n > binaryCheckBytes {
-		sample = content[:binaryCheckBytes]
+		sample = content[:binaryCheckBytes] // #nosec G602 -- safe: n == len(content), and n > binaryCheckBytes here
 	}
 
 	// Null byte → binary.

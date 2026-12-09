@@ -348,8 +348,8 @@ func joinStrings(ss []string, sep string) string {
 	if len(ss) == 0 {
 		return ""
 	}
-	result := ss[0]
-	for _, s := range ss[1:] {
+	result := ss[0]            // #nosec G602 -- safe: len(ss) > 0 guaranteed by the guard above
+	for _, s := range ss[1:] { // #nosec G602 -- safe: slicing at 1 is valid for any len(ss) > 0 (guard above)
 		result += sep + s
 	}
 	return result
