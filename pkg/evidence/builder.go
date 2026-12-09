@@ -30,6 +30,7 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/compliance"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/license"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/pqcsign"
 )
 
 // knownFrameworks is the set of framework names accepted by Build.
@@ -90,6 +91,16 @@ type BuilderDeps struct {
 	//
 	// Tier 5 prep. See plans/ENVELOPE-DESIGN-v1.1-FROZEN.md §5.
 	KeyRing *ioc.KeyRing
+	// PQCSignKeys are the additional (post-quantum) signing keys
+	// for the PQC dual-sign envelope. OPTIONAL; nil/empty keeps
+	// the legacy-only issuance path (v3.4.0-beta.1 behavior —
+	// required for downlevel compatibility and for tests of the
+	// pre-Phase-2 artifact shape). When set, every manifest the
+	// builder issues carries a PQCEnvelope dual-signed with the
+	// classical leg (SigningKey, under KeyID) plus every key here
+	// (typically one ML-DSA-65 key created via the pqcsign
+	// ceremony tooling). Phase 2 (surface 2).
+	PQCSignKeys []pqcsign.SignKey
 }
 
 // Builder is the evidence-package orchestrator. Safe for concurrent use.
@@ -532,6 +543,14 @@ func (b *Builder) signManifest(m *Manifest, signedAt time.Time) error {
 			// path.
 			_ = err
 		}
+	}
+
+	// Phase 2 (PQC surface 2): attach the dual-signature envelope
+	// BEFORE the legacy signature is computed, so the legacy ECDSA
+	// signature covers the envelope and envelope stripping cannot
+	// downgrade a dual-signed artifact to a classical-only one.
+	if err := b.signPQCEnvelope(m, signedAt); err != nil {
+		return err
 	}
 
 	// Zero the signature field before hashing - we are signing the

@@ -38,6 +38,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/license"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/pqcsign"
 )
 
 // CrossProtocolManifest is the top-level signed artifact for
@@ -99,6 +100,12 @@ type CrossProtocolManifest struct {
 	// Signature is the ECDSA P-256 signature over the
 	// canonicalized cross-protocol manifest.
 	Signature Signature `json:"signature"`
+	// PQCEnvelope is the PQC dual-signature envelope (Phase 2,
+	// surface 2). Same semantics as Manifest.PQCEnvelope: when
+	// present it is authoritative for the policy-aware
+	// verification path (VerifyCrossProtocolWithPolicy) and is
+	// verified strictly against the caller's keyset.
+	PQCEnvelope *pqcsign.Envelope `json:"pqc_envelope,omitempty"`
 }
 
 // PerFrameworkRef is a lightweight reference to a per-framework
@@ -267,6 +274,28 @@ func (b *Builder) BuildCrossProtocol(ctx context.Context, start, end time.Time) 
 // SHA-256 + ECDSA P-256 SignASN1). The Signature field is
 // zeroed before hashing, then populated with the new signature.
 func (b *Builder) signCrossProtocol(cp *CrossProtocolManifest, signedAt time.Time) error {
+	// Phase 2 (PQC surface 2): dual-sign the cross-protocol
+	// artifact with the same envelope mechanism as the per-
+	// framework manifests when PQ keys are configured.
+	if len(b.deps.PQCSignKeys) > 0 {
+		c := *cp
+		c.Signature = Signature{}
+		c.PQCEnvelope = nil
+		payload, err := canonicalJSON(&c)
+		if err != nil {
+			return fmt.Errorf("evidence: canonicalize cross-protocol for PQC envelope: %w", err)
+		}
+		keys, err := SignKeysForBuilder(b.deps.SigningKey, b.deps.KeyID, b.deps.PQCSignKeys)
+		if err != nil {
+			return err
+		}
+		env, err := pqcsign.Sign(payload, signedAt, nil, keys...)
+		if err != nil {
+			return fmt.Errorf("evidence: cross-protocol PQC envelope: %w", err)
+		}
+		cp.PQCEnvelope = env
+	}
+
 	cp.Signature = Signature{}
 	canonical, err := canonicalJSON(cp)
 	if err != nil {

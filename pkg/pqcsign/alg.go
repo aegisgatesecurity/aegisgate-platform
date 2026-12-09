@@ -12,6 +12,7 @@ package pqcsign
 import (
 	"crypto"
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/mldsa"
 	"crypto/rand"
@@ -29,6 +30,12 @@ type Algorithm string
 // Built-in algorithms. Classical algorithms are subject to the
 // sunset policy; post-quantum ones are not.
 const (
+	// AlgEd25519 is classical Ed25519 (the assessment signed-report
+	// legacy leg, design doc surface 2: "Ed25519 + ECDSA P-256").
+	// Part of the classical transition set: subject to the sunset
+	// policy, kept in the dual-sign set so downlevel verifiers keep
+	// verifying during the window.
+	AlgEd25519 Algorithm = "Ed25519"
 	// AlgECDSAP256 is classical ECDSA over P-256 with SHA-256
 	// (the current license / MCP / evidence classical leg).
 	AlgECDSAP256 Algorithm = "ECDSA-P256"
@@ -136,6 +143,53 @@ func init() {
 			panic(err) // programming error in a fixed init table
 		}
 	}
+
+	// Classical Ed25519 leg (assessment signed reports, surface 2:
+	// "Ed25519 + ECDSA P-256" today; transition set, subject to the
+	// sunset policy).
+	mustRegister(AlgEd25519, AlgorithmImpl{
+		PQ: false,
+		Generate: func() (crypto.Signer, []byte, error) {
+			pub, priv, err := ed25519.GenerateKey(rand.Reader)
+			if err != nil {
+				return nil, nil, err
+			}
+			return priv, []byte(pub), nil
+		},
+		PublicKeyFromPrivate: func(priv crypto.Signer) ([]byte, error) {
+			ek, ok := priv.(ed25519.PrivateKey)
+			if !ok {
+				return nil, fmt.Errorf("pqcsign: %s: not an Ed25519 private key", AlgEd25519)
+			}
+			pub, ok := ek.Public().(ed25519.PublicKey)
+			if !ok {
+				return nil, fmt.Errorf("pqcsign: %s: unexpected public key type", AlgEd25519)
+			}
+			return []byte(pub), nil
+		},
+		Sign: func(priv crypto.Signer, msg []byte) ([]byte, error) {
+			ek, ok := priv.(ed25519.PrivateKey)
+			if !ok {
+				return nil, fmt.Errorf("pqcsign: %s: not an Ed25519 private key", AlgEd25519)
+			}
+			return ed25519.Sign(ek, msg), nil
+		},
+		Verify: func(pub, msg, sig []byte) error {
+			if len(pub) != ed25519.PublicKeySize {
+				return fmt.Errorf("pqcsign: %s: malformed public key (%d bytes, want %d)", AlgEd25519, len(pub), ed25519.PublicKeySize)
+			}
+			if !ed25519.Verify(ed25519.PublicKey(pub), msg, sig) {
+				return fmt.Errorf("pqcsign: %s: signature mismatch", AlgEd25519)
+			}
+			return nil
+		},
+		FromSeed: func(seed []byte) (crypto.Signer, error) {
+			if len(seed) != ed25519.SeedSize {
+				return nil, fmt.Errorf("pqcsign: %s: seed must be %d bytes, got %d", AlgEd25519, ed25519.SeedSize, len(seed))
+			}
+			return ed25519.NewKeyFromSeed(seed), nil
+		},
+	})
 
 	// Classical ECDSA P-256 leg (transition-only; subject to the
 	// sunset policy).
