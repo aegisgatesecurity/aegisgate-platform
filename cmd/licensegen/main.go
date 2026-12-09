@@ -13,6 +13,18 @@
 // The generated license key is a base64-encoded JSON structure containing
 // the license payload and an ECDSA P-256 signature. The AegisGate platform
 // validates licenses using the embedded public key (pkg/license/keys.go).
+//
+// Phase 3 (PQC surface 1): with --pqc-seed (the offline ML-DSA-65 license
+// root-key ceremony seed) the license is dual-signed — v2 pqcsign
+// envelope (ECDSA-P256 + ML-DSA-65 legs) plus the legacy signature.
+// The offline two-person ceremony itself:
+//
+//	licensegen --pqc-ceremony \
+//	  --pqc-seed secrets/license-root-seed.hex \
+//	  --pqc-keyset-out secrets/license-root-keyset.json
+//
+// Record the printed seed offline; embed the keyset JSON's entries in
+// pkg/license/pqc_keys.go so shipped verifiers anchor the new leg.
 package main
 
 import (
@@ -31,6 +43,7 @@ import (
 	"time"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/license"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/pqcsign"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/tier"
 )
 
@@ -45,6 +58,12 @@ var (
 	flagMaxUsers   = flag.Int("max-users", 0, "Maximum users (0 = unlimited)")
 	flagQuiet      = flag.Bool("quiet", false, "Suppress informational output")
 	flagDev        = flag.Bool("dev", false, "Development mode: skip key pair verification (allows test keys)")
+
+	// Phase 3 (PQC surface 1): ML-DSA-65 license root-key ceremony
+	// and dual-signed (v2) issuance flags.
+	flagPQCSeed      = flag.String("pqc-seed", "", "Path to the offline ML-DSA-65 ceremony seed file (hex, 0600). With --pqc-ceremony: where to write the fresh seed. With generate: dual-signs the license (v2).")
+	flagPQCKeysetOut = flag.String("pqc-keyset-out", "", "With --pqc-ceremony: write the anchored keyset JSON (embed in pkg/license/pqc_keys.go) to this path")
+	flagPQCCeremony  = flag.Bool("pqc-ceremony", false, "Run the offline ML-DSA-65 license root-key ceremony (seeded pqcsign.RunCeremony flow) and exit")
 )
 
 func main() {
@@ -57,6 +76,13 @@ func main() {
 }
 
 func run() error {
+	// Phase 3: offline ML-DSA-65 license root-key ceremony. Runs the
+	// seeded pqcsign.RunCeremony flow and exits; no --customer/--key
+	// required (the ceremony mints the PQ root key only).
+	if *flagPQCCeremony {
+		return runCeremony()
+	}
+
 	// Validate required flags
 	if *flagCustomer == "" {
 		return fmt.Errorf("--customer is required")
@@ -101,6 +127,23 @@ func run() error {
 		}
 	}
 
+	// Phase 3 (PQC surface 1): load the offline ML-DSA-65 license
+	// root key from its ceremony seed when --pqc-seed is given; the
+	// license is then dual-signed (v2 pqcsign envelope: ECDSA-P256
+	// leg + ML-DSA-65 leg). Without a seed we still emit a v1
+	// classical-only license (the ceremony has not run yet) with a
+	// loud warning — never a silent downgrade.
+	var pqcKeys []pqcsign.SignKey
+	if *flagPQCSeed != "" {
+		sk, err := loadPQCSeedKey(*flagPQCSeed)
+		if err != nil {
+			return fmt.Errorf("failed to load ML-DSA root key: %w", err)
+		}
+		pqcKeys = append(pqcKeys, sk)
+	} else {
+		fmt.Fprintf(os.Stderr, "WARNING: no --pqc-seed given; issuing a v1 classical-only license. Run the offline ceremony (--pqc-ceremony) and pass --pqc-seed to dual-sign.\n")
+	}
+
 	// Build the license payload
 	now := time.Now().UTC()
 	expiresAt := time.Time{} // zero value = never for perpetual
@@ -140,6 +183,23 @@ func run() error {
 	keyFormat := license.LicenseKeyFormat{
 		Payload:   payload,
 		Signature: base64.StdEncoding.EncodeToString(sigBytes),
+	}
+
+	// Phase 3: attach the v2 dual-signature envelope (ECDSA-P256 leg
+	// keyed to the embedded verifier keyId + ML-DSA-65 root leg) over
+	// the same canonical payload bytes the legacy signature covers.
+	if len(pqcKeys) > 0 {
+		keyID, err := license.LegacyECDSAKeyID(&privateKey.PublicKey)
+		if err != nil {
+			return fmt.Errorf("failed to derive classical leg keyId: %w", err)
+		}
+		classicalLeg, err := pqcsign.NewSignKey(pqcsign.AlgECDSAP256, keyID, privateKey)
+		if err != nil {
+			return fmt.Errorf("failed to build classical envelope leg: %w", err)
+		}
+		if err := license.SignDualLicense(&keyFormat, classicalLeg, pqcKeys, now); err != nil {
+			return fmt.Errorf("failed to dual-sign license: %w", err)
+		}
 	}
 
 	// Encode as base64 (JSON → base64)
@@ -186,6 +246,69 @@ func run() error {
 		fmt.Fprintf(os.Stderr, "  Key Length:  %d bytes\n", len(licenseKey))
 	}
 
+	return nil
+}
+
+// loadPQCSeedKey reconstructs the offline ML-DSA-65 license root key
+// from its recorded ceremony seed (hex file). Same seed = same key,
+// on every signing machine (pqcsign seeded ceremony flow).
+func loadPQCSeedKey(path string) (pqcsign.SignKey, error) {
+	data, err := os.ReadFile(path) // #nosec G304 -- Path from CLI flag, not user input
+	if err != nil {
+		return pqcsign.SignKey{}, fmt.Errorf("read seed file: %w", err)
+	}
+	seed, err := pqcsign.CeremonySeedFromHex(strings.TrimSpace(string(data)))
+	if err != nil {
+		return pqcsign.SignKey{}, fmt.Errorf("parse ceremony seed: %w", err)
+	}
+	sk, err := pqcsign.NewSeededSignKey(pqcsign.AlgMLDSA65, seed, "")
+	if err != nil {
+		return pqcsign.SignKey{}, fmt.Errorf("reconstruct ML-DSA-65 root key: %w", err)
+	}
+	return sk, nil
+}
+
+// runCeremony performs the offline ML-DSA-65 license root-key
+// ceremony via the seeded pqcsign.RunCeremony flow (design doc §3:
+// "license root key = offline, two-person, seed recorded"): a fresh
+// 32-byte seed is generated, the root key is reconstructed from it,
+// and the caller records the seed hex (printed to stderr, two-person
+// protocol) and writes it to --pqc-seed (0600; refuses to overwrite
+// an existing file). The anchored keyset JSON (the PUBLIC half,
+// keyed by the material-derived keyId) is written to
+// --pqc-keyset-out for embedding in pkg/license/pqc_keys.go.
+func runCeremony() error {
+	if *flagPQCSeed == "" {
+		return fmt.Errorf("--pqc-seed is required with --pqc-ceremony (path to write the recorded seed)")
+	}
+	res, err := pqcsign.RunCeremony(pqcsign.AlgMLDSA65, "", true, pqcsign.CeremonySeed{})
+	if err != nil {
+		return fmt.Errorf("ceremony failed: %w", err)
+	}
+	if res.Seed == nil {
+		return fmt.Errorf("ceremony returned no seed (seeded flow required for the license root key)")
+	}
+	// Refuse to overwrite an existing seed file: overwriting would
+	// silently orphan every license signed by the previous root key.
+	if _, err := os.Stat(*flagPQCSeed); err == nil {
+		return fmt.Errorf("seed file %s already exists — refusing to overwrite (move it aside only after recording the seed offline)", *flagPQCSeed)
+	}
+	if err := os.WriteFile(*flagPQCSeed, []byte(res.Seed.Hex+"\n"), 0o600); err != nil {
+		return fmt.Errorf("write seed file: %w", err)
+	}
+	fmt.Fprintf(os.Stderr, "--- ML-DSA-65 License Root Key Ceremony ---\n")
+	fmt.Fprintf(os.Stderr, "  RECORD THIS SEED OFFLINE (two-person protocol): %s\n", res.Seed.Hex)
+	fmt.Fprintf(os.Stderr, "  Seed file:  %s (0600)\n", *flagPQCSeed)
+	fmt.Fprintf(os.Stderr, "  KeyId:      %s\n", res.SignKey.KeyID)
+	if *flagPQCKeysetOut != "" {
+		if err := os.WriteFile(*flagPQCKeysetOut, res.KeySetJS, 0o644); err != nil { // #nosec G306 -- public keyset, world-readable by design
+			return fmt.Errorf("write keyset: %w", err)
+		}
+		fmt.Fprintf(os.Stderr, "  Keyset:     %s (embed entries in pkg/license/pqc_keys.go)\n", *flagPQCKeysetOut)
+	} else {
+		// Emit to stdout so the operator can pipe it wherever.
+		fmt.Println(string(res.KeySetJS))
+	}
 	return nil
 }
 

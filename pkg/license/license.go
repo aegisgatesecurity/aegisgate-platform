@@ -43,6 +43,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/pqcsign"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/tier"
 )
 
@@ -239,6 +240,12 @@ type LicenseKeyFormat struct {
 	Payload   LicensePayload `json:"payload"`              // License data
 	Signature string         `json:"signature"`            // Base64-encoded ECDSA signature
 	PublicKey string         `json:"public_key,omitempty"` // Optional: override embedded key
+	// PQCEnvelope is the Phase 3 v2 dual-signature envelope
+	// (ECDSA-P256 + ML-DSA-65 legs, pkg/pqcsign). Nil for v1
+	// (legacy, grandfathered) licenses; non-nil licenses are
+	// verified fail-closed on BOTH the legacy signature (which
+	// covers the envelope) and every envelope leg.
+	PQCEnvelope *pqcsign.Envelope `json:"pqc_envelope,omitempty"`
 }
 
 // Manager handles license validation and caching.
@@ -254,6 +261,12 @@ type Manager struct {
 	cache        map[string]*cachedResult
 	cacheMu      sync.RWMutex
 	cacheEnabled bool
+
+	// Phase 3 (PQC surface 1): anchored verifier keyset for v2
+	// dual-signed licenses and the envelope sunset policy. nil
+	// keyset = fail-closed (v2 licenses cannot be validated).
+	pqcKeySet *pqcsign.KeySet
+	pqcPol    *pqcsign.SunsetPolicy
 
 	// PostgreSQL backend (nil for in-memory mode)
 	pgCache     *PostgresLicenseCache
@@ -277,11 +290,20 @@ func NewManager() (*Manager, error) {
 		}, nil
 	}
 
-	return &Manager{
+	m := &Manager{
 		publicKey:    pubKey,
 		cache:        make(map[string]*cachedResult),
 		cacheEnabled: true,
-	}, nil
+	}
+	// Phase 3: anchored verifier keyset (classical leg + any embedded
+	// post-quantum license root entries). A construction error here is
+	// a compile-time-key problem: leave the keyset nil so the v2 path
+	// fails closed; v1 licenses keep verifying (grandfathered).
+	ks, kerr := PQCKeySetFor(pubKey, EmbeddedPQCEntries()...)
+	if kerr == nil {
+		m.pqcKeySet = ks
+	}
+	return m, nil
 }
 
 // NewManagerWithKey creates a manager with a custom public key (for testing)
@@ -301,11 +323,37 @@ func NewManagerWithKey(pubKeyPEM string) (*Manager, error) {
 		return nil, fmt.Errorf("not an ECDSA key")
 	}
 
-	return &Manager{
+	m := &Manager{
 		publicKey:    ecdsaPub,
 		cache:        make(map[string]*cachedResult),
 		cacheEnabled: true,
-	}, nil
+	}
+	// Phase 3: same anchored-keyset construction as NewManager, keyed
+	// to the custom verification key.
+	if ks, kerr := PQCKeySetFor(ecdsaPub); kerr == nil {
+		m.pqcKeySet = ks
+	}
+	return m, nil
+}
+
+// SetPQCKeySet overrides the anchored PQC verifier keyset (Phase 3).
+// Used by tests and by platform wiring that loads the license root
+// keyset from an explicit anchor instead of the embedded one.
+// Passing nil restores fail-closed behavior for v2 licenses.
+func (m *Manager) SetPQCKeySet(ks *pqcsign.KeySet) {
+	m.cacheMu.Lock()
+	defer m.cacheMu.Unlock()
+	m.pqcKeySet = ks
+}
+
+// SetPQCSunsetPolicy overrides the classical-only envelope sunset
+// policy (Phase 3). The default is DefaultSunsetPolicy (the
+// switchover-anchored G2 window); the v1 legacy field format is
+// grandfathered to natural expiry and never consults the policy.
+func (m *Manager) SetPQCSunsetPolicy(pol *pqcsign.SunsetPolicy) {
+	m.cacheMu.Lock()
+	defer m.cacheMu.Unlock()
+	m.pqcPol = pol
 }
 
 // NewWithPostgres creates a Manager that uses PostgreSQL for license validation
@@ -502,8 +550,23 @@ func (m *Manager) decodeLicense(licenseKey string) (*LicensePayload, error) {
 	if m.publicKey == nil {
 		return nil, fmt.Errorf("license verification key unavailable — refusing to validate (fail closed)")
 	}
+	// The legacy ECDSA signature verifies BOTH formats: for v1 it is
+	// the whole signature; for v2 it covers the same canonical payload
+	// bytes the envelope covers (see pqc.go for the accepted
+	// strip-to-v1 limitation of the grandfathered field format).
 	if err := m.verifySignature(&keyFormat); err != nil {
 		return nil, fmt.Errorf("signature verification failed: %w", err)
+	}
+
+	// Phase 3 (PQC surface 1): v2 dual-signed licenses additionally
+	// verify the envelope, strict and fail-closed across the whole
+	// signature list. v1 (PQCEnvelope nil) is GRANDFATHERED: it keeps
+	// verifying classically until its own natural expiry — no cutoff
+	// is consulted here (approved G2 ruling; see pqc.go).
+	if keyFormat.PQCEnvelope != nil {
+		if err := m.verifyPQCEnvelope(&keyFormat, time.Now()); err != nil {
+			return nil, err
+		}
 	}
 
 	return &keyFormat.Payload, nil
