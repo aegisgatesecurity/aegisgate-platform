@@ -91,7 +91,7 @@ tls:
   enabled: false
   cert_dir: "/data/certs"        # where certs are stored (also default for AEGISGATE_DATA_DIR/certs)
   auto_generate: true            # auto-generate self-signed cert + CA on first run
-  min_version: "1.2"             # "1.2" or "1.3"
+  min_version: "1.3"             # "1.3" (default — post-quantum hybrid X25519MLKEM768) or "1.2" (legacy clients)
   # cert_file: "/data/certs/server.crt"  # override auto_generate
   # key_file: "/data/certs/server.key"
   mutual_tls:

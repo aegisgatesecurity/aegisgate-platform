@@ -3882,11 +3882,12 @@ func createTLSListener(addr string, tlsCfg *platformconfig.TLSConfig, certResult
 		return nil, fmt.Errorf("failed to load TLS cert/key (%s, %s): %w", certPath, keyPath, err)
 	}
 
-	minVersion := uint16(tls.VersionTLS12)
+	minVersion := uint16(tls.VersionTLS13)
 	switch tlsCfg.MinVersion {
-	case "1.3":
-		minVersion = tls.VersionTLS13
-	case "1.2", "":
+	case "1.2":
+		// PQC Phase B: explicit legacy-client opt-in. Default (unset or
+		// "1.3") is TLS 1.3 so the hybrid X25519MLKEM768 key exchange is
+		// negotiated by default.
 		minVersion = tls.VersionTLS12
 	}
 

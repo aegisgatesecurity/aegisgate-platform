@@ -172,9 +172,10 @@ func quickstartConfig() *platformconfig.Config {
 	cfg.Proxy.LogLevel = "info"
 
 	// TLS: off (auto-gen ready if enabled later)
+	// PQC Phase B: min 1.3 when enabled — hybrid X25519MLKEM768 by default.
 	cfg.TLS.Enabled = false
 	cfg.TLS.AutoGenerate = true
-	cfg.TLS.MinVersion = "1.2"
+	cfg.TLS.MinVersion = "1.3"
 
 	// Dashboard: enabled, default port
 	cfg.Dashboard.Enabled = true
@@ -228,9 +229,10 @@ func smallTeamConfig() *platformconfig.Config {
 	cfg.Proxy.LogLevel = "info"
 
 	// TLS: auto-generated self-signed (good enough for internal/small team)
+	// PQC Phase B: min 1.3 when enabled — hybrid X25519MLKEM768 by default.
 	cfg.TLS.Enabled = false // user can enable with --tls or env var
 	cfg.TLS.AutoGenerate = true
-	cfg.TLS.MinVersion = "1.2"
+	cfg.TLS.MinVersion = "1.3"
 	cfg.TLS.CertDir = "/data/certs"
 
 	// Dashboard: enabled

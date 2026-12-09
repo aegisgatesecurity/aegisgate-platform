@@ -391,7 +391,10 @@ func DefaultConfig() *Config {
 			Enabled:      true,
 			CertDir:      "./certs",
 			AutoGenerate: true,
-			MinVersion:   "1.2",
+			// PQC Phase B: default min TLS 1.3 — the post-quantum hybrid
+			// X25519MLKEM768 key exchange is negotiated by default (Go 1.24+).
+			// "1.2" remains a supported explicit opt-in for legacy clients.
+			MinVersion: "1.3",
 			MutualTLS: MutualTLSConfig{
 				Enabled: false,
 				Mode:    "optional",
