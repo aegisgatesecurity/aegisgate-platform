@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "current": "k-88e5325edd3eba15",
+  "keys": [
+    {
+      "keyId": "k-88e5325edd3eba15",
+      "privateKeyPem": "-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIBonRolbIObS+STM0fd2nXp+JsQKISpsZfj6Egqgeiq/oAoGCCqGSM49\nAwEHoUQDQgAE1gW1nsiq+Jp73m9Eu/f34TTUOL0L8o8EFMP4/TtEM1xXBjMyeIwR\nj3O8CwRwJfCMgSMNf05K+OU6gWM9m480QA==\n-----END EC PRIVATE KEY-----\n",
+      "publicKeySec1": "BNYFtZ7Iqviae95vRLv39+E01Di9C/KPBBTD+P07RDNcVwYzMniMEY9zvAsEcCXwjIEjDX9OSvjlOoFjPZuPNEA=",
+      "createdAt": "2026-12-09T00:00:00Z",
+      "retiredAt": null
+    }
+  ]
+}

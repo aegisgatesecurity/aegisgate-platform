@@ -32,12 +32,12 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/pqcsign"
 )
 
 // EntitlementVersion increments if the attestation format changes.
@@ -83,38 +83,27 @@ type EntitlementAttestation struct {
 	// Signature is the ECDSA P-256 signature (ASN.1, base64) over the
 	// canonicalized JSON of this struct with Signature zeroed.
 	Signature ioc.SignatureEnvelope `json:"signature"`
+
+	// PQCEnvelope is the PQC dual-signature envelope (Phase 6,
+	// surface 6). Same semantics as the evidence surface's
+	// Manifest.PQCEnvelope: when present it carries the dual-
+	// signature list (classical ECDSA-P256 leg + ML-DSA-65 leg) over
+	// the attestation bytes with BOTH Signature and PQCEnvelope
+	// zeroed, and the legacy Signature above covers the
+	// envelope-bearing payload (envelope stripping breaks the
+	// classical leg). Nil = legacy (classical-only) artifact.
+	PQCEnvelope *pqcsign.Envelope `json:"pqcEnvelope,omitempty"`
 }
 
 // Payload returns the JSON bytes the signature covers: the struct with
-// Signature zeroed (mirrors ioc.IOCAttestation.AttestationPayload).
+// Signature zeroed and (when present) the PQCEnvelope included — the
+// legacy signature binds the envelope, so stripping it breaks the
+// classical leg (mirrors ioc.IOCAttestation.AttestationPayload).
 func (e *EntitlementAttestation) Payload() ([]byte, error) {
 	if e == nil {
 		return nil, errors.New("nil attestation")
 	}
-	tmp := struct {
-		Version   int                   `json:"v"`
-		Serial    string                `json:"serial"`
-		TenantID  string                `json:"tenantId"`
-		SeatID    string                `json:"seatId"`
-		Tier      string                `json:"tier"`
-		Features  []string              `json:"features,omitempty"`
-		IssuedAt  time.Time             `json:"issuedAt"`
-		ExpiresAt time.Time             `json:"expiresAt"`
-		PublicKey ioc.PublicKeyEnvelope `json:"publicKey"`
-		Signature ioc.SignatureEnvelope `json:"signature"`
-	}{
-		Version:   e.Version,
-		Serial:    e.Serial,
-		TenantID:  e.TenantID,
-		SeatID:    e.SeatID,
-		Tier:      e.Tier,
-		Features:  e.Features,
-		IssuedAt:  e.IssuedAt,
-		ExpiresAt: e.ExpiresAt,
-		PublicKey: e.PublicKey,
-		Signature: ioc.SignatureEnvelope{},
-	}
-	return json.Marshal(tmp)
+	return e.payloadJSON(e.PQCEnvelope)
 }
 
 // Sign signs the attestation with the given P-256 private key.
