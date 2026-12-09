@@ -3733,7 +3733,10 @@ func main() {
 					}
 					//nolint:gosec // G706: grpcAddrStr is from CLI flag/env var, not user input
 					log.Printf("gRPC server listening on %s (TLS enabled)", grpcAddrStr)
-					if err := grpc.ServeTLS(grpcServer, grpcAddrStr, certPath, keyPath); err != nil {
+					// PQC Phase B: pass the TLS min_version knob through to the
+					// gRPC TLS listener — default 1.3 (hybrid X25519MLKEM768),
+					// "1.2" is the documented legacy-client escape hatch.
+					if err := grpc.ServeTLSWithOptions(grpcServer, grpcAddrStr, certPath, keyPath, cfg.TLS.MinVersion); err != nil {
 						log.Printf("gRPC server error: %v", err)
 					}
 				} else {
