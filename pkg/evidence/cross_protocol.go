@@ -437,7 +437,16 @@ func VerifyCrossProtocolDetailed(cp *CrossProtocolManifest) VerifyCrossProtocolR
 // platform to run framework scans." This helper exists for
 // that workflow. The full cross-protocol flow (with per-
 // framework scans) is BuildCrossProtocol.
-func BuildCrossProtocolCLI(cp *CrossProtocolManifest, signingKey *ecdsa.PrivateKey, keyID, version string) error {
+//
+// P7 (surface-2 tail): pqcKeys wires the Phase 2 dual-sign PQ key
+// plumbing into the CLI path, which previously signed legacy-only.
+// When non-empty, the manifest carries a pqcsign envelope (classical
+// ECDSA leg under keyID + the PQ legs) attached BEFORE the legacy
+// signature is computed — the same anti-downgrade bind as
+// signCrossProtocol. Callers minting a persistent PQ key should also
+// persist/serve its public keyset so the envelope is verifiable
+// (the CLI does this via --keyset-out).
+func BuildCrossProtocolCLI(cp *CrossProtocolManifest, signingKey *ecdsa.PrivateKey, keyID, version string, pqcKeys ...pqcsign.SignKey) error {
 	now := time.Now().UTC()
 	cp.GeneratedAt = now
 	cp.BuilderVersion = version
@@ -448,6 +457,27 @@ func BuildCrossProtocolCLI(cp *CrossProtocolManifest, signingKey *ecdsa.PrivateK
 		}
 	}
 	cp.Signature = Signature{}
+	// P7: dual-sign envelope over the canonical bytes (both the
+	// Signature and PQCEnvelope fields zeroed) when PQ keys are
+	// supplied, mirroring signCrossProtocol.
+	if len(pqcKeys) > 0 {
+		c := *cp
+		c.Signature = Signature{}
+		c.PQCEnvelope = nil
+		payload, err := canonicalJSON(&c)
+		if err != nil {
+			return fmt.Errorf("evidence: canonicalize cross-protocol for PQC envelope: %w", err)
+		}
+		keys, err := SignKeysForBuilder(signingKey, keyID, pqcKeys)
+		if err != nil {
+			return err
+		}
+		env, err := pqcsign.Sign(payload, now, nil, keys...)
+		if err != nil {
+			return fmt.Errorf("evidence: cross-protocol PQC envelope: %w", err)
+		}
+		cp.PQCEnvelope = env
+	}
 	canonical, err := canonicalJSON(cp)
 	if err != nil {
 		return fmt.Errorf("canonicalize: %w", err)

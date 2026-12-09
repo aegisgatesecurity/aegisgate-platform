@@ -33,12 +33,18 @@ import (
 	"time"
 
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/license"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/pqcsign"
 )
 
 // API serves the evidence HTTP endpoints. Implements http.Handler.
 type API struct {
 	builder *Builder
 	store   *Store
+	// keyset is the Phase 2/P7 verifier anchor for the PQC envelope
+	// (both dual-sign legs). Optional: nil keeps the endpoint's legacy
+	// trust for envelope manifests (classical field + window policy)
+	// and classical-only manifests verify as before.
+	keyset *pqcsign.KeySet
 }
 
 // NewAPI creates the evidence HTTP API. Both builder and store
@@ -46,6 +52,14 @@ type API struct {
 // (fail-closed).
 func NewAPI(builder *Builder, store *Store) *API {
 	return &API{builder: builder, store: store}
+}
+
+// NewAPIWithKeySet creates the evidence HTTP API with the PQC
+// verifier keyset (the wiring's evidenceKeySet: legacy ECDSA leg +
+// ML-DSA-65 leg). The /verify endpoint then verifies PQC envelopes
+// strictly against it (P7 switchover).
+func NewAPIWithKeySet(builder *Builder, store *Store, ks *pqcsign.KeySet) *API {
+	return &API{builder: builder, store: store, keyset: ks}
 }
 
 // ServeHTTP implements http.Handler. Dispatches on path suffix
@@ -248,7 +262,12 @@ func (a *API) serveVerify(w http.ResponseWriter, r *http.Request, id string) {
 			}
 		}
 	} else {
-		res = VerifyDetailed(m)
+		// P7 switchover: the endpoint now routes through
+		// VerifyWithPolicy (PQC envelope strict when the keyset is
+		// wired; classical-only artifacts additionally checked against
+		// the G2 issuance-date-keyed cutoff — no existing artifact is
+		// affected today since the cutoff is 2027-06-30).
+		res = VerifyDetailedWithPolicy(m, a.keyset, nil, time.Now())
 	}
 	writeJSON(w, http.StatusOK, res)
 }

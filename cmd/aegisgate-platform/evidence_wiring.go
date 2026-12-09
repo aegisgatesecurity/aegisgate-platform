@@ -163,7 +163,7 @@ func newEvidenceAPIForPlatform(complianceSc *compliance.Scanner, licenseMgr *lic
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("evidence: new builder: %w", err)
 	}
-	api := evidence.NewAPI(builder, store)
+	api := evidence.NewAPIWithKeySet(builder, store, keyset)
 	// Well-known public key handler. The auditor workflow is:
 	// 1. Fetch /.well-known/aegisgate-evidence-pubkey.pem
 	// 2. Decode the PEM to get the platform's evidence-signing public key
