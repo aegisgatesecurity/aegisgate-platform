@@ -20,6 +20,7 @@ class AegisGateDashboard {
         await this.fetchTier();
         await this.fetchGuardrails();
         await this.fetchBridge();
+        this.fetchPQCStats();
         this.renderComplianceFrameworks();
         this.setupComplianceFilters();
         this.fetchMaintenanceStatus();
@@ -142,6 +143,35 @@ class AegisGateDashboard {
         } catch (error) {
             console.error("Error fetching bridge stats:", error);
         }
+    }
+
+    // PQC stats API — Lens PQ-verify ratio (P7 telemetry). Rendered
+    // only when data is available; on fetch failure the previous
+    // value stays on screen (same contract as fetchBridge).
+    async fetchPQCStats() {
+        try {
+            const response = await fetch(`${this.apiBase}/pqc/stats`);
+            if (response.ok) {
+                const data = await response.json();
+                const d = data?.data || data;
+                if (d) this.renderPQCTile(d);
+            }
+        } catch (error) {
+            console.error("Error fetching pqc stats:", error);
+        }
+    }
+
+    renderPQCTile(d) {
+        const total = (d.lens_mldsa_reports ?? 0) + (d.lens_classical_reports ?? 0);
+        if (total === 0) {
+            this.setText("metric-pqc-value", "—");
+            this.setText("metric-pqc-detail", "No Lens reports yet");
+            return;
+        }
+        const pct = Math.round((d.lens_mldsa_ratio ?? 0) * 100);
+        this.setText("metric-pqc-value", pct + "%");
+        this.setText("metric-pqc-detail",
+            `ML-DSA ${d.lens_mldsa_reports} / classical ${d.lens_classical_reports} Lens pulls`);
     }
 
     // ── Display Update Methods ───────────────────────────────────
@@ -632,6 +662,7 @@ class AegisGateDashboard {
             this.fetchAggregatedStats();
             this.fetchHealth();
             this.fetchBridge();
+            this.fetchPQCStats();
             this.fetchMaintenanceStatus();
         }, this.refreshInterval));
     }
