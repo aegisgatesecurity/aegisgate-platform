@@ -18,6 +18,7 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/attestation"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/license"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/logging"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/pqcsign"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/tier"
 )
 
@@ -78,6 +79,22 @@ type Manifest struct {
 	//
 	// Tier 5 prep. See plans/ENVELOPE-DESIGN-v1.1-FROZEN.md §5.
 	Attestation *attestation.Envelope `json:"attestation,omitempty"`
+	// PQCEnvelope is the PQC signature-rotation envelope (Phase 2,
+	// surface 2 of the pqcsign design doc). When present it carries
+	// the dual-signature list (legacy classical leg + ML-DSA-65 leg)
+	// over the same canonical manifest bytes that the legacy
+	// Signature field covers (both fields zeroed during
+	// canonicalization). When present, the policy-aware
+	// verification path (VerifyWithPolicy) treats it as
+	// authoritative and verifies it strictly, fail-closed across the
+	// whole signature list; the legacy Signature field is kept
+	// populated so downlevel verifiers keep verifying during the
+	// transition window.
+	//
+	// When nil (all field artifacts issued before Phase 2), the
+	// legacy Signature field is used, subject to the issuance-date-
+	// keyed classical cutoff (ClassicalIssuanceCutoff).
+	PQCEnvelope *pqcsign.Envelope `json:"pqc_envelope,omitempty"`
 	// Signature is the ECDSA P-256 signature over the canonicalized
 	// manifest bytes. See verify.go for the verification flow.
 	//

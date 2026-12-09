@@ -2062,7 +2062,7 @@ func main() {
 	// existing /api/v1/compliance/* auth context applies.
 	// Pass auditRing as the EventSource so evidence packages get real
 	// audit anchors (source="ring_buffer") instead of "unavailable".
-	evidenceHandler, wellKnownHandler, evErr := newEvidenceAPIForPlatform(complianceScanner, licenseMgr, auditRing, "./var")
+	evidenceHandler, wellKnownHandler, keysetHandler, evErr := newEvidenceAPIForPlatform(complianceScanner, licenseMgr, auditRing, "./var")
 	if evErr != nil {
 		log.Printf("[EVIDENCE] Failed to initialize evidence API: %v", evErr)
 	} else {
@@ -2074,7 +2074,13 @@ func main() {
 		// /.well-known/aegisgate-evidence-pubkey.pem URL. v3.4.0
 		// primitive that closes the verifiable compliance loop.
 		dashMux.Handle("/.well-known/aegisgate-evidence-pubkey.pem", wellKnownHandler)
-		log.Printf("[EVIDENCE] Compliance evidence API enabled at /api/v1/compliance/evidence and /.well-known/aegisgate-evidence-pubkey.pem")
+		// Phase 2 (PQC surface 2): the dual-sign keyset (ECDSA +
+		// ML-DSA-65 legs) is the fail-closed verifier anchor for
+		// PQC envelopes; served at the well-known keyset URL so
+		// auditors fetch the canonical set, not manifest-embedded
+		// keys.
+		dashMux.Handle("/.well-known/aegisgate-evidence-keyset.json", keysetHandler)
+		log.Printf("[EVIDENCE] Compliance evidence API enabled at /api/v1/compliance/evidence, /.well-known/aegisgate-evidence-pubkey.pem and /.well-known/aegisgate-evidence-keyset.json (PQC dual-sign)")
 	}
 
 	// IOC admin API (v3.5.0+ Track 6 Task 5). Mounted on the

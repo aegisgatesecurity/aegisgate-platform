@@ -41,6 +41,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/pqcsign"
 )
 
 // =========================================================================
@@ -88,6 +90,27 @@ type SignedAssessmentReport struct {
 	// (first 16 hex chars) for identification.
 	KeyFingerprint string `json:"key_fingerprint"`
 
+	// PQCEnvelope is the Phase 2 (PQC surface 2) dual-signature
+	// envelope over the report bytes. When present, the legacy
+	// Ed25519 fields above stay populated so downlevel verifiers
+	// keep verifying during the transition window, and the
+	// policy-aware path (VerifyWithPolicy) treats the envelope as
+	// authoritative: strict, fail-closed across the whole
+	// signature list (classical Ed25519 leg + ML-DSA-65 leg, both
+	// keyset-anchored).
+	PQCEnvelope *pqcsign.Envelope `json:"pqc_envelope,omitempty"`
+
+	// MLDSAPublicKeyBase64 is the base64 ML-DSA public key of the
+	// PQ signing leg (raw encoding, as stored in pqcsign keyset
+	// entries). Populated only when the report is dual-signed.
+	// It preserves the existing self-contained trust model of the
+	// signed report (the verifier can anchor the ML-DSA leg from
+	// the envelope itself when no external keyset is supplied).
+	MLDSAPublicKeyBase64 string `json:"mldsa_public_key,omitempty"`
+
+	// MLDSAKeyID is the pqcsign keyId of the PQ signing leg.
+	MLDSAKeyID string `json:"mldsa_key_id,omitempty"`
+
 	// Metadata is additional key-value metadata.
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
@@ -98,6 +121,14 @@ type SignReportConfig struct {
 	// doesn't exist, a new key pair is generated and saved. If empty,
 	// an ephemeral key pair is generated (not persisted).
 	KeyPath string
+
+	// PQCSignKey is the post-quantum signing key (ML-DSA-65 via the
+	// pqcsign ceremony tooling; see LoadOrGenerateMLDSAKey). When
+	// set, the report is dual-signed: the legacy Ed25519 fields are
+	// populated as before AND a PQCEnvelope carries the Ed25519 +
+	// ML-DSA signature list over the report bytes. Phase 2
+	// (surface 2).
+	PQCSignKey *pqcsign.SignKey
 
 	// Metadata is additional metadata to include in the signed report.
 	Metadata map[string]string
@@ -192,6 +223,28 @@ func SignReport(result *AssessmentResult, reportBytes []byte, format ReportForma
 		Metadata:        cfg.Metadata,
 	}
 
+	// Phase 2 (PQC surface 2): dual-sign when a PQ key is
+	// configured. The legacy fields stay populated so downlevel
+	// verifiers keep verifying; the envelope carries the strict
+	// Ed25519 + ML-DSA signature list over the report bytes.
+	if cfg.PQCSignKey != nil {
+		edKey, err := pqcsign.NewSignKey(pqcsign.AlgEd25519, KeyFingerprint(pubKey), privKey)
+		if err != nil {
+			return nil, fmt.Errorf("sign: Ed25519 envelope leg: %w", err)
+		}
+		env, err := pqcsign.Sign(reportBytes, envelope.SignedAt, nil, edKey, *cfg.PQCSignKey)
+		if err != nil {
+			return nil, fmt.Errorf("sign: PQC envelope: %w", err)
+		}
+		envelope.PQCEnvelope = env
+		mldsaPub, err := cfg.PQCSignKey.PublicKeyBytes()
+		if err != nil {
+			return nil, fmt.Errorf("sign: ML-DSA public key: %w", err)
+		}
+		envelope.MLDSAPublicKeyBase64 = base64.StdEncoding.EncodeToString(mldsaPub)
+		envelope.MLDSAKeyID = cfg.PQCSignKey.KeyID
+	}
+
 	return envelope, nil
 }
 
@@ -211,6 +264,163 @@ func SignJSONReport(result *AssessmentResult, cfg SignReportConfig) (*SignedAsse
 		return nil, fmt.Errorf("sign JSON: generate JSON: %w", err)
 	}
 	return SignReport(result, jsonBytes, ReportFormatJSON, cfg)
+}
+
+// =========================================================================
+// PQC dual-sign (Phase 2, surface 2)
+// =========================================================================
+
+// classicalIssuanceCutoffISO is the assessment-report classical
+// issuance cutoff (G2, issuance-date-keyed). Same rationale and
+// date as the evidence surface (see pkg/evidence/pqc.go): Phase 2
+// ships verify-first in December 2026, new issuance dual-signs
+// immediately, and the cutoff — anchored to the switchover plus
+// two quarterly releases (the design doc's "sunset classical
+// acceptance ~2 releases later") — is the last date a classical-
+// only artifact may have been ISSUED and still verify. 2027-06-30
+// matches the design doc's MCP sunset precedent so one customer-
+// visible migration date covers the internal surfaces.
+const classicalIssuanceCutoffISO = "2027-06-30T23:59:59Z"
+
+// ClassicalIssuanceCutoff returns the assessment-surface classical
+// issuance cutoff.
+func ClassicalIssuanceCutoff() time.Time {
+	t, err := time.Parse(time.RFC3339, classicalIssuanceCutoffISO)
+	if err != nil {
+		return time.Time{} // fail-closed zero value
+	}
+	return t
+}
+
+// DefaultSunsetPolicy returns the assessment-surface sunset policy
+// anchored to ClassicalIssuanceCutoff.
+func DefaultSunsetPolicy() *pqcsign.SunsetPolicy {
+	return &pqcsign.SunsetPolicy{ClassicalCutoff: ClassicalIssuanceCutoff()}
+}
+
+// LoadOrGenerateMLDSAKey loads the persisted ML-DSA signing key
+// from disk, or performs an automated first-boot ceremony (pqcsign
+// GenerateSignKey) and persists the 32-byte ceremony seed when the
+// file does not exist. This extends the existing Ed25519 key flow
+// (LoadOrGenerateKey): same directory, same hex-file/0600 pattern,
+// same "derive a stable keyId from the key material" rule — no new
+// key store.
+//
+// Persistence format: hex-encoded 32-byte ML-DSA seed (the
+// crypto/mldsa seed-reconstruction input), which is the private key
+// in minimal recoverable form. Malformed or wrong-length existing
+// files are an error — never silently overwritten.
+func LoadOrGenerateMLDSAKey(seedPath string) (pqcsign.SignKey, error) {
+	if seedPath == "" {
+		// Ephemeral ceremony, not persisted (mirrors KeyPath == "").
+		return pqcsign.GenerateSignKey(pqcsign.AlgMLDSA65, "")
+	}
+	if data, err := os.ReadFile(seedPath); err == nil { // #nosec G304 -- config-supplied path, not user input
+		seed, err := pqcsign.CeremonySeedFromHex(string(data))
+		if err != nil {
+			return pqcsign.SignKey{}, fmt.Errorf("malformed ML-DSA seed file %s: %w", seedPath, err)
+		}
+		return pqcsign.NewSeededSignKey(pqcsign.AlgMLDSA65, seed, "")
+	}
+	seed, err := pqcsign.NewCeremonySeed()
+	if err != nil {
+		return pqcsign.SignKey{}, fmt.Errorf("generate ML-DSA ceremony seed: %w", err)
+	}
+	if dir := filepath.Dir(seedPath); dir != "" {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return pqcsign.SignKey{}, fmt.Errorf("create ML-DSA key directory: %w", err)
+		}
+	}
+	if err := os.WriteFile(seedPath, []byte(seed.Hex), 0o600); err != nil {
+		return pqcsign.SignKey{}, fmt.Errorf("save ML-DSA seed: %w", err)
+	}
+	return pqcsign.NewSeededSignKey(pqcsign.AlgMLDSA65, seed, "")
+}
+
+// VerifyWithPolicy is the Phase 2 window verifier for signed
+// assessment reports. It accepts BOTH field formats during the
+// transition window:
+//
+//   - PQCEnvelope present: the envelope is authoritative and is
+//     verified via pqcsign.Verify — strict, fail-closed across the
+//     whole signature list. ks anchors the legs; when ks is nil
+//     the ML-DSA leg is anchored from MLDSAPublicKeyBase64 and the
+//     Ed25519 leg from PublicKeyBase64, preserving the existing
+//     self-contained trust model of this envelope (hardening the
+//     anchor to an embedded keyset is tracked with the Lens §4.1
+//     anchor work and out of scope here).
+//   - PQCEnvelope nil (legacy field artifact): the legacy Ed25519
+//     signature is verified exactly as Verify does, then the G2
+//     issuance-date-keyed cutoff is applied to SignedAt (zero
+//     SignedAt is rejected, fail-closed).
+//
+// pol == nil falls back to DefaultSunsetPolicy; now is injected
+// for testability.
+func (s *SignedAssessmentReport) VerifyWithPolicy(ks *pqcsign.KeySet, pol *pqcsign.SunsetPolicy, now time.Time) (*pqcsign.VerifyResult, error) {
+	if s == nil {
+		return nil, errors.New("verify: nil envelope")
+	}
+	if pol == nil {
+		pol = DefaultSunsetPolicy()
+	}
+	if s.PQCEnvelope != nil {
+		reportBytes, err := s.ReportBytes()
+		if err != nil {
+			return nil, fmt.Errorf("verify: decode report: %w", err)
+		}
+		if ks == nil {
+			ks, err = s.embeddedKeySet()
+			if err != nil {
+				return nil, err
+			}
+		}
+		return pqcsign.Verify(s.PQCEnvelope, reportBytes, ks, pol, now)
+	}
+	if err := s.Verify(); err != nil {
+		return nil, err
+	}
+	if s.SignedAt.IsZero() {
+		return nil, errors.New("verify: legacy report has no issuance date (SignedAt zero); cannot evaluate classical cutoff")
+	}
+	if !pol.ClassicalAcceptable(s.SignedAt) {
+		return nil, fmt.Errorf("verify: classical-only report issued %s after classical cutoff %s (PQC signature required)",
+			s.SignedAt.UTC().Format(time.RFC3339), pol.ClassicalCutoff.UTC().Format(time.RFC3339))
+	}
+	return &pqcsign.VerifyResult{ClassicalVerified: true}, nil
+}
+
+// embeddedKeySet anchors the dual-sign legs from the envelope's
+// embedded public keys (self-contained verification).
+func (s *SignedAssessmentReport) embeddedKeySet() (*pqcsign.KeySet, error) {
+	mldsaPub, err := base64.StdEncoding.DecodeString(s.MLDSAPublicKeyBase64)
+	if err != nil {
+		return nil, fmt.Errorf("verify: decode ML-DSA public key: %w", err)
+	}
+	if len(mldsaPub) == 0 {
+		return nil, errors.New("verify: dual-signed report has no embedded ML-DSA public key")
+	}
+	edPub, err := base64.StdEncoding.DecodeString(s.PublicKeyBase64)
+	if err != nil {
+		return nil, fmt.Errorf("verify: decode Ed25519 public key: %w", err)
+	}
+	ks := pqcsign.NewKeySet()
+	if err := ks.AddKey(pqcsign.PublicKeyEntry{
+		KeyID:     s.MLDSAKeyID,
+		Alg:       pqcsign.AlgMLDSA65,
+		Key:       mldsaPub,
+		CreatedAt: s.SignedAt.UTC(),
+	}); err != nil {
+		return nil, err
+	}
+	if err := ks.AddKey(pqcsign.PublicKeyEntry{
+		KeyID:     s.KeyFingerprint,
+		Alg:       pqcsign.AlgEd25519,
+		Key:       edPub,
+		CreatedAt: s.SignedAt.UTC(),
+	}); err != nil {
+		return nil, err
+	}
+	return ks, nil
 }
 
 // =========================================================================
