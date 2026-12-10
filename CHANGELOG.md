@@ -1,3 +1,84 @@
+## [6.2.0] - 2026-12-10 — Post-Quantum Complete + The Cairn-Lineage Adjudicated Bundle
+
+This release closes the post-quantum program begun after v6.1.1 and ships the
+founder-adjudicated ARTEX/Cairn-lineage IOC bundle as first-class platform data.
+
+### Post-Quantum Complete (since v6.1.1)
+
+- **Transport: hybrid X25519MLKEM768 everywhere.** TLS 1.3 is the default
+  minimum across config, profiles, and the TLS listener (f48961fa); gRPC
+  ServeTLS defaults to min TLS 1.3 with a `min_version` knob and no silent
+  downgrades (b3892ff2). Guard tests pin the hybrid group so a dependency or
+  config regression cannot silently drop it.
+- **`pkg/pqcsign` envelope library** (f4ab68bc): shared ML-DSA-65
+  dual-sign/verify envelope with key-ceremony tooling. Every signing surface
+  rotates through it behind verify-first field-compatibility windows.
+- **ML-DSA-65 dual-signing on all six signing surfaces:**
+  1. Evidence/attestation (ea6942fc) — verify-first field-compat window.
+  2. Licenses (f55cabc3) — v1 grandfathered sunset + licensegen seeded ceremony.
+  3. Rampart CA (6660a02, rampart repo).
+  4. MCP auth (00652f5, mcp repo).
+  5. Lens entitlement (e9160770 platform-side; 4f6e856 lens-side) — served
+     anchor keyset + cross-language fixtures.
+  6. CLI PQ plumbing completes the surface set (371fb8d6, P7 hardening tail).
+- **P7 hardening/telemetry**: switchover verifiers, licensegen B3, assessment
+  anchor window (371fb8d6); Lens PQ-verify-ratio counters, `/api/v1/pqc/stats`
+  and dashboard tile (b2effc98); forge-direct smoke-pqcsign-sunset (caaa6be7);
+  follow-up hardening batch 963693b..8e5766d; tooling pins and lint
+  justifications (f22dbdd1 golangci-lint v2.16.0, 7a501352 G304).
+- Live-verification receipts for the dual-sign surfaces are cited in the
+  org release notes; per-surface verify paths are regression-tested in-tree.
+
+### The Cairn-Lineage Adjudicated Bundle (ARTEX/CAIRN IOCs) — 08399a0e
+
+- **341 founder-adjudicated IOCs** shipped as platform data
+  (`pkg/ioc/data/adjudicated-approved-2026-12-10.jsonl` plus signed bundle
+  `pkg/ioc/data/artex-adjudicated-2026-12-10.json`, bundleId
+  `cdeb25a1-293a-4a94-ba90-a343a8f17459`, instance
+  `aegisgate-adjudicated-20261210-001`, publisher key `k-7806d18a4c9bb0a2`,
+  approved-set digest
+  `696cbb5b09bba17d536e35a4d7e86d57817a3a8b36696671831ae97238fbc5b9`).
+- Founder verdict 2026-12-10 executed as delivered: 341 approved candidates
+  (ARTEX 331 of 351; IC3 24 time-boxed IPs + xcai.pro; Cairn 7; threat
+  reports 3), 15 rejected (AWS/Azure SDK user agents; AI-provider and
+  public-service domains), 9 deferred to review tier.
+- Composition: 204 infrastructure_ip, 48 string, 21 user_agent,
+  16 infrastructure_domain, 10 file_name, 8 sha256, 7 url, 5 protocol_key,
+  5 uri_string, 4 docker_image, 4 favicon_mmh3, 2 port, 2 file_path,
+  2 http_header, 2 env_var, 1 account_name.
+- Severity: 105 high, 210 medium, 26 low.
+- **90-day time-box:** all 204 infrastructure_ip entries carry
+  `expiresAt 2027-03-10` — re-adjudicate or expire; enforced by
+  `adjudicated_bundle_verify_test.go` (publisher-pin trust anchor,
+  per-attestation verify, time-box/correlation policy, reject/defer
+  enforcement, deterministic approved-set digest).
+- `graphics-hook-filter64.dll` / `graphics-hook_config.bin` approved
+  CORRELATION-tier (legitimate OBS DLLs abused as LOLBIN — high severity only
+  with corroborating signal, never standalone).
+- `IOCAttestation.Context/ExpiresAt` + `Bundle.Context` format extension is
+  backward-compatible: pre-existing bundles byte-identical, old signatures
+  still valid (regression-tested; artex-iocs.json untouched).
+- `cmd/aegisgate-ioc-adjudicated`: signed-bundle generator consuming the
+  scanner-pipeline approved JSONL, fingerprint scheme
+  `hex(sha256(iocType+NUL+value))` re-derived and enforced fail-closed.
+
+### Org release narrative (sibling repos, this wave)
+
+- Rampart: ML-DSA-65 CA dual-sign (6660a02) and hygiene fixes (a251345,
+  e1a1ef9, 05680fb). MCP: auth ML-DSA-65 dual-sign (00652f5). See the
+  respective repos' changelogs for their own gates and receipts.
+
+### Validation
+
+- Full 5x5 gate on the release commit: 5/5 runs green, main + upstream
+  modules, zero FAIL (gate log archived at
+  `.workingdirectory/gate-5x5-v620.log` in the release run).
+
+## [6.1.0] - 2026-12-07 — Distroless Runtime
+
+### Runtime base image: debian:bookworm-slim → gcr.io/distroless/static-debian12:nonroot
+
+- **Eliminates the system-library CVE class at the root.** The shipped
 ## [6.1.0] - 2026-12-07 — Distroless Runtime
 
 ### Runtime base image: debian:bookworm-slim → gcr.io/distroless/static-debian12:nonroot
