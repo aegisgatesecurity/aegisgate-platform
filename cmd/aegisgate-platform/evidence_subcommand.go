@@ -181,7 +181,7 @@ func runEvidenceVerify(args []string) {
 		}
 	}
 	if ksPath != "" {
-		data, kerr := os.ReadFile(ksPath)
+		data, kerr := os.ReadFile(ksPath) // #nosec G304 -- operator-supplied CLI --keyset path; reading the file is the feature, and the keyset parser fails closed on malformed content
 		if kerr != nil {
 			log.Fatalf("read keyset %s: %v", ksPath, kerr)
 		}
