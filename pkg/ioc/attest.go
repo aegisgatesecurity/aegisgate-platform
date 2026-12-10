@@ -157,6 +157,21 @@ type IOCAttestation struct {
 	// Value carries the indicator value for infrastructure IOCs
 	// (IP / domain; empty for detection fingerprints).
 	Value string `json:"value,omitempty"`
+
+	// Context is the adjudication context for this IOC: founder verdict
+	// notes, time-box policy, or correlation-tier caveats. Optional —
+	// empty for detection-fingerprint attestations. Added with the
+	// 2026-12-10 founder-adjudicated ARTEX/CAIRN bundle (format
+	// extension; omitted-when-empty so pre-existing bundles are
+	// byte-identical and their signatures remain valid).
+	Context string `json:"context,omitempty"`
+
+	// ExpiresAt is the RFC3339 UTC expiry for time-boxed IOCs. The
+	// 2026-12-10 founder adjudication applies a 90-day time-box to
+	// infrastructure IPs (expiry 2027-03-10): transient indicators are
+	// re-adjudicated or expired rather than carried forever. Empty =
+	// no expiry (evergreen).
+	ExpiresAt string `json:"expiresAt,omitempty"`
 }
 
 // AttestationPayload returns the JSON bytes that the signature
@@ -175,6 +190,8 @@ func (a *IOCAttestation) AttestationPayload() ([]byte, error) {
 		LastSeen    time.Time         `json:"lastSeen"`
 		Count       int               `json:"count"`
 		PublicKey   PublicKeyEnvelope `json:"publicKey"`
+		Context     string            `json:"context,omitempty"`
+		ExpiresAt   string            `json:"expiresAt,omitempty"`
 		Signature   SignatureEnvelope `json:"signature"`
 	}{
 		Fingerprint: a.Fingerprint,
@@ -185,6 +202,8 @@ func (a *IOCAttestation) AttestationPayload() ([]byte, error) {
 		LastSeen:    a.LastSeen,
 		Count:       a.Count,
 		PublicKey:   a.PublicKey,
+		Context:     a.Context,
+		ExpiresAt:   a.ExpiresAt,
 		// Signature is intentionally left zeroed.
 		Signature: SignatureEnvelope{},
 	}
