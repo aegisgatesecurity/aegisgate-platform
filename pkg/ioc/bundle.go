@@ -81,6 +81,13 @@ type Bundle struct {
 	// Any third party can verify the bundle using only this field.
 	PublicKey PublicKeyEnvelope `json:"publicKey"`
 
+	// Context documents the bundle's adjudication provenance and
+	// policy: founder verdict date, time-box policy, correlation-tier
+	// caveats, and candidate sources. Optional — omitted-when-empty so
+	// pre-existing bundles are byte-identical and their signatures
+	// remain valid (added with the 2026-12-10 adjudicated bundle).
+	Context string `json:"context,omitempty"`
+
 	// Signature is the ECDSA P-256 signature over the canonicalized
 	// JSON of the bundle MINUS this field.
 	Signature SignatureEnvelope `json:"signature"`
@@ -121,6 +128,7 @@ func (b *Bundle) bundlePayload() ([]byte, error) {
 		Count        int               `json:"count"`
 		Attestations []IOCAttestation  `json:"attestations"`
 		PublicKey    PublicKeyEnvelope `json:"publicKey"`
+		Context      string            `json:"context,omitempty"`
 		Signature    SignatureEnvelope `json:"signature"`
 	}{
 		BundleID:     b.BundleID,
@@ -129,6 +137,7 @@ func (b *Bundle) bundlePayload() ([]byte, error) {
 		Count:        b.Count,
 		Attestations: b.Attestations,
 		PublicKey:    b.PublicKey,
+		Context:      b.Context,
 		// Signature intentionally left zeroed.
 		Signature: SignatureEnvelope{},
 	}
