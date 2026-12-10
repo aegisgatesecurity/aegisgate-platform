@@ -85,7 +85,7 @@ func run(input, out, keyringFile string) error {
 	if err != nil {
 		return fmt.Errorf("keyring: %w", err)
 	}
-	f, err := os.Open(input)
+	f, err := os.Open(input) // #nosec G304 -- operator-supplied CLI input path; opening the candidate CSV is the feature, and the bundle parser fails closed on malformed content
 	if err != nil {
 		return fmt.Errorf("input: %w", err)
 	}
