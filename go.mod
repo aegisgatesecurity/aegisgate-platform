@@ -1,6 +1,6 @@
 module github.com/aegisgatesecurity/aegisgate-platform
 
-go 1.27.4
+go 1.27.5
 
 replace (
 	// Vendored upstream modules — self-contained, no external repo needed
