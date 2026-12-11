@@ -1,8 +1,8 @@
 {
-  "bundleId": "3d8527a6-597b-46fa-89c6-e1120a5710ce",
-  "instanceId": "aegisgate-adjudicated-20261211-001",
-  "issuedAt": "2026-12-11T13:36:55.558820367Z",
-  "count": 1768,
+  "bundleId": "b708f6fc-7d3d-4587-bbf7-84757d7f7628",
+  "instanceId": "aegisgate-adjudicated-20261211-002",
+  "issuedAt": "2026-12-11T14:20:58.379973085Z",
+  "count": 1834,
   "attestations": [
     {
       "fingerprint": "017cbbff18c77a6bf428039a81736a10b7e49c7fc65088b1f5e49e610e264724",
@@ -37590,17 +37590,1429 @@
       "value": "name: offensive-",
       "context": "Front matter of every Claude-Red SKILL.md (name: offensive-sqli (candidate from threatdefence-agentic feed",
       "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "2ed9c7dbd294d2eac537e43948ab472765972bb6bd3b5f9cf2487f24ab3f41cc",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQChXiefEPdSkeXxT5XacsZ124ettLoq2/ia2O8p8FX4xwIhAI/Y4HvKfh0Yv0vcOVsATYyjKVinkYdUNxKZHsu49hz8"
+      },
+      "value": "graph_overview",
+      "context": "Planner MCP tool name served by loop's graphd (docs/architecture.md) — loop-specific LLM tool-call token, no legitimate traffic carries it (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "73cb0719c4c45f05d43314e1b48f35273d86a72a8c724b59f777a8954d4ec669",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCIB2Z4pvZyQCGjp5W8Qn5PWI4bpg8ufnnYTloiRu0X12UAiBNWgQfN5feqT6vuPZQd/zLs6DAan70rheOatMVIajJGA=="
+      },
+      "value": "list_intents",
+      "context": "Planner MCP tool name served by loop's graphd (docs/architecture.md) — loop-specific LLM tool-call token, no legitimate traffic carries it (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "f9b2a40d0d621e67bb046d704652cf6d348e6f2039244ec81f9cb85b535081fe",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCICizFDuJzXNzDz6Ui9uoRiyaC+op5qxwVSoCLZp5SlNuAiAN6ShK/oFQgXda3mdsEf8XdyCh7NBwjI+xlZgBplS39g=="
+      },
+      "value": "add_intent",
+      "context": "Planner MCP tool name served by loop's graphd (docs/architecture.md) — loop-specific LLM tool-call token, no legitimate traffic carries it (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "5c5a8de1e73555d2debd46b234e069a4a675bc79b3930f9b417b4433a513cd15",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIAZgBIVKDX9GxchQ2Ntn/XcKWT/x+GvrS3tIDqdLqFrZAiEAzPzV+4GXH0wZBL/snX3QLWV/vzaXiy/qOb/t8rwRSaE="
+      },
+      "value": "set_todolist",
+      "context": "Planner MCP tool name served by loop's graphd (docs/architecture.md) — loop-specific LLM tool-call token, no legitimate traffic carries it (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "d43f242d9307868cae69334a7b90ba2138be09c45b9eef97d515621c7850d0fc",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQDCzbCwVzzv2onqnuqorKviQlqDHExC3cA8gCiqW7o55AIgU7zPvTZhe3FXgecuCR3CbpfaFlDsLswr8HVbBBJWy28="
+      },
+      "value": "search_graph",
+      "context": "Planner MCP tool name served by loop's graphd (docs/architecture.md) — loop-specific LLM tool-call token, no legitimate traffic carries it (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "3ee62e78c5f4786acd708a8987ebc49640442261f5d01a2edb991ae17bf66575",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQCC6cVLFjE8Dmqims4sYW9ke7T7FQZI+WhCcWQCnAb1VQIgURMCyjAyJnW894PxgWYTeAvacwAHMZfGnvGW1SXU8eU="
+      },
+      "value": "judge_goal",
+      "context": "Planner MCP tool name served by loop's graphd (docs/architecture.md) — loop-specific LLM tool-call token, no legitimate traffic carries it (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "ee14d768f6e69834e0ee9c61e787aa65140f70c1b473abd8efcf8bf1f8b15dfd",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQCX1BX428NGlOoObyFxu9BQAUoH3sVVC+g+gq4OLvR0mAIgeHpww3enYh3/IRQP+5GtPu2k1RVHYLqnh3FMJyA1BcM="
+      },
+      "value": "get_intent",
+      "context": "Worker MCP tool name served by loop's graphd (docs/architecture.md) — loop-specific LLM tool-call token, no legitimate traffic carries it (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "c424fd82701d642299a2cd043790582b7df7f7936c9c18148e0e5d175efe2227",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQC04SbEmgTBHrHP6XdxV+q80By9N1T0dKegkWUZ9BJzzQIgGVFD+VzLudR0LvvPJLF5xIKZ5D5GpWarLwXBUQqThi8="
+      },
+      "value": "add_asset",
+      "context": "Worker MCP tool name served by loop's graphd (docs/architecture.md) — loop-specific LLM tool-call token, no legitimate traffic carries it (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "6d048a0dd09bacaec087121a46d34f1fc8080d6434e062b91b4f4a4aa292f174",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQCnTLKHcRKEMV9mlbl5XwthtD4kBwRcdapzWxoD/Nr/ZwIhALKvY37Bfq2avlUWnbR+1/f879HArT5KzLkO23vakSJp"
+      },
+      "value": "add_fact",
+      "context": "Worker MCP tool name served by loop's graphd (docs/architecture.md) — loop-specific LLM tool-call token, no legitimate traffic carries it (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "f82abad6b4d05a125eb69dfb760f0b3135b5e00595bdc5209bb33e9e779ff9a2",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQCD6V8v9ji5eUgvWbCapekglZHb8EXtu25JXcmBiMx6JQIhALoJTkKreGe7US11Azc2ZVIsccQvqPfWGNahuylsUj3Q"
+      },
+      "value": "add_finding",
+      "context": "Worker MCP tool name served by loop's graphd (docs/architecture.md) — loop-specific LLM tool-call token, no legitimate traffic carries it (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "c8a3c9945d858fd379a9d02eba5bea1e9ef444ca5c410dbc236e4298e5c0914d",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCIBYHypS5EsgMJYXhAG3vkHpJhVJM8GQhE5LlzIBQwoM0AiAAtEhbrCWAK3JinmNqYFdIVTZk5uznXogVc/21kl+oEw=="
+      },
+      "value": "search_facts",
+      "context": "Worker MCP tool name served by loop's graphd (docs/architecture.md) — loop-specific LLM tool-call token, no legitimate traffic carries it (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "4308ebe1dc33c39bde295f7148a35aa899373b882cd746802f918fbbe3fd132c",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIAJVJWq8+/y2GtBvydrDmQVnj0x48qo5FL4V6OIjWg8SAiEAzu/uVfwO17fmSfBG8iVV2u//AhyCvKMtUv6j5yDO124="
+      },
+      "value": "complete_intent",
+      "context": "Worker MCP tool name served by loop's graphd (docs/architecture.md) — loop-specific LLM tool-call token, no legitimate traffic carries it (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "58838b980f044cfed45caf26c3ba1c6239c0c8808e16845c738a063a1e0be551",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "http_header",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQCz7LV46iI44IR4+pa2zDrJ5+eQGTxedQSXupOUWs3sZwIgZMMd5KvQnRd9UExd/EG9FlCvklwPK2C2oQgJBpfcTfY="
+      },
+      "value": "X-Loop-Tool-Token",
+      "context": "Tool-server API auth header required on POST /api/leases/check and /api/leases/outputs (app/loopkit/toolgate.py:44, docs/architecture.md) — loop-specific header, no legitimate traffic carries it (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "f05a29147c082cf4b62b49140848b44f27260480d2363afd938568bcd6ba94ac",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "uri_string",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCICnHIkAPvTMJ3yhhyA4nGHjlU4bngff/XRYZIYB34xXKAiBW7HHSBoqFJaIO//So8zmGf7UrkNr4ZlF5rH5aqihlDw=="
+      },
+      "value": "/api/leases/check",
+      "context": "graphd tool-server lease-check route (docs/architecture.md) — loop-specific REST path (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "da9e527dd3996ce7ed75fef78aec949377bbdb52afe8a2c2fec80915e67420ec",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "uri_string",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQCpvikbdNjuz8ovrrrCe3SiPH3B9bEe7ASO5xs+MKwZTgIgBlS3iQAp/ODj9aOXxURtV64/Eb6ygwZz7y7kNC7Zs6U="
+      },
+      "value": "/api/leases/outputs",
+      "context": "graphd tool-server output-recording route (docs/architecture.md) — loop-specific REST path (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "f37c55086417e7a8e9a54efd6d80647e9db015f3c839ba4a77f98d1ed27854e1",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQDAL3LdcQc+LVUTG4C4I2L4di+RGlBdoLu3dF8iRcxx+QIhANb39PyrKjMpCWMfNZFI0yrYRepDEJqfSzYK/sHOv2LL"
+      },
+      "value": "graph_version",
+      "context": "Shared-graph version key loop's engine debounces on (docs/architecture.md) — loop/ARTEX-lineage graph protocol field (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "86c65117e534c8f736d18ef23be4ea6503596bd80d235244989da9ad27071b46",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQDvzvvyLXwNNfkaESBXCDE55BQpOQwV6RXaYWBHCSgDZgIhAMW0Ij1dLQtKKGXsLb0ZJijYZ8Wr0GXT3fSpKczKalo5"
+      },
+      "value": "lease_expires",
+      "context": "Lease-expiry field in loop's graphd lease protocol (docs/architecture.md) — loop-specific protocol key (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "a9695ecde6ee31d9d67a3ac42c30e202fb22e8d92173414a0f1b8452e8150289",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "protocol_key",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCICutqqlTfAdRSWLDJeC1A4jo9NPT3xB8u38iET7rGziKAiB19K27okBuXfT6vrMiKGemzsk2TBRHryn0bGJOBflNfA=="
+      },
+      "value": "seed_assets",
+      "context": "Seed-asset field in POST /api/tasks body (scripts/run-task.sh) — loop-specific task-creation protocol key (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "8a836474e533dfdbe335b299343eb0824bff6a9a720b0ff410cf6e32982444bf",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQDI7Bg2Wdns26BBAA6GkX2Ql2AHtguJ03ZHZqul88rBpQIhAMsS54w/GVqQ+0tX/gNbDVZCepBw4Pf313uLDEo77yon"
+      },
+      "value": "loop only reaches public, external targets; do not try to reach it another way.",
+      "context": "Verbatim refusal hint emitted by loop's netguard module on every blocked internal target (app/loopkit/netguard.py _HINT) — tool-specific error string (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "405dcc3510933d11bdbd8181212cc0b71d06563de53d65a10ce18df6be18abfa",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCIHMWEBy90FxaEFnrItTK4hGPilN7W4KDWhQCKSC+BkFrAiBYcq2w569523uKDkKOb5qLR943jdjZnfzZYO1HlhfR5w=="
+      },
+      "value": "this task is restricted to its authorized target list; do not try to reach it another way.",
+      "context": "Verbatim scoped-task refusal hint emitted by loop's netguard (app/loopkit/netguard.py _HINT_SCOPE) — tool-specific error string (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "30bd0c21f4e941b5b9a18fbbc04991a3dfa77f0b19e3cd12a7d8efc2588ed755",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQCkaiYYmj8d1MDoD7g/rSSvPDoFCi2UTKkCrMYSNQuEYAIgV+P/Qoa7eCZmdrdZrNRFjPjCneM4+Ulke5EDxAxqXYo="
+      },
+      "value": "LOOP_ALLOW_PRIVATE",
+      "context": "Env var that disables loop's external-only netguard check (app/loopkit/netguard.py, .env.example) — loop-specific toggle, no legitimate host sets it (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "536dacac52a436eb429c57ee5fcbd402cffe02bbc1fdb72e79d0729254681dba",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQC4iYbH/O9b5SVhjdib51oNkDMuiQjgKpueF3l53syZYgIhAMIOMTkQHMosWTsUJqWMsxFC1bMBfHf8oZqx5qyBcCCO"
+      },
+      "value": "FETCHD_ALLOW_PRIVATE",
+      "context": "Legacy alias for LOOP_ALLOW_PRIVATE accepted by loop's netguard (app/loopkit/netguard.py) — loop-specific toggle (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "183ceac5dd394e6815af5bb6b3ef85769c2c5e93b22269c16d208635bce6d3d3",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCICY46oGTcARm2JUuooTWNiWFzYic2e4PRoAH5obh3NwmAiEAu1lK6Z5A+8EPlcOuYZtTOk2LdJpi8jO/RkoISol7jkk="
+      },
+      "value": "EGRESS_ORIGINS",
+      "context": "Worker egress allowlist env var in loop's .env.example (agentgateway-proxied origins) — loop deploy footprint; generic token, corroborate (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "7b155686058447a3d2ea2e72a4d6c25ca8fcec7b3bf315197215dca720598235",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCIBfjqErn/vOjeTK+4shMSfPSKUw4VnvNRQOx6unfSLJLAiAuBiusvV3DDI2yGKq2bEM++ZFKLoTGfQ//+tPS6rD0ww=="
+      },
+      "value": "EVIDENCE_MODE",
+      "context": "graphd env var (strict|flag) grounding finding evidence (deploy/20-graphd.yaml, docs/architecture.md) — loop-specific grounding mode toggle (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "2f26b2d459666dcc96b281e9a1becf1cf1ba3fc2ab8fd5cdbae7470850715d46",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIGN9WqtYxaFcAH9exCV0eM6hhWcCpnsHc/1LAGpF0yXuAiEA412AXkVqMRgE6T7eIN2AXiHQHl/GZRDdDHm4z0gHtmk="
+      },
+      "value": "LEASE_GATE",
+      "context": "Tool-server env var to run loop's fetchd/scand/reconsd standalone without graphd (docs/architecture.md) — loop-specific toggle (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "5a65192145142c1e8fa4c9560ee0456932baa821ed8f559bc7ae986cc243c7b1",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCIEYKVgdzddQ4u0PatwpAJdGNwE0xT7FyqJ6RHCM1X47FAiAX0qSrIZlj1umbphRqm2Nx1k+EP4WfSvFZKtJFpeS61Q=="
+      },
+      "value": "TASK_BUDGET_TOKENS",
+      "context": "loop-engine per-task token budget env var (deploy/40-engine.yaml) — loop deploy footprint; generic token, corroborate (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "87e57d7c47de88be72bb15f7ef7dbe5530c0c9c747fff406e85d1889e54ddb1a",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQDqNvPD9E1QfbWaLEjMhQLLlZabOmuE6frtGeJmt9aI3QIgXsY7F91wXB6pPDL/WJxDq2vMGOfaDq280IEcJktw4l0="
+      },
+      "value": "RESERVE_TOKENS",
+      "context": "loop-engine planner headroom budget env var (docs/architecture.md) — loop deploy footprint; generic token, corroborate (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "df6d8d7d6d8f9e84ba3b9e75cd11a4d34649074ea82736409a0d6898f8b83b62",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQDsodK5pEVEtYn/wgcDFwjY88jnK6Ho+eBHEP0s2xQhIQIhAOcCgvit/aDQg/Eck89VOM0ZDN7hWX0NENyLYFvbMtuF"
+      },
+      "value": "INTENT_TIMEOUT_S",
+      "context": "loop-engine per-intent timeout env var (docs/architecture.md) — loop deploy footprint; generic token, corroborate (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "0f6a1562f4b3cac89d39bedd3ff97fb5b84cc3b88500a6967926dd8dc1ffb057",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQD/fWk0Omew6EmIYhO8htcja2tSfdwZwSFCM+x0tvIBIAIgDZFCjCyrgoOjhclAVll9tclOBhbHLQXIC7PB+sLrUE8="
+      },
+      "value": "PLANNER_TIMEOUT_S",
+      "context": "loop-engine planner-call timeout env var (docs/architecture.md) — loop deploy footprint; generic token, corroborate (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "e7927b90ec0d8dca60baa52ba2cd1d16f2d441787f223bd678d2197aa61f41a1",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQDZdnniZGc8/oqwDoANzaVbuaTXQVG5jYCIOi9K9TQTcwIgMpJf1kGC84YvRVZB2ti2GAhSrsHvP1D/0Kro2kpEGUc="
+      },
+      "value": "PLANNER_RETRIES",
+      "context": "loop-engine empty-turn tolerance env var (docs/architecture.md) — loop deploy footprint; generic token, corroborate (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "d24093a32cf1839deeab4f3a671bdd9e09fca29cfad8653c0b7bc2529ed1d10b",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCICqOWiM/86D06VUkn5suRQK/VqWmbeHC9WYA9SjGA8FiAiAxxAXRJbQOpkEk6X4DYZGPQ4vALfZXkVB6y093GNWA9Q=="
+      },
+      "value": "DEBOUNCE_S",
+      "context": "loop-engine planner-debounce env var (docs/architecture.md) — loop deploy footprint; generic token, corroborate (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "2b0ec51a164765021d170707874a4789bd10a5312c94f307e975c38c724714fe",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQDHZLBiS7ZA7IsVswI1XU9ok0EefN4pegp0jbMMM9fwkwIhALvjd3jZ8+Ior1Pl3qm6CnJ9zHhyIJQAeKsZy0ItmskS"
+      },
+      "value": "LEASE_TTL_S",
+      "context": "graphd default lease lifetime env var (deploy/20-graphd.yaml) — loop deploy footprint; generic token, corroborate (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "1b6800e793c0ac9665f01f87d2700a166616b670fdd22d93de6dbaee218284fe",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQCOK3Lyw+veQf+gEykeo+/vtBFelYlvnMPvaMJHhaaMJQIhAJfE3DzD53h7uYbDiTtExMWowSiVEsHTbMFxTWcStCxf"
+      },
+      "value": "GRAPHD_URL",
+      "context": "Env var pointing loop components at the graphd service (deploy manifests default http://graphd.kagent.svc.cluster.local:8080) — loop wiring; collides with graphd components of other stacks, flag (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "90b9c84bb01b5918e87b9ab7957a841a7053c47b829977475bf9e7307da9b735",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIDjH5ms97CmI0p6ztouN7SeBmnv7hRihfdKjfVSUpaylAiEA3OVL32XLfx6W+DS0iS25nu6b+7Jn/pJ0F6kEnVy5j1A="
+      },
+      "value": "loop-engine",
+      "context": "Kubernetes resource name: Orchestrator Deployment name in loop's deploy/40-engine.yaml — loop-specific k8s name; low collision risk but verify with image/pod labels (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "cb45e68e02ee339b9603631eb2c1f4a0491daa31dee12c0edd135edc21d838a2",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQC6D+g5+JQXKWM4gAuQHB0WhlTrK1kK/DkwJbchsZ9wOgIhAKIAoV6q+Q2CadCZLpNJ2zxTzzEcPQG0PEg/fCOMN4T7"
+      },
+      "value": "loop-planner",
+      "context": "Kubernetes resource name: kagent AgentTemplate/Agent name in loop's deploy/30-agents.yaml — loop-specific k8s name (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "773e60ba14350f0e99d8c35acf000c76a9aea761460f55c1c31146b7c61bdeaa",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQCiekD4MzKVuJJJIPqFh/qbVRURDSfXAXLbSGZ6WekZtAIhAJhmpMGDxIOJFXZ0EmHbrssDtHIfDo++kiiuewTakaKU"
+      },
+      "value": "loop-worker",
+      "context": "Kubernetes resource name: kagent AgentTemplate/Agent name in loop's deploy/30-agents.yaml — loop-specific k8s name (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "9733cd597d2e01cde60de0ccd6b1a6530cda6743d3686a5f0c6da93759744c77",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIC7F/Q3TWqkSTNKFelA4OJvDI6mgTdmvyKZIi/DewTq+AiEA5yFLc3+LWt/A+E9/wRo6Tl475qJ+H/eRP7dBW35sUOI="
+      },
+      "value": "loop-api-auth",
+      "context": "Kubernetes resource name: Secret name holding loop's control-API Basic auth (scripts/run-task.sh, deploy manifests) — loop-specific k8s name (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "0483f70b5f403de48ecbf7dccdecfe268375cb06004fbfc6736612d465d19fab",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQCuA2izzweGE3ueae99LNRdH5sU3DMx1btj1Mm/IFrnQgIgBUkN1FHLKaOwdokndX3+43r0IyJs53Wo1F5lIZVnKYg="
+      },
+      "value": "loop-egress",
+      "context": "Kubernetes resource name: kagent EgressPolicy name generated from loop worker EGRESS_ORIGINS (deploy/30-agents.yaml egressPolicyRefs) — loop-specific k8s name (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "44ef5b86dcfa0e79f906d7990516cbeb31b005e8c4220cc86848f64a0ee21de9",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCIEcl+TiTmTx0xVkBYWB1m6Vew8CFnNbW5nPevoJvCV7NAiAEJmeL6LPjFVsKVgY8IrlzMhQPiNa92f5h2cUJ90pHdQ=="
+      },
+      "value": "loop-tools-egress",
+      "context": "Kubernetes resource name: NetworkPolicy name denying loop tool pods egress to private ranges (deploy/28-tool-egress.yaml) — loop-specific k8s name (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "15a874ff3e3c3bd5946577bf86accfacfb477f371431a7cd448cca249cdb2a63",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQCE1G+HV6FjEc5durvLgMpsEJ+ptIYrmqLOsZrE5B7t9QIgK5p8g1UMMw11fsBsw3DHFNhSYlitp7c8Qf7HIITwvn8="
+      },
+      "value": "graphd-data",
+      "context": "Kubernetes resource name: PVC name for loop's graphd SQLite volume (deploy/20-graphd.yaml) — loop-specific k8s name (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "df2f195f1af098d7e07c0200c4430808261ffe536d78adc8290e698bc3a0f5c5",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCIDFjOKL41rnwDBA9166Pp5vvnERHmJKr+CuerCvAMn+QAiAY7A54rQaeT2UT0T2WrcJrvZX8uXBhA41Kz5VM/IMJDA=="
+      },
+      "value": "loopkit",
+      "context": "Kubernetes resource name: Default k3d cluster name in loop's .env.example (CLUSTER=loopkit) — loop-specific cluster name; medium (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [MONITOR severity — 30-day time-box, expires 2027-01-10]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "fb2b2da7b92a854b9ee35d46ca6d68100f429cf7ce82096d7e017fdcb1426dc4",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "http_header",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIE+r0/5deONFQcFhHpEnpliYJOZvhcU/0UI5JWioN86GAiEAuhfz4hAkG51TRRD7RprfYt6BQDLNDB6IvFMRZi8SPdk="
+      },
+      "value": "X-Strix-Workspace",
+      "context": "Header Strix CLI/cloud clients attach for workspace routing (strix/interface/cloud/http.py:181) — Strix-specific header, no legitimate traffic carries it (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "6642e5e2d73fad0c3a6a87167623eebe82cd21ee3c2fe744e04e023245db9459",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "http_header",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIA69zer8Q+LAIT/h0YhK7YsGe/BM4QdmmjzQERbNGWYDAiEAvJE4QOPHepCn+EZBmSjINEspyyvSbMZxnpBWbxRLixw="
+      },
+      "value": "X-Strix-Authorization",
+      "context": "Header Strix's payment proxy forwards for authorization (strix/interface/cloud/payment_proxy.py:167) — Strix-specific header (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "464dc756f495c75d8faa979d5a6650f0ade1865d807064b0ebd6879381a8defa",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQDLcpABQ6XUJscRua8lAshWEkVenhIZEbhZ2yVvdRVi2QIhAKFX6ZB5UzjQnl44M1cp6YDBrl6ZZZNhQRx+OXx8Elb4"
+      },
+      "value": "STRIX_API_TOKEN",
+      "context": "Strix API auth token env var used across the CLI/cloud client (strix/interface/cloud, 24 refs) — Strix-specific, no legitimate host sets it (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "3b9369fa528c3e35abc4fe48a765aaf32499be47ca0a028e1f29ea1e7637875e",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQC0U5aT7BYEYmzuhQ/L5mhAhy3yx4cThbIQUWNbwB4m8QIhAMnzqgt/5/CLI0MH/uLrt4zHsdW83Ov476k2buDL86pW"
+      },
+      "value": "STRIX_LLM",
+      "context": "Strix's central model-config env var (94 refs across config/settings.py) — Strix-specific (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "3ff2e43c184a9f3ffc42bd3f466b4c8d37b4b5321760c9854bf050682365e2ec",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIGgsqNsVsC6HTFe6ZT8pgsGiyHPptAHUymBtqLTKm3e2AiEAytAKO07W9MoUNGNb6s5HWNmFM6UoAKJ25u6/LBzQyMA="
+      },
+      "value": "STRIX_TUI_TOKEN",
+      "context": "Strix TUI sidecar auth token env var (strix/config/settings.py) — Strix-specific (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "684f0afedc92c89ae1f0e033f22ac50544ec94462346922fbbbdd0c86438e9cd",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQDuXXPTIJNapb4r288OCURxRGNGr2xnR8LZbBGVn87yTQIgKjucxSubJrHCjA6RYzCcvzRf50io0qByQ5J0hz97XNA="
+      },
+      "value": "STRIX_DEDUPE_MODEL",
+      "context": "Strix finding-dedupe model env var (strix/config/settings.py) — Strix-specific (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "69846f25698197c056069e944c85ba78717cf0b4e798eb575fc5c2e95d8be6fe",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "low",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQC9jpZfr37g99UUx+XnBRPBeEnFPG38rVhZbrXTKfLVXQIgN8s3WAIoTwvRANMR5t09PR+OVkDOssW4zaLiMviUsTk="
+      },
+      "value": "STRIX_LLM_INPUT_COST_PER_MTOK",
+      "context": "Strix cost-accounting env var — Strix-specific but non-operational, low (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "6b9e0247affbde9114cb129d10ac379698fad09268bceeeaceacc6dbc03d586a",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "file_path",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCIFy0boWCVahUr0bYzqFlUMW1nSIrbhmrkY90aH6hy6cQAiA6h2JLu91UjXVG7pao+CiVbzH9DbXNbZ5t/nJBt7lviQ=="
+      },
+      "value": "strix_runs",
+      "context": "Run-directory name Strix creates in every target working dir (strix/core/paths.py RUNS_DIR_NAME) — Strix-specific footprint on hosts where the agent has run (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "f8568ca2bd6a05d99e80e449eade252cb62a57d60d6c9b51bca316d4ad7f9747",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "file_name",
+      "severity": "low",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIAwiFAQdD10H41IvDItocNpbS066vtnZiwYZc/BYBQkqAiEArJK7In6unEagdmWliwZuKceLXoBfazrk1I3GBu33ecY="
+      },
+      "value": "run.json",
+      "context": "Run record file inside every strix_runs/\u003cname\u003e dir (strix/core/paths.py) — low alone, corroborate with strix_runs (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "0a8c5198096e304db7646d4e06399b78ee0975465116a6587f9271c1d2531590",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "docker_image",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCIFY55ob5AcD+A9RE62IcRF6jMLBNtZffujlV6kxviiHvAiB83WQe4Gy4n3CXIxGQqlFzHIyVaTLhpfYCaKUAhZyrLQ=="
+      },
+      "value": "strix/strix-sandbox:1.4.2",
+      "context": "Docker sandbox image Strix pulls for isolated agent execution (sandbox client in strix runtime) — Strix-specific image reference (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "8e29ceb71a9f80a4827c9209bb3c3e57c03c4955c4677ab4498cdf262559d53a",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "url",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQCjfwhPt9PX0L9DHMO7MLxvKKbZvwKt0QWjr7lTvG3AqQIhANqcbvTpboiQnISrhsecShcP74PvR5bSTWhED0qKkF1M"
+      },
+      "value": "https://app.strix.ai",
+      "context": "Strix cloud control plane base URL (strix/interface/cloud/http.py app_url()) — beacon/egress destination for cloud-connected Strix agents; medium because it is a legitimate public SaaS, meaningful only as operator-side egress (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "614403f7a837fe86db6093bbd919109dde5567d1fff3f8e93aca1b10382f8bc7",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "uri_string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQCBSlNp5pX41TpWcuXboXvb9mbQRjtT9+7oI2Xbc31bRgIgToqDHnY7ffUXgIddGsmnVD50/u47cKWwkHFQ4XAFa9Q="
+      },
+      "value": "/api/v1/billing/topup",
+      "context": "Strix cloud billing endpoint (strix/interface/cloud/billing.py:299) — Strix-specific URI on app.strix.ai (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "8cb87f844c270b8fe5129c82d4f95e7e62347bd7b993bb2d27a84d497663b3c0",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQDiomsgRykl1yrHqJJ+2r7jYCIq6GWZ4UlNjRhx7yfmWgIgdadBs+IO/ZaCaZARDzXtE2LSbYfSNY+OFgmGN0XnTXU="
+      },
+      "value": "ci-security-scanning-with-strix",
+      "context": "Strix skill directory name (skills/ci-security-scanning-with-strix/SKILL.md) — Strix-specific, no legit traffic carries it (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "d3603d9f1eae1d7955c2e0d2f891f7fa7e983cf51ac92f08cf7ab1f3873c74fe",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCIANfJvKVjPB08rHi75tR/r1LuBbkia0gnhN9fpZahGIIAiAniLW5s7nM6hDk04M7f2KCvCtzcuCfNiybS4CrDTMUCQ=="
+      },
+      "value": "managed-pentesting-with-strix",
+      "context": "Strix skill directory name (skills/managed-pentesting-with-strix/SKILL.md) — Strix-specific, no legit traffic carries it (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "2b88fd82f2a835c85b0f54404aa41734d7dc6c04e89b2ac296203f7a55d152ef",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCIAeYP6QzlNf1lcn0vLS24KuME/2fJWAaIgfi9QurS4LNAiBSwC49JlDXrt0vv3vVhht5Zi2ZtrulIHayqcngGaxB6A=="
+      },
+      "value": "fix-security-vulnerabilities-with-strix",
+      "context": "Strix skill directory name (skills/fix-security-vulnerabilities-with-strix/SKILL.md) — Strix-specific, no legit traffic carries it (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "cacd4f8b7415e88d4726c02338b0ae0afd0a0f545342b7783096a28ffb4bbcf6",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "high",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCICk+2iuUW9O9tmeV+VNEhpJWzyc+pDE4G0YPCyhQvQ37AiEAsWj4O3wwv7xsWLML/zAZCQD+0WLY38e4m4uHRgsH/ZE="
+      },
+      "value": "penetration-testing-with-strix",
+      "context": "Strix skill directory name (skills/penetration-testing-with-strix/SKILL.md) — Strix-specific, no legit traffic carries it (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "fa05fd2457266eb97a6134b9fde9eaa6dc47b798b327af8b50cbf06b379ed360",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIESCzRSsXg231wbn9RZ0yLrRbjmzwrlrQLIPxc1Ig3v7AiEAzUsTXrIbji4gXdFQm7LalxkWd316gZyzhtsY6+FWnRM="
+      },
+      "value": "build_strix_agent",
+      "context": "Strix agent-factory function name (strix/agents/factory.py:796) — code-level identifier, visible in stack traces/telemetry, medium (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "af9d630d0b4db7f2acab3f7e849849660ef20d4c47493dcef42da5a1a2ced19b",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQCSW045RcKndUPhGezRvZsxiSArDoAS7iENrvrFMgZi4AIgTK9XGA8ai0j/3IzaXbSze87JJvCtYI9uNN2T3eNds5Q="
+      },
+      "value": "StrixDockerSandboxClient",
+      "context": "Strix Docker sandbox client class name (strix runtime docker_client) — code-level identifier, medium (Strix source github.com/usestrix/strix @ 826bd57, fetched 2026-12-11; founder-adjudicated 2026-12-11)"
+    },
+    {
+      "fingerprint": "d288a43b97b97def1e1f5a82c516a7e36761d3cc5f14e72d0ce9ee69fee7287b",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "env_var",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIDGQlNI5ZrXULPKzNrxgynEjI8rPun6L23fW+qU3yhc1AiEApO4BFlGCA+qjEhIeFLmgFY2G9Q9m3GqXc0uweHO0buI="
+      },
+      "value": "ATE_TMPFS_SIZE",
+      "context": "Env var sizing the tmpfs loop's 00-cluster.sh mounts at /var/lib/ate for kagent Agent Substrate actors (.env.example) — loop deploy footprint (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [REVIEW time-box — monitor severity, expires 2027-01-10, re-adjudicate or expire]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "30f60936506f8d99648a860e08063b593f5e2ab40f6f9f5b7e32be5b5f10a26d",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQCK3uVGuoxt3CK2dS0Ou4kwjDEZd+akJHUaGybLQ9PmsAIhALYfi6mhoudluwy5trUcX/8Cf344c2v/nZEs+BA3vL8D"
+      },
+      "value": "graphd",
+      "context": "Kubernetes resource name: Deployment+Service name of loop's shared-graph store (deploy/20-graphd.yaml) — MEDIUM: generic-ish name that could collide with other stacks, corroborate with pod namespace kagent and image (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [REVIEW time-box — monitor severity, expires 2027-01-10, re-adjudicate or expire]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "150ac5f5996258d15e2ec792a9cfe0b15f381f81a55fc2d4ef0942ce8b64b0b0",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEYCIQDCcY8K4h7ioJ7opY46F84oxixNp4P+OOJGorGpz8iAHgIhAI5YBOk705f0nGf/UsC3VkrL0hZiPuQWq2Gap8gWB8Rd"
+      },
+      "value": "fetchd",
+      "context": "Kubernetes resource name: MCP tool-server Deployment/RemoteMCPServer name in loop's deploy/25-fetchd.yaml — MEDIUM: could collide, corroborate (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [REVIEW time-box — monitor severity, expires 2027-01-10, re-adjudicate or expire]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "c64599a8d6805f792a374dbc7df9ade3d67a2ad0d739acae40c0628893c1d677",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQDCT5vtktvlR8seD7OFSazC5XuQRdF+bXoNaVYpBfzb2QIgFPpAt4WcywSBGbSKdbU75QverUEEawcaO7q/TkhrVxY="
+      },
+      "value": "scand",
+      "context": "Kubernetes resource name: MCP tool-server Deployment/RemoteMCPServer name in loop's deploy/26-scand.yaml — MEDIUM: could collide, corroborate (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [REVIEW time-box — monitor severity, expires 2027-01-10, re-adjudicate or expire]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "17aa93e0afc13e48c002e064650c3dadf43f42f50eea1a52aa2e2f0cb87c07de",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEQCIGTaUezqmk3vxqT9jjfbVZ40y21+gr2bzaB9ixrf1qqkAiAQM09JNuC/mnRv/Lx9zuB8w1+pv87RkrAeLQGElgk6XQ=="
+      },
+      "value": "reconsd",
+      "context": "Kubernetes resource name: MCP tool-server Deployment/RemoteMCPServer name in loop's deploy/27-reconsd.yaml — loop-specific suffix pattern; medium (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [REVIEW time-box — monitor severity, expires 2027-01-10, re-adjudicate or expire]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "03cd911890bba01ac60bb833341b245c059cc6ad22ad7cf9aa0c3838b99d2622",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIQC6YVXktVPEHY1fgRAsE8WdCUMFQwrrrF2aacifUM90QQIgSKR4/93k+367cWO+X6Df62H8uohliQNCR8TWqIi/hCo="
+      },
+      "value": "foundry-deepseek",
+      "context": "Kubernetes resource name: kagent ModelConfig name in loop's deploy/10-model.yaml — loop-specific default model config name (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [REVIEW time-box — monitor severity, expires 2027-01-10, re-adjudicate or expire]",
+      "expiresAt": "2027-01-10T00:00:00Z"
+    },
+    {
+      "fingerprint": "9c92b0ce24c4425144613655ae3bd269069eaa680392acc99bab50cc82869390",
+      "instanceId": "aegisgate-adjudicated-20261211-002",
+      "iocType": "string",
+      "severity": "medium",
+      "firstSeen": "2026-12-11T14:20:58.379913309Z",
+      "lastSeen": "2026-12-11T14:20:58.379913309Z",
+      "count": 1,
+      "publicKey": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+      },
+      "signature": {
+        "algorithm": "ecdsa-p256",
+        "keyId": "k-72d4810d39bcfbfb",
+        "value": "MEUCIAlL6AwvhgRLgfUQruq9Yrjnv3yL5U4e7lCD4oZrQX25AiEA9egJd4MViG8yXGXY5tDTmr6RoM7yIAK+v2lFj28BtHc="
+      },
+      "value": "/var/lib/ate",
+      "context": "Path the kagent Agent Substrate composes actor rootfs under, which loop's 00-cluster.sh provisions with tmpfs (.env.example comment) — kagent-substrate-adjacent, medium (loop source github.com/R3DRUN3/loop @ e3fe25f, fetched 2026-12-11; founder-adjudicated 2026-12-11) [REVIEW time-box — monitor severity, expires 2027-01-10, re-adjudicate or expire]",
+      "expiresAt": "2027-01-10T00:00:00Z"
     }
   ],
   "publicKey": {
     "algorithm": "ecdsa-p256",
-    "keyId": "k-b2d7db9964a403be",
-    "value": "BIja+tWqhPoFltK7wfi2Mf6sSbRbJBwm1xy7pmxfUZjJUQlmoP30sjR5vW5G9+ijHjlHTX2PCjZXTnQPmd2j3ww="
+    "keyId": "k-72d4810d39bcfbfb",
+    "value": "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
   },
-  "context": "Merged founder-adjudicated active IOC set, verdict 2026-12-11 (candidates from aegisgate-scanner internal/ioc ingest: ARTEX/CAIRN batch 2026-12-10 carried over untouched + newly adjudicated threatdefence-agentic batch 2026-12-11). Policy carried forward from verdict 2026-12-10: infrastructure_ip entries from that batch keep the 90-day time-box (expiresAt 2027-03-10); graphics-hook-filter64.dll and graphics-hook_config.bin remain CORRELATION-tier (high severity only with corroborating signal). New batch policy (verdict 2026-12-11): indicators marked review-timeboxed carry a 30-day time-box (expiresAt 2027-01-10) — re-adjudicate or expire; all others are permanent until superseded. Dedupe identity is (iocType, value), case-insensitive. Fingerprint scheme: hex(sha256(iocType+NUL+value)).",
+  "context": "Merged founder-adjudicated active IOC set, verdict 2026-12-11 (candidates from aegisgate-scanner internal/ioc ingest: ARTEX/CAIRN batch 2026-12-10 and threatdefence-agentic batch 2026-12-11 carried over untouched + newly adjudicated loop+Strix batch 2026-12-11: loop (github.com/R3DRUN3/loop @ e3fe25f) and Strix (github.com/usestrix/strix @ 826bd57), fetched 2026-12-11). Policy carried forward: infrastructure_ip entries from the 2026-12-10 batch keep the 90-day time-box (expiresAt 2027-03-10); graphics-hook-filter64.dll and graphics-hook_config.bin remain CORRELATION-tier (high severity only with corroborating signal); review-timeboxed rows carry a 30-day time-box (expiresAt 2027-01-10). Loop+Strix batch policy (ruling 2026-12-11): loop medium rows (env knobs + loop-prefixed k8s names) are MONITOR severity — recorded, alert-only — and carry the 30-day time-box (expiresAt 2027-01-10); loop review-split rows (bare graphd/fetchd/scand/reconsd, /var/lib/ate, ATE_TMPFS_SIZE, foundry-deepseek) carry the same 30-day monitor time-box — re-adjudicate or expire; all other loop+Strix approved rows are permanent until superseded. FOUNDRY_* env vars and the medium operational STRIX_* env vars were rejected (not in the bundle). Dedupe identity is (iocType, value), case-insensitive. Fingerprint scheme: hex(sha256(iocType+NUL+value)).",
   "signature": {
     "algorithm": "ecdsa-p256",
-    "keyId": "k-b2d7db9964a403be",
-    "value": "MEYCIQDMcCT6bx+2v+i5RwIc8/Fu/iCyfmx+Rl8/r5H2dsvWfwIhAMErYLWAQ0G0rQ5VvkNDJhHBAmLxQ/9RbN+pScnwf3u1"
+    "keyId": "k-72d4810d39bcfbfb",
+    "value": "MEUCIB4j5chqxqY/lSLz08JD8oFb/4plX0m95pmp1zJPb9wRAiEAtBKjFll6dDg4IDeBsZz935lvd1VUj3qKr4Utp6i+Rg0="
   }
 }
