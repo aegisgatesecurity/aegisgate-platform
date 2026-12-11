@@ -35,8 +35,16 @@ type AegisGuardMCPConfig struct {
 
 	// UseTLS enables TLS-encrypted TCP connections to the MCP server.
 	// When false (default), connections are plaintext TCP (for local deployments).
-	// When true, connections use TLS 1.2+ with ServerName verification.
+	// When true, connections use TLS 1.3 by default with ServerName
+	// verification (PQC Phase C: hybrid X25519MLKEM768 negotiated by default).
 	UseTLS bool `json:"use_tls"`
+
+	// TLSMinVersion sets the minimum TLS version for the TLS leg.
+	// PQC Phase C: "" (unset) and "1.3" resolve to TLS 1.3 so the
+	// post-quantum hybrid X25519MLKEM768 key exchange negotiates by
+	// default; "1.2" is the documented legacy-upstream escape hatch.
+	// Any other value fails fast — no silent downgrades.
+	TLSMinVersion string `json:"tls_min_version"`
 
 	// TLSServerName overrides the server name used for TLS verification.
 	// If empty, the host portion of Address is used.
@@ -88,6 +96,22 @@ func DefaultAegisGuardMCPConfig() *AegisGuardMCPConfig {
 	}
 }
 
+// resolveTLSMinVersion maps the config TLS min-version knob to a tls.Config
+// MinVersion. PQC Phase C: "" (unset) and "1.3" resolve to TLS 1.3 so the
+// post-quantum hybrid X25519MLKEM768 key exchange negotiates by default;
+// "1.2" is the documented legacy-upstream escape hatch. Any other value is
+// an error — no silent downgrades or silent upgrades.
+func resolveTLSMinVersion(minVersion string) (uint16, error) {
+	switch minVersion {
+	case "", "1.3":
+		return tls.VersionTLS13, nil
+	case "1.2":
+		return tls.VersionTLS12, nil
+	default:
+		return 0, fmt.Errorf("scanner: unsupported TLS min_version %q — must be \"1.2\" or \"1.3\"", minVersion)
+	}
+}
+
 // dialMCP connects to the MCP server using TCP or TLS based on config.
 func (s *AegisGuardMCPScanner) dialMCP() (net.Conn, error) {
 	if s.config.UseTLS {
@@ -100,10 +124,17 @@ func (s *AegisGuardMCPScanner) dialMCP() (net.Conn, error) {
 				serverName = s.config.Address
 			}
 		}
+		// PQC Phase C: default minimum is TLS 1.3 (hybrid X25519MLKEM768
+		// negotiated by default); TLS 1.2 is available only via the explicit
+		// TLSMinVersion "1.2" legacy escape hatch.
+		minVer, err := resolveTLSMinVersion(s.config.TLSMinVersion)
+		if err != nil {
+			return nil, err
+		}
 		tlsCfg := &tls.Config{
 			ServerName:         serverName,
 			InsecureSkipVerify: s.config.TLSInsecureSkipVerify, // #nosec G402 -- configurable, default false
-			MinVersion:         tls.VersionTLS12,
+			MinVersion:         minVer,
 		}
 		dialer := &net.Dialer{Timeout: s.config.Timeout}
 		conn, err := tls.DialWithDialer(dialer, "tcp", s.config.Address, tlsCfg)
