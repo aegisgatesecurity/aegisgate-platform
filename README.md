@@ -9,7 +9,7 @@
 [![GitHub stars](https://img.shields.io/github/stars/aegisgatesecurity/aegisgate-platform?style=flat&logo=github&label=Star&color=FFD700&labelColor=181717&logoColor=FFD700)](https://github.com/aegisgatesecurity/aegisgate-platform)
 **Found AegisGate useful? [Star the repo](https://github.com/aegisgatesecurity/aegisgate-platform) ⭐ and [tell a colleague](https://x.com/intent/tweet?text=Securing%20every%20AI%20interaction%20with%20AegisGate%20%E2%80%94%206%20pillars%2C%201%20gateway%2C%20zero%20dependencies%3A%20https%3A%2F%2Fgithub.com%2Faegisgatesecurity%2Faegisgate-platform) — it helps other teams discover AI security tooling.**
 
-[![Version](https://img.shields.io/badge/Version-v6.2.0-blue?logo=semver)](https://github.com/aegisgatesecurity/aegisgate-platform/releases/tag/v6.2.0)
+[![Version](https://img.shields.io/badge/Version-v6.2.1-blue?logo=semver)](https://github.com/aegisgatesecurity/aegisgate-platform/releases/tag/v6.2.1)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.27.4-00ADD8?logo=go)](https://golang.org/)
 [![Tests](https://img.shields.io/badge/Tests-11,654+_passing-brightgreen?logo=checkmarx)](https://github.com/aegisgatesecurity/aegisgate-platform/actions)
@@ -61,7 +61,7 @@ Every headline number on this page is enforced by CI or published as an artifact
 
 | Claim | Where the receipt lives |
 |--------|-------|
-| **v6.2.0 "Post-Quantum Complete + The Cairn-Lineage Adjudicated Bundle"** | [Tagged release](https://github.com/aegisgatesecurity/aegisgate-platform/releases/tag/v6.2.0); the dashboard header displays the live version |
+| **v6.2.1 "Founder-Adjudicated IOC Bundle 341 → 2,224, x/net v0.64.0 + Go 1.27.5 CVE Chain"** | [Tagged release](https://github.com/aegisgatesecurity/aegisgate-platform/releases/tag/v6.2.1); the dashboard header displays the live version |
 | **630 unified detection patterns** (Platform canonical 573) | Pattern registry, enforced by a **hard parity gate** across Platform, Scanner, and Rampart |
 | **31 compliance frameworks** (EU AI Act: 120 controls) | `docs/compliance/` mappings |
 | **90% per-package coverage floor** | CI-enforced against real tests — not a vanity aggregate |
@@ -116,7 +116,7 @@ go build -o aegisgate-platform ./cmd/aegisgate-platform/
 ./aegisgate-platform --config aegisgate-platform.yaml --embedded-mcp
 ```
 
-The setup wizard auto-detects Docker, Kubernetes, systemd, or bare metal; recommends a deploy profile; generates a validated config; and prints next steps. No YAML editing required. The dashboard header shows the **live version** (v6.2.0) so you always know what you're running.
+The setup wizard auto-detects Docker, Kubernetes, systemd, or bare metal; recommends a deploy profile; generates a validated config; and prints next steps. No YAML editing required. The dashboard header shows the **live version** (v6.2.1) so you always know what you're running.
 
 ### Deploy Profiles
 
