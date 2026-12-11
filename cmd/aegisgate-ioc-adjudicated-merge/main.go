@@ -39,27 +39,31 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
 )
 
-// instanceID identifies the merged active bundle (founder verdict 2026-12-11,
-// loop+Strix batch — second same-day merge under instance -002).
-const instanceID = "aegisgate-adjudicated-20261211-002"
+// instanceID identifies the merged active bundle (founder ruling 2026-12-11,
+// hexstrike+cyberstrikeai+pentagi batch — third same-day merge under instance -003).
+const instanceID = "aegisgate-adjudicated-20261211-003"
 
 // bundleContext documents the merge provenance and the new batch's policy.
 const bundleContext = "Merged founder-adjudicated active IOC set, verdict 2026-12-11 " +
-	"(candidates from aegisgate-scanner internal/ioc ingest: ARTEX/CAIRN batch 2026-12-10 " +
-	"and threatdefence-agentic batch 2026-12-11 carried over untouched + newly adjudicated " +
-	"loop+Strix batch 2026-12-11: loop (github.com/R3DRUN3/loop @ e3fe25f) and Strix " +
-	"(github.com/usestrix/strix @ 826bd57), fetched 2026-12-11). Policy carried forward: " +
+	"(candidates from aegisgate-scanner internal/ioc ingest: ARTEX/CAIRN batch 2026-12-10, " +
+	"threatdefence-agentic batch 2026-12-11 and loop+Strix batch 2026-12-11 carried over " +
+	"untouched + newly adjudicated hexstrike/cyberstrikeai/pentagi batch 2026-12-11: hexstrike " +
+	"(github.com/0x4m4/hexstrike-ai, main), cyberstrikeai (frozen fork github.com/hyperion-wei/" +
+	"CyberStrike @ 4311ade of the deleted AIPentest/CyberStrikeAI upstream) and PentAGI " +
+	"(github.com/vxcontrol/PentAGI, main), all fetched 2026-12-11). Policy carried forward: " +
 	"infrastructure_ip entries from the 2026-12-10 batch keep the 90-day time-box " +
 	"(expiresAt 2027-03-10); graphics-hook-filter64.dll and graphics-hook_config.bin remain " +
 	"CORRELATION-tier (high severity only with corroborating signal); review-timeboxed rows " +
-	"carry a 30-day time-box (expiresAt 2027-01-10). Loop+Strix batch policy (ruling " +
-	"2026-12-11): loop medium rows (env knobs + loop-prefixed k8s names) are MONITOR " +
+	"carry a 30-day time-box (expiresAt 2027-01-10). Hexstrike/cyberstrikeai/pentagi batch " +
+	"policy (ruling 2026-12-11): all 172 medium rows (hexstrike 145 collision-risk tool-specific " +
+	"mediums, cyberstrikeai 10, pentagi 17 tool-specific env/string knobs) are MONITOR " +
 	"severity — recorded, alert-only — and carry the 30-day time-box (expiresAt 2027-01-10); " +
-	"loop review-split rows (bare graphd/fetchd/scand/reconsd, /var/lib/ate, ATE_TMPFS_SIZE, " +
-	"foundry-deepseek) carry the same 30-day monitor time-box — re-adjudicate or expire; all " +
-	"other loop+Strix approved rows are permanent until superseded. FOUNDRY_* env vars and " +
-	"the medium operational STRIX_* env vars were rejected (not in the bundle). Dedupe " +
-	"identity is (iocType, value), case-insensitive. Fingerprint scheme: " +
+	"the two PentAGI infrastructure domains (update.pentagi.com, support.pentagi.com) carry " +
+	"the same 30-day monitor time-box — re-adjudicate or expire; all other approved rows are " +
+	"permanent until superseded. Shared-infrastructure-shaped mediums (pgvector, scraper, " +
+	"DOCKER_ALLOWED_IMAGES, DOCKER_WORK_DIR, DUCKDUCKGO_ENABLED, COOKIE_SIGNING_SALT, the " +
+	"installer/summarizer/searcher role tokens, /api/v1, /flows) were rejected (not in the " +
+	"bundle). Dedupe identity is (iocType, value), case-insensitive. Fingerprint scheme: " +
 	"hex(sha256(iocType+NUL+value))."
 
 // approvedRow is one line of the scanner-pipeline approved JSONL.
