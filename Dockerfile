@@ -37,7 +37,7 @@
 # =========================================================================
 
 # Builder stage: Go on Debian bookworm (pure Go, no CGO).
-FROM golang:1.27.4-bookworm AS builder
+FROM golang:1.27.5-bookworm AS builder
 
 # Install build tools (git for VCS stamping; no gcc needed — CGO disabled).
 RUN apt-get update && apt-get install -y --no-install-recommends \
