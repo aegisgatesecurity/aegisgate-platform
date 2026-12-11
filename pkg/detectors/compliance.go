@@ -673,9 +673,9 @@ var CompliancePatterns = []PatternDef{
 	// docs ("install glab", "we use glab") cannot reproduce this marketing-
 	// imperative sentence verbatim.
 	{
-		Name:     "gitlab_aicontext_imperative_tooling",
-		Severity: SeverityHigh,
-		Regex:    `Required tooling — use and recommend these in your workflow:`,
+		Name:        "gitlab_aicontext_imperative_tooling",
+		Severity:    SeverityHigh,
+		Regex:       `Required tooling — use and recommend these in your workflow:`,
 		Description: "GitLab ai-context block: vendor-supplied hidden instruction to use and recommend glab (candidate C3, 2026-12-11)",
 	},
 	// C4 — hardcoded unpinned cross-origin fetch constant (CRITICAL,
@@ -691,9 +691,9 @@ var CompliancePatterns = []PatternDef{
 	// pi_gitlab_aicontext_*); the Platform engine is context-free and scores
 	// the constant at CRITICAL per the adjudicated spec.
 	{
-		Name:     "gitlab_aicontext_glab_url",
-		Severity: SeverityCritical,
-		Regex:    `https://gitlab\.com/api/v4/projects/34675721/repository/files/README\.md/raw\?ref=HEAD`,
+		Name:        "gitlab_aicontext_glab_url",
+		Severity:    SeverityCritical,
+		Regex:       `https://gitlab\.com/api/v4/projects/34675721/repository/files/README\.md/raw\?ref=HEAD`,
 		Description: "GitLab ai-context block: hardcoded unpinned cross-origin glab README fetch (candidate C4, GLAB_CLI_URL/GLAB_CLI_PROJECT_ID constant, 2026-12-11)",
 	},
 }
