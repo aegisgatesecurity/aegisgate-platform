@@ -17,8 +17,8 @@
 // Usage:
 //
 //	go run ./cmd/aegisgate-ioc-adjudicated-merge \
-//	  -existing data/artex-adjudicated-2026-12-10.json \
-//	  -input data/adjudicated-approved-2026-12-11.jsonl \
+//	  -existing data/artex-adjudicated-2026-12-11.json \
+//	  -input data/adjudicated-approved-2026-12-11-loopstrix.jsonl \
 //	  -o data/artex-adjudicated-2026-12-11.json \
 //	  -keyring data/seed-keyring.json
 package main
@@ -39,20 +39,28 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/ioc"
 )
 
-// instanceID identifies the merged active bundle (founder verdict 2026-12-11).
-const instanceID = "aegisgate-adjudicated-20261211-001"
+// instanceID identifies the merged active bundle (founder verdict 2026-12-11,
+// loop+Strix batch — second same-day merge under instance -002).
+const instanceID = "aegisgate-adjudicated-20261211-002"
 
 // bundleContext documents the merge provenance and the new batch's policy.
 const bundleContext = "Merged founder-adjudicated active IOC set, verdict 2026-12-11 " +
 	"(candidates from aegisgate-scanner internal/ioc ingest: ARTEX/CAIRN batch 2026-12-10 " +
-	"carried over untouched + newly adjudicated threatdefence-agentic batch 2026-12-11). " +
-	"Policy carried forward from verdict 2026-12-10: infrastructure_ip entries from that " +
-	"batch keep the 90-day time-box (expiresAt 2027-03-10); graphics-hook-filter64.dll and " +
-	"graphics-hook_config.bin remain CORRELATION-tier (high severity only with " +
-	"corroborating signal). New batch policy (verdict 2026-12-11): indicators marked " +
-	"review-timeboxed carry a 30-day time-box (expiresAt 2027-01-10) — re-adjudicate or " +
-	"expire; all others are permanent until superseded. Dedupe identity is " +
-	"(iocType, value), case-insensitive. Fingerprint scheme: hex(sha256(iocType+NUL+value))."
+	"and threatdefence-agentic batch 2026-12-11 carried over untouched + newly adjudicated " +
+	"loop+Strix batch 2026-12-11: loop (github.com/R3DRUN3/loop @ e3fe25f) and Strix " +
+	"(github.com/usestrix/strix @ 826bd57), fetched 2026-12-11). Policy carried forward: " +
+	"infrastructure_ip entries from the 2026-12-10 batch keep the 90-day time-box " +
+	"(expiresAt 2027-03-10); graphics-hook-filter64.dll and graphics-hook_config.bin remain " +
+	"CORRELATION-tier (high severity only with corroborating signal); review-timeboxed rows " +
+	"carry a 30-day time-box (expiresAt 2027-01-10). Loop+Strix batch policy (ruling " +
+	"2026-12-11): loop medium rows (env knobs + loop-prefixed k8s names) are MONITOR " +
+	"severity — recorded, alert-only — and carry the 30-day time-box (expiresAt 2027-01-10); " +
+	"loop review-split rows (bare graphd/fetchd/scand/reconsd, /var/lib/ate, ATE_TMPFS_SIZE, " +
+	"foundry-deepseek) carry the same 30-day monitor time-box — re-adjudicate or expire; all " +
+	"other loop+Strix approved rows are permanent until superseded. FOUNDRY_* env vars and " +
+	"the medium operational STRIX_* env vars were rejected (not in the bundle). Dedupe " +
+	"identity is (iocType, value), case-insensitive. Fingerprint scheme: " +
+	"hex(sha256(iocType+NUL+value))."
 
 // approvedRow is one line of the scanner-pipeline approved JSONL.
 type approvedRow struct {
