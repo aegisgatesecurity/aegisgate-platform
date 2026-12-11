@@ -16,7 +16,12 @@ import (
 // threatdefence-agentic batch (1,427 indicators) carried over untouched,
 // plus the newly adjudicated loop+Strix batch (66 indicators: 59 approved
 // — loop 41, strix 18 — and 7 loop review-split rows; 19 loop monitor-
-// severity medium rows + the 7 review rows carry the 30-day time-box).
+// severity medium rows + the 7 review rows carry the 30-day time-box)
+// and the hexstrike/cyberstrikeai/pentagi batch (390 indicators added:
+// 391 approved — hexstrike 329, cyberstrikeai 30, pentagi 32 — plus the
+// 2 PentAGI infrastructure-domain review rows; 172 monitor-severity
+// mediums + the 2 review rows carry the 30-day time-box; 3 cyberstrikeai
+// rows dedupe-collide with the active bundle and were skipped).
 // Every attestation must verify against its own embedded key, fingerprints
 // must be the scanner-scheme hex(sha256(iocType+NUL+value)), expiry
 // semantics must be carried exactly (90-day time-box expiresAt 2027-03-10
@@ -34,13 +39,13 @@ func TestMergedAdjudicatedBundleVerify(t *testing.T) {
 	if err := json.Unmarshal(data, &b); err != nil {
 		t.Fatal(err)
 	}
-	if b.Count != 1834 {
-		t.Fatalf("expected 1834 merged indicators, got %d", b.Count)
+	if b.Count != 2224 {
+		t.Fatalf("expected 2224 merged indicators, got %d", b.Count)
 	}
 	if len(b.Attestations) != b.Count {
 		t.Fatalf("count %d != len(attestations) %d", b.Count, len(b.Attestations))
 	}
-	if b.InstanceID != "aegisgate-adjudicated-20261211-002" {
+	if b.InstanceID != "aegisgate-adjudicated-20261211-003" {
 		t.Fatalf("unexpected instanceId %q", b.InstanceID)
 	}
 	if !strings.Contains(b.Context, "verdict 2026-12-11") || !strings.Contains(b.Context, "30-day time-box") {
@@ -48,10 +53,10 @@ func TestMergedAdjudicatedBundleVerify(t *testing.T) {
 	}
 
 	// Trust anchor: the merged bundle's publisher pin (current seed key;
-	// rotated to k-72d4810d39bcfbfb before the loop+Strix merge —
-	// attestations from prior batches still verify against their own
-	// embedded keys).
-	const publisherPin = "BLYf/RbMneJEQKoMy7OuOYlmG5PuUH/sqdJF0TlxoDxYCeb+wAAwotmsKWf+rDbzXlwzqrTAGQ7Irig2wQEyB+g="
+	// rotated to k-b2b08e3aa90d536d before the hexstrike/cyberstrikeai/
+	// pentagi merge — attestations from prior batches still verify against
+	// their own embedded keys).
+	const publisherPin = "BIg8SKnnt9yzZY0AknN5TAw1xyZqqs/xl06cxiZ302HZT4p6WHB9vByoY8YDMfnGS+Eju0VKVbv2IN95FqPeInU="
 	if b.PublicKey.Value != publisherPin {
 		t.Fatalf("bundle key %q is not the pinned publisher key", b.PublicKey.KeyID)
 	}
@@ -64,7 +69,7 @@ func TestMergedAdjudicatedBundleVerify(t *testing.T) {
 	legacyFps := make([]string, 0, 341)
 	type tv struct{ typ, val string }
 	set := map[tv]bool{}
-	legacyCount, newCount, loopStrixCount, ipCount, legacyIPCount := 0, 0, 0, 0, 0
+	legacyCount, newCount, loopStrixCount, hexcspCount, ipCount, legacyIPCount := 0, 0, 0, 0, 0, 0
 	timebox30, timebox90 := 0, 0
 	for _, a := range b.Attestations {
 		if err := VerifyAttestation(&a); err != nil {
@@ -100,7 +105,7 @@ func TestMergedAdjudicatedBundleVerify(t *testing.T) {
 			}
 		} else if a.InstanceID == "aegisgate-adjudicated-20261211-001" {
 			newCount++
-		} else {
+		} else if a.InstanceID == "aegisgate-adjudicated-20261211-002" {
 			// loop+Strix batch (instance -002, founder ruling 2026-12-11):
 			// 19 monitor-severity loop medium rows + 7 review-split rows
 			// must carry the 30-day time-box; highs and the strix
@@ -110,6 +115,17 @@ func TestMergedAdjudicatedBundleVerify(t *testing.T) {
 			case "2027-01-10T00:00:00Z", "":
 			default:
 				t.Fatalf("loop+Strix attestation %s %q has unexpected expiresAt %q", a.IOCType, a.Value, a.ExpiresAt)
+			}
+		} else {
+			// hexstrike/cyberstrikeai/pentagi batch (instance -003, founder
+			// ruling 2026-12-11): 172 monitor-severity mediums + the 2
+			// PentAGI infrastructure-domain review rows carry the 30-day
+			// time-box; all other approved rows are permanent.
+			hexcspCount++
+			switch a.ExpiresAt {
+			case "2027-01-10T00:00:00Z", "":
+			default:
+				t.Fatalf("hexcsp attestation %s %q has unexpected expiresAt %q", a.IOCType, a.Value, a.ExpiresAt)
 			}
 		}
 		if a.IOCType == IOCTypeInfrastructureIP {
@@ -128,11 +144,14 @@ func TestMergedAdjudicatedBundleVerify(t *testing.T) {
 	if loopStrixCount != 66 {
 		t.Fatalf("expected 66 loop+Strix attestations, got %d", loopStrixCount)
 	}
+	if hexcspCount != 390 {
+		t.Fatalf("expected 390 hexstrike/cyberstrikeai/pentagi attestations, got %d", hexcspCount)
+	}
 	if legacyIPCount != 204 {
 		t.Fatalf("expected 204 legacy time-boxed infrastructure_ip entries, got %d", legacyIPCount)
 	}
-	if timebox90 != 204 || timebox30 != 281 {
-		t.Fatalf("expected 204 x 90-day and 281 x 30-day time-boxes, got %d / %d", timebox90, timebox30)
+	if timebox90 != 204 || timebox30 != 455 {
+		t.Fatalf("expected 204 x 90-day and 455 x 30-day time-boxes, got %d / %d", timebox90, timebox30)
 	}
 
 	// Rejected by the 2026-12-10 verdict must still be absent (new rows
@@ -152,6 +171,28 @@ func TestMergedAdjudicatedBundleVerify(t *testing.T) {
 	for _, r := range rejected {
 		if set[r] {
 			t.Fatalf("rejected candidate present in merged bundle: %s %q", r.typ, r.val)
+		}
+	}
+
+	// Rejected by the 2026-12-11 hexstrike/cyberstrikeai/pentagi ruling
+	// must be absent: the shared-infrastructure-shaped pentagi mediums
+	// (pgvector, scraper, DOCKER_* surface vars, DUCKDUCKGO_ENABLED,
+	// COOKIE_SIGNING_SALT, the installer/summarizer/searcher generic
+	// role tokens, /api/v1, /flows). Note: the PentAGI infrastructure
+	// domains are present only as the string-typed review rows — the
+	// pre-existing infrastructure_domain-typed rows from the
+	// threatdefence-agentic batch are a different typed pair by founder
+	// intent (cf. the dnslog.cn note above).
+	rejectedHexcsp := []tv{
+		{"string", "pgvector"}, {"string", "scraper"},
+		{"env_var", "DOCKER_ALLOWED_IMAGES"}, {"env_var", "DOCKER_WORK_DIR"},
+		{"env_var", "DUCKDUCKGO_ENABLED"}, {"env_var", "COOKIE_SIGNING_SALT"},
+		{"protocol_key", "installer"}, {"protocol_key", "summarizer"},
+		{"protocol_key", "searcher"}, {"uri_string", "/api/v1"}, {"uri_string", "/flows"},
+	}
+	for _, r := range rejectedHexcsp {
+		if set[r] {
+			t.Fatalf("rejected hexcsp candidate present in merged bundle: %s %q", r.typ, r.val)
 		}
 	}
 
@@ -175,7 +216,7 @@ func TestMergedAdjudicatedBundleVerify(t *testing.T) {
 	// Deterministic full-set digest (sorted fingerprints, newline-joined).
 	sort.Strings(fps)
 	digest := sha256.Sum256([]byte(strings.Join(fps, "\n")))
-	const wantDigest = "3772e6947b508e1872e7abb88e05ecbe64f554bc3fc9a2cdc18ce51db2bdf1a9"
+	const wantDigest = "b88be5d32b5e7d940834e475b8727e207805dede4b5bd89ba115e07a6513552c"
 	if got := hex.EncodeToString(digest[:]); got != wantDigest {
 		t.Fatalf("merged-set digest %s, want %s", got, wantDigest)
 	}
