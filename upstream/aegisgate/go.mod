@@ -1,6 +1,6 @@
 module github.com/aegisgatesecurity/aegisgate
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/aegisgatesecurity/aegisgate-platform v0.0.0
