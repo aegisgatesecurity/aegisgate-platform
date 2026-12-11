@@ -99,4 +99,8 @@ VOLUME ["/data"]
 # Set working directory to the writable volume so cert/audit paths resolve
 WORKDIR /data
 
+# Explicit non-root runtime user (matches distroless nonroot UID 65532);
+# documents the posture for auditors and guards future base-image edits.
+USER 65532:65532
+
 ENTRYPOINT ["/usr/local/bin/aegisgate-platform"]
