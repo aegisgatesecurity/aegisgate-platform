@@ -133,6 +133,13 @@ type Config struct {
 	// When provided, this config is used instead of the default TLS config.
 	// Use this to inject a custom RootCAs pool for self-signed certificates.
 	TLSConfig *tls.Config
+
+	// TLSMinVersion sets the minimum TLS version for the implicit-TLS leg
+	// (port 465). PQC Phase C: "" (unset) and "1.3" resolve to TLS 1.3 so
+	// the post-quantum hybrid X25519MLKEM768 key exchange negotiates by
+	// default; "1.2" is the documented legacy-mail-server escape hatch.
+	// Any other value fails fast — no silent downgrades.
+	TLSMinVersion string
 }
 
 // LicenseEmailData contains the data for the license delivery email template.
@@ -226,6 +233,22 @@ func (c *EmailClient) buildMessage(to, subject, body string) ([]byte, error) {
 	return msg.Bytes(), nil
 }
 
+// resolveTLSMinVersion maps the config TLS min-version knob to a tls.Config
+// MinVersion. PQC Phase C: "" (unset) and "1.3" resolve to TLS 1.3 so the
+// post-quantum hybrid X25519MLKEM768 key exchange negotiates by default;
+// "1.2" is the documented legacy-mail-server escape hatch. Any other value
+// is an error — no silent downgrades or silent upgrades.
+func resolveTLSMinVersion(minVersion string) (uint16, error) {
+	switch minVersion {
+	case "", "1.3":
+		return tls.VersionTLS13, nil
+	case "1.2":
+		return tls.VersionTLS12, nil
+	default:
+		return 0, fmt.Errorf("email: unsupported TLS min_version %q — must be \"1.2\" or \"1.3\"", minVersion)
+	}
+}
+
 // send delivers the email via SMTP using STARTTLS or direct TLS.
 func (c *EmailClient) send(to string, msg []byte) error {
 	host := net.JoinHostPort(c.config.Host, fmt.Sprintf("%d", c.config.Port))
@@ -242,12 +265,26 @@ func (c *EmailClient) send(to string, msg []byte) error {
 			return fmt.Errorf("SMTP send failed (STARTTLS): %w", err)
 		}
 	} else {
-		// Implicit TLS on port 465
+		// Implicit TLS on port 465.
+		// PQC Phase C: default minimum is TLS 1.3 (hybrid X25519MLKEM768
+		// negotiated by default); TLS 1.2 is available only via the explicit
+		// TLSMinVersion "1.2" legacy escape hatch.
+		minVer, err := resolveTLSMinVersion(c.config.TLSMinVersion)
+		if err != nil {
+			return err
+		}
 		tlsConfig := c.config.TLSConfig
 		if tlsConfig == nil {
 			tlsConfig = &tls.Config{
 				ServerName: c.config.Host,
-				MinVersion: tls.VersionTLS12,
+				MinVersion: minVer,
+			}
+		} else {
+			// Apply the same floor to operator-injected configs unless they
+			// pin an explicit MinVersion of their own.
+			tlsConfig = tlsConfig.Clone()
+			if tlsConfig.MinVersion == 0 {
+				tlsConfig.MinVersion = minVer
 			}
 		}
 
@@ -310,8 +347,13 @@ func ValidateConfig(cfg Config) error {
 	if cfg.From == "" {
 		//nolint:staticcheck // ST1005: "From" is a proper noun (config field name), not a sentence start.
 		// Error string convention says "don't capitalize first letter", but proper nouns
-		// referring to field names (From, To, Cc) are exempted to preserve meaning.
+		// referring to config field names (From, To, Cc) are exempted to preserve meaning.
 		return fmt.Errorf("From email address is required")
+	}
+	// PQC Phase C: validate the TLS min-version knob at config load so an
+	// invalid value fails fast instead of at first send.
+	if _, err := resolveTLSMinVersion(cfg.TLSMinVersion); err != nil {
+		return err
 	}
 	return nil
 }
