@@ -12,7 +12,7 @@ on:
       - main
   workflow_dispatch:
 env:
-  GO_VERSION: '1.27.4'
+  GO_VERSION: '1.27.5'
 
 permissions:
   contents: read
@@ -121,7 +121,7 @@ jobs:
         # cache: false — setup-go's built-in GOMODCACHE cache is the colliding
         # extractor (run 47747490669 et al): the pre-setup `go mod edit` step
         # (older system Go, GOTOOLCHAIN=auto) already downloads
-        # golang.org/toolchain@v0.0.1-go1.27.4 into ~/go/pkg/mod, and
+        # golang.org/toolchain@v0.0.1-go1.27.5 into ~/go/pkg/mod, and
         # setup-go's cache-restore tar then fails with
         # "Cannot open: File exists" on those same files. Only the explicit
         # "Cache Go modules" step below may touch ~/go/pkg/mod.

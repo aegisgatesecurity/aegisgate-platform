@@ -51,7 +51,7 @@ on:
     - cron: '0 9 * * 1'
 
 env:
-  GO_VERSION: '1.27.4'
+  GO_VERSION: '1.27.5'
 
 permissions:
   contents: read
