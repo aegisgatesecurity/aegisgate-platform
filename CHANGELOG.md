@@ -1,3 +1,20 @@
+## [6.2.1] - 2026-12-11 — Founder-Adjudicated IOC Bundle 341 → 2,224 (Three Batches), x/net v0.64.0 + Go 1.27.5 CVE Chain
+
+Patch release, **no API change**. The active adjudicated IOC bundle grows from 341 to **2,224 indicators** across three founder-adjudicated 2026-12-11 batches; dependency CVE chain closed.
+
+### Adjudicated bundle: 341 → 2,224 (founder rulings 2026-12-11, all 'approved as written')
+- **Batch 001 — ThreatDefence merge: +1,427 → 1,768 total** (4b3664e6): 1,427 approved indicators from the scanner adjudication audit trail; dedupe against the existing 341 found zero collisions. New bundle `pkg/ioc/data/artex-adjudicated-2026-12-11.json` (instance `aegisgate-adjudicated-20261211-001`, publisher key k-b2d7db9964a403be); prior 341 attestations carried over byte-identical (approved-set digest unchanged). 255 new 30-day time-boxes (2027-01-10); 204 legacy 90-day time-boxes (2027-03-10) preserved. Merge generator `cmd/aegisgate-ioc-adjudicated-merge` (91.1% coverage): verifies the existing bundle fail-closed, carries attestations byte-identical, signs only new rows.
+- **Batch 002 — loop+Strix merge: +66 → 1,834 total** (f9ba6c6c): 59 approved (loop 41, strix 18), 7 review-timeboxed (monitor severity, 30-day time-box), FOUNDRY_* and generic-token rows rejected and asserted absent in the verify test. Instance `aegisgate-adjudicated-20261211-002`, signed under seed key k-72d4810d39bcfbfb (rotated after -001).
+- **Batch 003 — hexstrike/cyberstrikeai/pentagi merge: +390 → 2,224 total** (302fc622): 391 approved (hexstrike 329 — 150 `@mcp.tool` names + 156 `@app.route` paths; cyberstrikeai 30; pentagi 32), 11 rejected with per-row reasons, 2 review-timeboxed; 172 medium rows monitor severity with 30-day time-box. Instance `aegisgate-adjudicated-20261211-003`.
+- **Verify test** (`pkg/ioc/merged_bundle_verify_test.go`): publisher pin, per-attestation verify, expiry-policy enforcement, reject-ruling carry-forward, dual deterministic digests (merged set + unchanged legacy 341-subset). pkg/ioc coverage 92.4%, merge-cmd 91.1% (90 floor held).
+
+### CVE chain
+- **x/net v0.63.0 → v0.64.0** (11b54613, 011773da) — GO-2026-7051 flagged module-level on go1.27.5; root and upstream go.mod bumped together (the vendored upstream tests failed on the root-only bump). Dockerfile golang base → 1.27.5 so the Trivy build passes.
+- **Go 1.27.4 → 1.27.5** (4e4cf1a6) — GO-2026-7051 (net/http) + GO-2026-7052 (http2); workflow Go pins bumped (32e6df58).
+- Housekeeping: adjudicated-merge CLI binary gitignored (6a43132e).
+
+Gate: `CGO_ENABLED=0 go test` on the platform module (86 packages ok, 0 FAIL) + vendored upstream module (18 ok, 0 FAIL) green; gofmt / go vet clean. 8 commits since v6.2.0.
+
 ## [6.2.0] - 2026-12-10 — Post-Quantum Complete + The Cairn-Lineage Adjudicated Bundle
 
 This release closes the post-quantum program begun after v6.1.1 and ships the
