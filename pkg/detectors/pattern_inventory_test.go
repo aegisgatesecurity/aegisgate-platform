@@ -33,7 +33,7 @@ func TestPatternInventoryPinned(t *testing.T) {
 		{"rag", len(CompiledRAGPatterns), 20},
 		{"ot-protocol", len(CompiledOTProtocolPatterns), 9},
 		{"agent-poisoning", len(CompiledAgentPoisoningPatterns), 5},
-		{"compliance", len(CompiledCompliancePatterns), 98},
+		{"compliance", len(CompiledCompliancePatterns), 100},
 	}
 	total := 0
 	for _, s := range sets {
@@ -45,7 +45,7 @@ func TestPatternInventoryPinned(t *testing.T) {
 		}
 		total += s.got
 	}
-	if total != 311 {
-		t.Errorf("total pinned inventory: %d, want 311", total)
+	if total != 313 {
+		t.Errorf("total pinned inventory: %d, want 313", total)
 	}
 }

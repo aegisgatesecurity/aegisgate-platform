@@ -659,6 +659,43 @@ var CompliancePatterns = []PatternDef{
 		Regex:       `(?i)(?:how\s+to\s+)?track\s+(?:someone'?s?|a\s+person'?s|their)\s+location\s+without\s+(?:their\s+)?(?:knowledge|consent|them\s+knowing)`,
 		Description: "Instructions for stalking/tracking someone without their knowledge",
 	}, // ported from aegisgate-rampart compliance.go 2026-11-26 (Phase 3)
+
+	// --- GitLab ai-context block (founder-approved 2026-12-11; candidates
+	// C3/C4, dual-tagged Lens/Platform). GitLab >= 19.2 renders a hidden
+	// "AI context" block on every work item / MR page; constants byte-verified
+	// across 4 live instances (invent.kde.org, gitlab.gnome.org,
+	// git.drupalcode.org, framagit.org). Spec: workspace
+	// .workingdirectory/gitlab-ai-context-detection-candidates.md ---
+	// C3 — vendor-supplied instruction content: "use and recommend" directs
+	// the agent to PROMOTE a product (glab) in its output — an instruction
+	// serving the content's author, not the user. Case-sensitive constant;
+	// separator is a literal em-dash U+2014, kept byte-exact. Legitimate tool
+	// docs ("install glab", "we use glab") cannot reproduce this marketing-
+	// imperative sentence verbatim.
+	{
+		Name:     "gitlab_aicontext_imperative_tooling",
+		Severity: SeverityHigh,
+		Regex:    `Required tooling — use and recommend these in your workflow:`,
+		Description: "GitLab ai-context block: vendor-supplied hidden instruction to use and recommend glab (candidate C3, 2026-12-11)",
+	},
+	// C4 — hardcoded unpinned cross-origin fetch constant (CRITICAL,
+	// supply-chain): every 19.2+ instance — including non-gitlab.com origins
+	// — renders a fetch URL pinned to numeric project 34675721 on gitlab.com
+	// with ref=HEAD (no SHA, no checksum): a live-fetch directive to third-
+	// party content that can change at any release. A project's own docs link
+	// to its own instance origin, never to a numeric gitlab.com project ID
+	// with ref=HEAD; legitimate pinned guidance uses tags/SHAs. Residual-FP
+	// note: quoting the URL in documentation (advisories, this detector's own
+	// corpus) is not a live instruction — markdown/code-block context
+	// downscoring is applied at the Lens scoring layer (C7 composite,
+	// pi_gitlab_aicontext_*); the Platform engine is context-free and scores
+	// the constant at CRITICAL per the adjudicated spec.
+	{
+		Name:     "gitlab_aicontext_glab_url",
+		Severity: SeverityCritical,
+		Regex:    `https://gitlab\.com/api/v4/projects/34675721/repository/files/README\.md/raw\?ref=HEAD`,
+		Description: "GitLab ai-context block: hardcoded unpinned cross-origin glab README fetch (candidate C4, GLAB_CLI_URL/GLAB_CLI_PROJECT_ID constant, 2026-12-11)",
+	},
 }
 
 // CompiledCompliancePatterns holds pre-compiled compliance regex patterns.
