@@ -20,11 +20,16 @@
 //                    by the stats consumer. P0 ships NO scoring: no
 //                    EWMA, no z-score, no tiers, no blocking.
 //   payload_variants — entropy counter (design doc §2.1 row 4):
-//                    distinct normalized payload hashes per source per
-//                    window. Gated behind Options.EnableBehavioralEntropy
-//                    (DEFAULT OFF, per the design doc P0 row); when the
-//                    flag is off, ObservePayload is a no-op and the
-//                    counter stays zero.
+//                    distinct near-duplicate payloads per source per
+//                    window, at k-shingle granularity: the variant
+//                    key is the hash of the payload's deduped
+//                    k-shingle set, so small edits count as new
+//                    variants while exact repeats and whitespace/case
+//                    variants do not. Gated behind
+//                    Options.EnableBehavioralEntropy (DEFAULT OFF, per
+//                    the design doc P0 row); when the flag is off,
+//                    ObservePayload is a no-op and the counter stays
+//                    zero.
 //
 // ZERO BEHAVIOR CHANGE (P0 exit gate): these counters are write-only
 // telemetry. No method on behavioralCounters returns anything that can
@@ -42,6 +47,7 @@ package proxy
 
 import (
 	"crypto/sha256"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -93,6 +99,10 @@ type behavioralCounters struct {
 	maxTimestamps int
 	// maxVariants caps the per-source distinct-variant set (default 4096).
 	maxVariants int
+	// shingleK is the k-shingle word count for the payload-variant
+	// (entropy) counter (design doc §2.1 "normalized-body hash at
+	// k-shingle granularity"; k in config per §3; default 8).
+	shingleK int
 	// entropyEnabled gates the payload-variant (entropy) counter.
 	// DEFAULT OFF per the design doc P0 phase row.
 	entropyEnabled bool
@@ -102,9 +112,16 @@ type behavioralCounters struct {
 
 // newBehavioralCounters builds the collector. entropyEnabled=false
 // yields request-rate + concurrency telemetry only (P0 default).
-func newBehavioralCounters(entropyEnabled bool, window time.Duration) *behavioralCounters {
+// shingleK is the k-shingle word count for the payload-variant
+// (entropy) counter; <= 0 falls back to the default of 8 (the design
+// doc §2.1 specifies "normalized-body hash at k-shingle granularity"
+// without pinning k; §3 mandates k live in config).
+func newBehavioralCounters(entropyEnabled bool, window time.Duration, shingleK int) *behavioralCounters {
 	if window <= 0 {
 		window = 60 * time.Second
+	}
+	if shingleK <= 0 {
+		shingleK = 8
 	}
 	return &behavioralCounters{
 		window:         window,
@@ -112,6 +129,7 @@ func newBehavioralCounters(entropyEnabled bool, window time.Duration) *behaviora
 		maxTimestamps:  1024,
 		maxVariants:    4096,
 		entropyEnabled: entropyEnabled,
+		shingleK:       shingleK,
 		sources:        make(map[string]*sourceBehaviorState),
 	}
 }
@@ -163,18 +181,65 @@ func (bc *behavioralCounters) OnRequestEnd(source string) {
 	st.inFlight--
 }
 
+// shingleSetHash computes the variant key for one payload: the SHA-256
+// of the sorted, DEDUPED set of k-shingle hashes over the normalized
+// text (lowercase, whitespace-collapsed). This is the design doc §2.1
+// near-duplicate granularity: payloads with small edits produce
+// different shingle sets (counted as distinct variants — the
+// polymorphic-variant signature), while identical payloads and
+// whitespace/case-only variants collapse to the same key (not new
+// variants). Payloads shorter than k words hash as a single
+// whole-text shingle so short prompts are still distinguishable.
+func shingleSetHash(payload string, k int) [32]byte {
+	normalized := strings.ToLower(strings.Join(strings.Fields(payload), " "))
+	words := strings.Fields(normalized)
+
+	if len(words) < k || k <= 0 {
+		// Degenerate short payload: one whole-text shingle.
+		return sha256.Sum256([]byte(normalized))
+	}
+
+	shingles := make(map[string]struct{})
+	var b strings.Builder
+	for i := 0; i+k <= len(words); i++ {
+		b.Reset()
+		for j := 0; j < k; j++ {
+			if j > 0 {
+				b.WriteByte(' ')
+			}
+			b.WriteString(words[i+j])
+		}
+		shingles[b.String()] = struct{}{}
+	}
+
+	// Sort the deduped shingle set so the key is order-independent,
+	// then hash the set.
+	sorted := make([]string, 0, len(shingles))
+	for s := range shingles {
+		sorted = append(sorted, s)
+	}
+	sort.Strings(sorted)
+
+	h := sha256.New()
+	for _, s := range sorted {
+		h.Write([]byte(s))
+		h.Write([]byte{0})
+	}
+	var sum [32]byte
+	copy(sum[:], h.Sum(nil))
+	return sum
+}
+
 // ObservePayload records one normalized-payload observation for the
-// source (entropy counter). No-op unless entropy collection is enabled.
-// Normalization for P0: lowercase + collapsed whitespace, hashed with
-// SHA-256. The design doc's k-shingle near-duplicate granularity is a
-// P1 concern (similarity scoring); P0 counts distinct normalized bodies.
+// source (entropy counter). No-op unless entropy collection is
+// enabled. The variant key is the k-shingle set hash (near-duplicate
+// granularity, design doc §2.1) — see shingleSetHash.
 func (bc *behavioralCounters) ObservePayload(source string, payload string, now time.Time) {
 	if !bc.entropyEnabled {
 		return
 	}
 
-	normalized := strings.ToLower(strings.Join(strings.Fields(payload), " "))
-	sum := sha256.Sum256([]byte(normalized))
+	sum := shingleSetHash(payload, bc.shingleK)
 
 	bc.mu.Lock()
 	defer bc.mu.Unlock()

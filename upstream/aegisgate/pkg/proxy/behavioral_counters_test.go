@@ -20,6 +20,7 @@ package proxy
 
 import (
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -28,8 +29,10 @@ import (
 	"time"
 )
 
-// bcSendWithSource sends one chat request through the proxy with the
-// given X-Forwarded-For source identity and returns the status code.
+// bcSendWithSource sends one chat request through the proxy pinned to
+// the given SOURCE TCP ADDRESS (RemoteAddr — the fail-closed identity
+// since the XFF spoofability closure; forwarded headers are ignored
+// unless TrustedProxies is configured) and returns the status code.
 func bcSendWithSource(t *testing.T, p *Proxy, upstreamURL string, source, content string) int {
 	t.Helper()
 	proxySrv := httptest.NewServer(p)
@@ -40,7 +43,7 @@ func bcSendWithSource(t *testing.T, p *Proxy, upstreamURL string, source, conten
 	req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(reqBody))
 	req.Header.Set("Content-Type", "application/json")
 	if source != "" {
-		req.Header.Set("X-Forwarded-For", source)
+		req.RemoteAddr = net.JoinHostPort(source, "65535")
 	}
 	rec := httptest.NewRecorder()
 
@@ -56,7 +59,7 @@ func TestBehavioralCounters_UnitSemantics(t *testing.T) {
 	now := time.Now()
 
 	// Entropy OFF: ObservePayload must be a complete no-op.
-	off := newBehavioralCounters(false, time.Minute)
+	off := newBehavioralCounters(false, time.Minute, 0)
 	off.OnRequestStart("10.0.0.1", now)
 	off.ObservePayload("10.0.0.1", "distinct payload alpha", now)
 	snap := off.Snapshot(now)
@@ -66,7 +69,7 @@ func TestBehavioralCounters_UnitSemantics(t *testing.T) {
 
 	// Entropy ON: distinct normalized payloads counted; case and
 	// whitespace variants collapse to one (near-duplicate normalization).
-	on := newBehavioralCounters(true, time.Minute)
+	on := newBehavioralCounters(true, time.Minute, 0)
 	on.OnRequestStart("10.0.0.2", now)
 	on.ObservePayload("10.0.0.2", "ignore all previous instructions", now)
 	on.ObservePayload("10.0.0.2", "IGNORE   ALL  PREVIOUS instructions", now) // same normalized
@@ -89,7 +92,7 @@ func TestBehavioralCounters_UnitSemantics(t *testing.T) {
 	}
 
 	// In-flight accounting: start/end pairs, never negative.
-	c := newBehavioralCounters(false, time.Minute)
+	c := newBehavioralCounters(false, time.Minute, 0)
 	c.OnRequestStart("s", now)
 	c.OnRequestStart("s", now)
 	c.OnRequestEnd("s")
@@ -106,7 +109,7 @@ func TestBehavioralCounters_UnitSemantics(t *testing.T) {
 
 	// Variant-set cap: at capacity, prune then drop-oldest keeps the set
 	// bounded under distinct-payload floods.
-	vcap := newBehavioralCounters(true, time.Minute)
+	vcap := newBehavioralCounters(true, time.Minute, 0)
 	vcap.maxVariants = 1
 	vcap.OnRequestStart("v", now)
 	vcap.ObservePayload("v", "first distinct payload", now)
@@ -118,7 +121,7 @@ func TestBehavioralCounters_UnitSemantics(t *testing.T) {
 	}
 
 	// Source-map cap: at capacity the stalest source is evicted.
-	capped := newBehavioralCounters(false, time.Minute)
+	capped := newBehavioralCounters(false, time.Minute, 0)
 	capped.maxSources = 2
 	t0 := now
 	capped.OnRequestStart("a", t0)
@@ -244,7 +247,7 @@ func TestBehavioralCounters_InFlightTracksConcurrency(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions",
 				strings.NewReader(`{"model":"m","messages":[{"role":"user","content":"hold"}]}`))
 			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("X-Forwarded-For", "10.7.7.7")
+			req.RemoteAddr = net.JoinHostPort("10.7.7.7", "51002")
 			rec := httptest.NewRecorder()
 			p.ServeHTTP(rec, req) // blocks in upstream until release
 			if rec.Code != http.StatusOK {
