@@ -97,6 +97,20 @@ type Options struct {
 	// Default: true (blocking enabled after P2 validation: 91.67% TPR, 0% FPR).
 	// When false, P2 logs warnings and sets shadow headers but does not block.
 	ChainBlockingEnabled bool
+
+	// EnableBehavioralEntropy gates the P0 payload-variant (entropy)
+	// telemetry counter — distinct normalized payload hashes per source
+	// per window (BEHAVIORAL-DETECTION-DESIGN §2.1/§5, phase P0).
+	// DEFAULT OFF per the design doc; the request-rate and concurrency
+	// counters are always collected (pure telemetry, zero behavior
+	// change). No scoring at any flag value in P0.
+	EnableBehavioralEntropy bool
+
+	// BehavioralWindow is the retention window for the P0 per-source
+	// telemetry (rate timestamps, payload variants). Default 60s.
+	// Collection mechanics only — detection thresholds stay config
+	// (founder-owned) and do not exist in P0.
+	BehavioralWindow time.Duration
 }
 
 // TLSConfig holds TLS settings
@@ -147,6 +161,12 @@ type Proxy struct {
 	// outcome and the counters cannot drift apart.
 	blockedCount atomic.Int64
 	allowedCount atomic.Int64
+
+	// Behavioral P0 telemetry (2026-12-12): per-source request-rate,
+	// concurrency and (flag-gated) payload-variant counters, exposed
+	// via GetStatsStruct() and /api/v1/bridge. Write-only telemetry — never
+	// read on the request path, zero behavior change (design doc §5 P0).
+	behavioralCounters *behavioralCounters
 
 	// Scan result cache — avoids re-running regex on identical content.
 	// Keyed by SHA-256 hash of the extracted scan content.
@@ -431,6 +451,11 @@ func New(opts *Options) *Proxy {
 		complianceManager: compManager,
 	}
 
+	// Behavioral P0 telemetry (design doc §5 P0): always-on per-source
+	// request-rate + concurrency counters; payload-variant (entropy)
+	// counter only behind Options.EnableBehavioralEntropy (default off).
+	p.behavioralCounters = newBehavioralCounters(opts.EnableBehavioralEntropy, opts.BehavioralWindow)
+
 	// Initialize multi-turn attack detection
 	p.multiTurn = NewMultiTurnMiddleware(DefaultMultiTurnMiddlewareConfig())
 
@@ -640,6 +665,16 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	// Increment request counter
 	p.requestCount.Add(1)
 
+	// Behavioral P0 telemetry: per-source request-start (total + in-flight
+	// + window timestamp). The deferred end releases the in-flight slot
+	// on EVERY exit path below (fast-path, rate-limit, body error, block,
+	// pass-through, reverse-proxy completion). Write-only counters — they
+	// are never read on the request path, so request behavior is
+	// identical with them on (P0 exit gate: zero behavior change).
+	behavioralSource := getClientIP(req)
+	p.behavioralCounters.OnRequestStart(behavioralSource, time.Now())
+	defer p.behavioralCounters.OnRequestEnd(behavioralSource)
+
 	// Create shadow alert context for this request.
 	// Must be created before any detectors run so they can record alerts.
 	// SetShadowHeaders is called just before forwarding to upstream.
@@ -774,6 +809,12 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		// token smuggling and unicode attack detectors. Only scan the actual
 		// user/system message content, not the JSON envelope.
 		scanContent := extractContentFromRequest(bodyBytes)
+
+		// Behavioral P0 telemetry: payload-variant (entropy) observation,
+		// post-extraction pre-scan. No-op unless entropy collection is
+		// enabled via Options.EnableBehavioralEntropy (default off) —
+		// zero cost and zero counters when the flag is off.
+		p.behavioralCounters.ObservePayload(behavioralSource, scanContent, time.Now())
 
 		// Skip scanning if no user content was extracted (empty messages)
 		if scanContent != "" {
@@ -1907,6 +1948,10 @@ type StatsStruct struct {
 	AvgLatencyMs      float64
 	P99LatencyMs      float64
 	Errors            int64
+	// Sources carries the behavioral P0 per-source telemetry
+	// (requests_total, in_flight, window timestamps, payload_variants)
+	// exposed through /api/v1/bridge. Nil when no source has been seen.
+	Sources map[string]SourceBehaviorStats
 }
 
 // GetStatsStruct returns proxy statistics as a struct
@@ -1921,6 +1966,11 @@ func (p *Proxy) GetStatsStruct() *StatsStruct {
 		AvgLatencyMs:      0,
 		P99LatencyMs:      0,
 		Errors:            0,
+	}
+
+	// Behavioral P0 per-source telemetry snapshot (window-trimmed copy).
+	if p.behavioralCounters != nil {
+		stats.Sources = p.behavioralCounters.Snapshot(time.Now())
 	}
 
 	return stats

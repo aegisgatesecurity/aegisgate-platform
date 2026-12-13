@@ -39,11 +39,18 @@ import (
 )
 
 // bridgeStats is the JSON contract of GET /api/v1/bridge.
+//
+// Behavioral P0 (2026-12-12, design doc §2.1/§5): "sources" extends the
+// contract with per-source telemetry — request-rate window timestamps,
+// in-flight concurrency, and (flag-gated, default off) payload-variant
+// counts. Existing fields are unchanged; consumers that ignore "sources"
+// keep working (extend, not break).
 type bridgeStats struct {
-	Enabled       bool  `json:"enabled"`
-	TotalRequests int64 `json:"total_requests"`
-	Allowed       int64 `json:"allowed"`
-	Blocked       int64 `json:"blocked"`
+	Enabled       bool                                 `json:"enabled"`
+	TotalRequests int64                                `json:"total_requests"`
+	Allowed       int64                                `json:"allowed"`
+	Blocked       int64                                `json:"blocked"`
+	Sources       map[string]proxy.SourceBehaviorStats `json:"sources,omitempty"`
 }
 
 // bridgeStatsHandler builds the /api/v1/bridge handler. Counters are
@@ -69,6 +76,7 @@ func bridgeStatsHandler(px *proxy.Proxy, pb *bridge.PlatformBridge) http.Handler
 			TotalRequests: s.RequestsTotal,
 			Allowed:       s.RequestsAllowed,
 			Blocked:       s.RequestsBlocked,
+			Sources:       s.Sources,
 		})
 	}
 }

@@ -1048,7 +1048,15 @@ func main() {
 		EnableContentAnalysis:          tier.HasFeature(platformTier, tier.FeatureTrafficPattern),
 		EnableBehavioralAnalysis:       tier.HasFeature(platformTier, tier.FeatureMLBehavioral),
 		ChainBlockingEnabled:           cfg.Security.ChainBlockingEnabled,
-		EnforcementMode:                cfg.Security.EnforcementMode,
+		// Behavioral P0 (design doc §5): payload-variant entropy telemetry
+		// behind an explicit config flag, DEFAULT OFF. Opt-in via
+		// AEGISGATE_BEHAVIORAL_ENTROPY=true|1|yes until a config-file
+		// field is promoted through the config schema.
+		EnableBehavioralEntropy: func() bool {
+			v := os.Getenv("AEGISGATE_BEHAVIORAL_ENTROPY")
+			return v == "true" || v == "1" || v == "yes"
+		}(),
+		EnforcementMode: cfg.Security.EnforcementMode,
 		OnRateLimited: func(client string) {
 			metrics.RecordRateLimitHit(metrics.ServiceProxy, client)
 		},
