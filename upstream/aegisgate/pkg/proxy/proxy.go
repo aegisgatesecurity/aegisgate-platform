@@ -121,6 +121,22 @@ type Options struct {
 	// single whole-text shingle.
 	BehavioralShingleK int
 
+	// BehavioralSourceAlertZ is the P1 z-cutoff at which the three
+	// per-source counter features (request-rate, concurrency, payload
+	// variants) alert — MONITOR severity only (BEHAVIORAL-DETECTION-
+	// DESIGN §2.1/§5, phase P1). CONFIG, never a constant (§3
+	// FP-tuning doctrine): <= 0 keeps the founder-owned expert-profile
+	// defaults. Wired from security.behavioral_source_alert_z.
+	BehavioralSourceAlertZ float64
+
+	// BehavioralSourceCriticalZ is the P1 critical z-cutoff for the
+	// per-source counter features. It moves the score normalization
+	// only — in P1 it can NEVER escalate an alert above monitor
+	// severity (structural: the alert path is a log + counter, no
+	// block API). <= 0 keeps the profile defaults. Wired from
+	// security.behavioral_source_critical_z.
+	BehavioralSourceCriticalZ float64
+
 	// TrustedProxies is the fail-closed trust list (CIDRs or bare IPs)
 	// for forwarded-header identity. DEFAULT EMPTY = honor NO
 	// X-Forwarded-For / X-Real-IP header from anyone — identity is the
@@ -552,10 +568,12 @@ func New(opts *Options) *Proxy {
 		slog.Info("Behavioral analysis enabled (alert-only)")
 	}
 
-	// Phase 4b v1: behavioral monitor — always on (self-baselining is
-	// statistical, no training data, monitor-only). Founder-gated
-	// promotion to the block gate happens after shadow validation.
-	p.behavioral = newBehavioralMonitor()
+	// Phase 4b v1 + behavioral P1: behavioral monitor — always on
+	// (self-baselining is the FP control; monitor-only, founder-gated
+	// promotion to the block gate happens after shadow validation).
+	// P1 z-cutoffs come from config, <=0 = founder-owned profile
+	// defaults.
+	p.behavioral = newBehavioralMonitorConfigured(opts.BehavioralSourceAlertZ, opts.BehavioralSourceCriticalZ)
 	slog.Info("Behavioral monitor enabled (Phase 4b v1, monitor-only)")
 
 	// Encoded-injection conditional decode: MONITOR-FIRST per founder
@@ -795,6 +813,16 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		// Monitor-only; never blocks in v1 (14-day founder-gated
 		// shadow validation before any R2-gate promotion).
 		p.behavioral.OnRequestStart(p.clientIP(req), len(bodyBytes), tcCount, tcDistinct)
+
+		// Behavioral P1: feed the P0 per-source counters into the 4b
+		// feature vector (design §2.1/§5, phase P1). Request-rate comes
+		// from the window timestamps, concurrency from in_flight,
+		// payload-variants from the shingle set — all read from the
+		// counters (single source of truth). MONITOR SEVERITY ONLY:
+		// these values never influence the request decision in P1.
+		if rate, inFlight, variants, ok := p.behavioralCounters.SourceFeatures(behavioralSource, time.Now()); ok {
+			p.behavioral.OnSourceBehavior(behavioralSource, rate, float64(inFlight), float64(variants))
+		}
 
 		// P2 Chain Blocking: If chain analysis detected an attack pattern
 		// (escalation, exfiltration, or recon) and blocking is enabled,

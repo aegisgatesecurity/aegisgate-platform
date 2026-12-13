@@ -298,6 +298,34 @@ func (bc *behavioralCounters) Snapshot(now time.Time) map[string]SourceBehaviorS
 	return out
 }
 
+// SourceFeatures returns the P1 per-source feature inputs for ONE
+// source, computed inside the counters (single source of truth —
+// never a second copy of the window math). request-rate is the count
+// of in-window request-start timestamps normalized to requests/min;
+// inFlight is the live concurrency; payloadVariants is the distinct
+// in-window k-shingle variant count (0 unless entropy is enabled).
+// ok=false when the source has never been seen.
+//
+// P1 (design §2.1/§5): these three values are the ONLY read path from
+// the P0 counters, and they feed the 4b feature vector — never a
+// request decision.
+func (bc *behavioralCounters) SourceFeatures(source string, now time.Time) (requestRatePerMin float64, inFlight, payloadVariants int64, ok bool) {
+	bc.mu.Lock()
+	defer bc.mu.Unlock()
+
+	st := bc.sources[source]
+	if st == nil {
+		return 0, 0, 0, false
+	}
+	cutoff := now.Add(-bc.window)
+	bc.pruneSourceLocked(st, cutoff, now)
+	if bc.window <= 0 {
+		return 0, st.inFlight, int64(len(st.variantSeen)), true
+	}
+	requestRatePerMin = float64(len(st.timestamps)) / bc.window.Minutes()
+	return requestRatePerMin, st.inFlight, int64(len(st.variantSeen)), true
+}
+
 // pruneSourceLocked drops out-of-window timestamps and variants.
 func (bc *behavioralCounters) pruneSourceLocked(st *sourceBehaviorState, cutoff, now time.Time) {
 	// Timestamps: find the first index inside the window.
