@@ -38,8 +38,31 @@ const (
 	bfRequestInterarrivalMean
 	bfBurstFactor
 	bfCacheHitRate
+	// Behavioral P1 (design §2.1/§5): the P0 per-source counters as
+	// features. Appended AFTER the 4b v1 features so existing profile
+	// indices never shift.
+	bfSourceRequestRate
+	bfSourceConcurrency
+	bfSourcePayloadVariants
 	bfFeatureCount
 )
+
+// p1SourceFeatures are the profile feature names of the three P1
+// per-source features, in feature-vector order. An alert whose top
+// feature is one of these is emitted with
+// metrics.ReasonBehavioralAnomaly at MONITOR severity only.
+var p1SourceFeatures = [3]string{"source-request-rate", "source-concurrency", "source-payload-variants"}
+
+// isP1SourceFeature reports whether the named top feature belongs to
+// the P1 per-source tiering surface.
+func isP1SourceFeature(name string) bool {
+	for _, n := range p1SourceFeatures {
+		if n == name {
+			return true
+		}
+	}
+	return false
+}
 
 // behavioralClientState is the per-client accumulator + pending exchange.
 type behavioralClientState struct {
@@ -57,6 +80,15 @@ type behavioralClientState struct {
 	pendingReqBytes     int
 	pendingToolCalls    int
 	pendingDistinctTool int
+
+	// P1 per-source counter features (staged at request start from the
+	// behavioralCounters, consumed at response complete). haveSource
+	// is false until the counters have seen the source — until then
+	// the vector carries the expert prior (neutral cold start).
+	pendingSourceRatePerMin float64
+	pendingSourceInFlight   float64
+	pendingSourceVariants   float64
+	haveSourceFeatures      bool
 }
 
 // behavioralMaxClients bounds the per-agent baseline map (each agent
@@ -78,11 +110,45 @@ type behavioralMonitor struct {
 	observations  int
 	alerts        int
 	lowConfAlerts int
-	evictedAgents int
+	// sourceAnomalyAlerts counts P1 per-source tiering alerts
+	// (top feature = one of the three counter features) — all at
+	// monitor severity.
+	sourceAnomalyAlerts int
+	evictedAgents       int
 }
 
 func newBehavioralMonitor() *behavioralMonitor {
+	return newBehavioralMonitorConfigured(0, 0)
+}
+
+// newBehavioralMonitorConfigured builds the monitor with P1 tiering
+// z-cutoffs taken from CONFIG/profile data (FP-tuning doctrine §3:
+// thresholds are config, never constants in code paths).
+// sourceAlertZ/sourceCriticalZ override the profile's AlertZ/CriticalZ
+// for the three P1 per-source features ONLY; <= 0 keeps the
+// founder-owned profile defaults. The 4b v1 features are never
+// touched by these knobs.
+func newBehavioralMonitorConfigured(sourceAlertZ, sourceCriticalZ float64) *behavioralMonitor {
 	profile := platformbehavioral.DefaultProfile()
+	// Config override: a copy of the profile, never the shared default.
+	if sourceAlertZ > 0 || sourceCriticalZ > 0 {
+		override := *profile
+		feats := make([]platformbehavioral.FeatureSpec, len(profile.Features))
+		copy(feats, profile.Features)
+		override.Features = feats
+		for i := range override.Features {
+			if !isP1SourceFeature(override.Features[i].Name) {
+				continue
+			}
+			if sourceAlertZ > 0 {
+				override.Features[i].AlertZ = sourceAlertZ
+			}
+			if sourceCriticalZ > 0 {
+				override.Features[i].CriticalZ = sourceCriticalZ
+			}
+		}
+		profile = &override
+	}
 	d, err := platformbehavioral.New(profile)
 	if err != nil {
 		// DefaultProfile is validated by its own tests; a failure here is
@@ -170,6 +236,25 @@ func (m *behavioralMonitor) evictLRUQuarter() {
 	m.evictedAgents += n
 }
 
+// OnSourceBehavior stages the P1 per-source counter features for the
+// next exchange of this client (behavioral P1, design §2.1/§5). Called
+// by the proxy at request-start time with the values read from the P0
+// behavioralCounters (request-rate, in-flight concurrency, payload
+// variants). Monitor-only: these values feed the 4b feature vector and
+// can NEVER influence a request decision in P1.
+func (m *behavioralMonitor) OnSourceBehavior(client string, requestRatePerMin, inFlight, payloadVariants float64) {
+	if m == nil || client == "" {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cs := m.client(client)
+	cs.pendingSourceRatePerMin = requestRatePerMin
+	cs.pendingSourceInFlight = inFlight
+	cs.pendingSourceVariants = payloadVariants
+	cs.haveSourceFeatures = true
+}
+
 // OnResponseComplete closes the exchange: computes the feature vector,
 // learns it into the baseline, scores it, and emits a monitor-only
 // SOC alert on anomaly (never blocks; v1 is shadow).
@@ -226,6 +311,16 @@ func (m *behavioralMonitor) OnResponseComplete(client string, respBytes, finding
 	}
 	fv[bfCacheHitRate] = cs.cacheHitEWMA
 
+	// Behavioral P1: the per-source counter features. When the counters
+	// have not seen this source (no OnSourceBehavior call yet), the
+	// expert prior keeps the surface neutral — a missing counter must
+	// never manufacture an anomaly.
+	if cs.haveSourceFeatures {
+		fv[bfSourceRequestRate] = cs.pendingSourceRatePerMin
+		fv[bfSourceConcurrency] = cs.pendingSourceInFlight
+		fv[bfSourcePayloadVariants] = cs.pendingSourceVariants
+	}
+
 	m.observations++
 
 	// Learn, then score (learning first so the observation is part of the
@@ -242,6 +337,17 @@ func (m *behavioralMonitor) OnResponseComplete(client string, respBytes, finding
 		if res.Confidence == platformbehavioral.ConfidenceProvisional {
 			m.lowConfAlerts++
 		}
+		// Behavioral P1 (design §2.1 tiering row / §5 phase P1): when
+		// the anomaly's top feature is one of the per-source counter
+		// features, the alert is attributed to the P1 tiering surface.
+		// MONITOR SEVERITY ONLY — the same R2 enforcement-mode gate as
+		// 4b v1: a SOC log line and a stats counter. It NEVER reaches
+		// the block path, NEVER records ReasonBehavioral(Anomaly) as a
+		// block reason, and cannot escalate above monitor in P1
+		// (structural: this block has no writer, no block API).
+		if isP1SourceFeature(res.TopFeature) {
+			m.sourceAnomalyAlerts++
+		}
 	}
 	// Decide the alert INSIDE the lock: reading m.alerts after Unlock
 	// raced concurrent exchanges (data race found by the behavioral P0
@@ -250,10 +356,16 @@ func (m *behavioralMonitor) OnResponseComplete(client string, respBytes, finding
 	m.mu.Unlock()
 
 	// SOC alert (monitor-only; the block reason exists for the future
-	// R2-gate promotion but v1 NEVER records it).
+	// R2-gate promotion but v1 NEVER records it). P1: a per-source
+	// counter anomaly is attributed reason=behavioral_source_anomaly —
+	// same monitor severity, never a block record.
 	if shouldAlert {
+		reason := metrics.ReasonBehavioral
+		if isP1SourceFeature(res.TopFeature) {
+			reason = metrics.ReasonBehavioralAnomaly
+		}
 		slog.Warn("Behavioral anomaly detected (monitor-only)",
-			"reason", metrics.ReasonBehavioral,
+			"reason", reason,
 			"client", client,
 			"score", fmt.Sprintf("%.3f", res.Score),
 			"confidence", string(res.Confidence),
@@ -270,7 +382,10 @@ type BehavioralStats struct {
 	Observations  int `json:"observations"`
 	Alerts        int `json:"alerts"`
 	LowConfAlerts int `json:"low_confidence_alerts"`
-	EvictedAgents int `json:"evicted_agents"`
+	// SourceAnomalyAlerts is the P1 per-source tiering alert count
+	// (ReasonBehavioralAnomaly, monitor severity only).
+	SourceAnomalyAlerts int `json:"source_anomaly_alerts"`
+	EvictedAgents       int `json:"evicted_agents"`
 }
 
 func (m *behavioralMonitor) Stats() BehavioralStats {
@@ -280,10 +395,11 @@ func (m *behavioralMonitor) Stats() BehavioralStats {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return BehavioralStats{
-		Agents:        len(m.clients),
-		Observations:  m.observations,
-		Alerts:        m.alerts,
-		LowConfAlerts: m.lowConfAlerts,
-		EvictedAgents: m.evictedAgents,
+		Agents:              len(m.clients),
+		Observations:        m.observations,
+		Alerts:              m.alerts,
+		LowConfAlerts:       m.lowConfAlerts,
+		SourceAnomalyAlerts: m.sourceAnomalyAlerts,
+		EvictedAgents:       m.evictedAgents,
 	}
 }

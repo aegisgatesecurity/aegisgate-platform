@@ -206,6 +206,36 @@ type SecurityConfig struct {
 	// Env override: AEGISGATE_BEHAVIORAL_ENTROPY=true|1|yes.
 	EnableBehavioralEntropy bool `yaml:"enable_behavioral_entropy"`
 
+	// Behavioral P1 (design §2.1/§5, phase P1 — monitor severity only).
+	// The tiering z-cutoffs and window knobs are CONFIG, never constants
+	// (FP-tuning doctrine §3). Defaults (zero values) keep the
+	// founder-owned expert-profile cutoffs and the 60s window.
+
+	// BehavioralWindow is the retention/rate window for the per-source
+	// behavioral counters (request-rate timestamps, payload variants).
+	// Zero = default 60s. Env override: AEGISGATE_BEHAVIORAL_WINDOW
+	// (seconds).
+	BehavioralWindow time.Duration `yaml:"behavioral_window"`
+
+	// BehavioralShingleK is the k-shingle word count for the
+	// payload-variant (entropy) counter near-duplicate granularity.
+	// Zero = default 8. Env override: AEGISGATE_BEHAVIORAL_SHINGLE_K.
+	BehavioralShingleK int `yaml:"behavioral_shingle_k"`
+
+	// BehavioralSourceAlertZ is the z-cutoff at which the three
+	// per-source counter features (request-rate, concurrency, payload
+	// variants) alert. MONITOR severity only in P1 — this knob can
+	// never produce a block. Zero/negative = founder-owned expert
+	// profile default (fail-to-monitor). Env override:
+	// AEGISGATE_BEHAVIORAL_SOURCE_ALERT_Z.
+	BehavioralSourceAlertZ float64 `yaml:"behavioral_source_alert_z"`
+
+	// BehavioralSourceCriticalZ is the critical z-cutoff for the same
+	// features (score normalization only; P1 alert severity is pinned
+	// to monitor and can never escalate). Zero/negative = profile
+	// default. Env override: AEGISGATE_BEHAVIORAL_SOURCE_CRITICAL_Z.
+	BehavioralSourceCriticalZ float64 `yaml:"behavioral_source_critical_z"`
+
 	// TrustedProxies is the fail-closed list of proxy IPs/CIDRs whose
 	// X-Forwarded-For / X-Real-IP headers are honored for client
 	// identity (per-source behavioral counters and other identity-keyed
@@ -754,6 +784,31 @@ func (c *Config) applyEnvOverrides() {
 	if v := os.Getenv("AEGISGATE_BEHAVIORAL_ENTROPY"); v != "" {
 		lv := strings.ToLower(v)
 		c.Security.EnableBehavioralEntropy = lv == "true" || lv == "1" || lv == "yes"
+	}
+
+	// Behavioral P1 window/knob env overrides (config schema fields are
+	// the primary surface; env vars follow the house pattern). Invalid
+	// values are ignored, which keeps the fail-to-monitor defaults —
+	// a bad override can never silently tighten or loosen tiering.
+	if v := os.Getenv("AEGISGATE_BEHAVIORAL_WINDOW"); v != "" {
+		if secs, err := strconv.Atoi(v); err == nil && secs > 0 {
+			c.Security.BehavioralWindow = time.Duration(secs) * time.Second
+		}
+	}
+	if v := os.Getenv("AEGISGATE_BEHAVIORAL_SHINGLE_K"); v != "" {
+		if k, err := strconv.Atoi(v); err == nil && k > 0 {
+			c.Security.BehavioralShingleK = k
+		}
+	}
+	if v := os.Getenv("AEGISGATE_BEHAVIORAL_SOURCE_ALERT_Z"); v != "" {
+		if z, err := strconv.ParseFloat(v, 64); err == nil && z > 0 {
+			c.Security.BehavioralSourceAlertZ = z
+		}
+	}
+	if v := os.Getenv("AEGISGATE_BEHAVIORAL_SOURCE_CRITICAL_Z"); v != "" {
+		if z, err := strconv.ParseFloat(v, 64); err == nil && z > 0 {
+			c.Security.BehavioralSourceCriticalZ = z
+		}
 	}
 
 	// Trusted proxies (fail-closed forwarded-header identity gate).

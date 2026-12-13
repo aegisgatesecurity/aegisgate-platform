@@ -78,6 +78,14 @@ func DefaultProfile() *Profile {
 			{Name: "request-interarrival-mean", Weight: 0.5, ExpMean: 8.0, ExpStd: 6.0, AlertZ: 4, CriticalZ: 6, Description: "Seconds between requests (session tempo)"},
 			{Name: "burst-factor", Weight: 0.75, ExpMean: 1.0, ExpStd: 0.5, AlertZ: 4, CriticalZ: 6, Description: "Peak requests/min over session mean"},
 			{Name: "cache-hit-rate", Weight: 0.5, ExpMean: 0.3, ExpStd: 0.2, AlertZ: 4, CriticalZ: 6, Description: "Scan-cache hit rate (data-flow surface)"},
+			// Behavioral P1 (design §2.1, phase P1 — monitor severity only):
+			// the P0 per-source counters promoted into the feature vector.
+			// Values here are founder-owned cold-start priors; the live
+			// z-cutoffs are config-driven (security.behavioral_* in the
+			// platform config schema), never hardcoded in code paths.
+			{Name: "source-request-rate", Weight: 1.0, ExpMean: 30.0, ExpStd: 20.0, AlertZ: 3, CriticalZ: 5, Description: "Per-source requests/min over the counter window"},
+			{Name: "source-concurrency", Weight: 1.0, ExpMean: 1.0, ExpStd: 1.0, AlertZ: 3, CriticalZ: 4, Description: "Per-source in-flight requests (concurrent probing)"},
+			{Name: "source-payload-variants", Weight: 1.0, ExpMean: 1.0, ExpStd: 1.0, AlertZ: 3, CriticalZ: 5, Description: "Distinct k-shingle payload variants per source per window (polymorphic signature)"},
 		},
 	}
 }

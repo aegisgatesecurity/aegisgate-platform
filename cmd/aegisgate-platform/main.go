@@ -1054,6 +1054,16 @@ func main() {
 		// 2026-12-12); AEGISGATE_BEHAVIORAL_ENTROPY=true|1|yes remains
 		// as an env override (applied by platformconfig).
 		EnableBehavioralEntropy: cfg.Security.EnableBehavioralEntropy,
+		// Behavioral P1 (design doc §2.1/§5, phase P1): the per-source
+		// counter window, shingle k, and the tiering z-cutoffs — all
+		// CONFIG, never constants (FP-tuning doctrine §3). Zero values
+		// keep the proxy's safe defaults (60s window, k=8, founder-owned
+		// profile z-cutoffs). MONITOR SEVERITY ONLY: the alert reason
+		// ReasonBehavioralAnomaly is never a block reason in P1.
+		BehavioralWindow:          cfg.Security.BehavioralWindow,
+		BehavioralShingleK:        cfg.Security.BehavioralShingleK,
+		BehavioralSourceAlertZ:    cfg.Security.BehavioralSourceAlertZ,
+		BehavioralSourceCriticalZ: cfg.Security.BehavioralSourceCriticalZ,
 		// Fail-closed forwarded-header identity gate (XFF spoofability
 		// closure, 2026-12-12): empty = honor NO X-Forwarded-For /
 		// X-Real-IP header; identity is the TCP RemoteAddr. Deployments

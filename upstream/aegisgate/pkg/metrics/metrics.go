@@ -984,21 +984,22 @@ func (s Stats) String() string {
 
 // Block reason constants for security categorization
 const (
-	ReasonInjection    = "injection"
-	ReasonPII          = "pii"
-	ReasonSecrets      = "secrets"
-	ReasonMalware      = "malware"
-	ReasonMultiTurn    = "multiturn"
-	ReasonMLThreat     = "ml_threat"
-	ReasonMLThreatHigh = "ml_threat_high_confidence"
-	ReasonAtlas        = "atlas"
-	ReasonRateLimit    = "rate_limit"
-	ReasonPolicy       = "policy"
-	ReasonToolChain    = "tool_chain"
-	ReasonMonitored    = "monitored"
-	ReasonFederatedIOC = "federated_ioc"
-	ReasonBehavioral   = "behavioral_anomaly" // Phase 4b v1: monitor-only (never recorded as a block in v1)
-	ReasonUnknown      = "unknown"
+	ReasonInjection         = "injection"
+	ReasonPII               = "pii"
+	ReasonSecrets           = "secrets"
+	ReasonMalware           = "malware"
+	ReasonMultiTurn         = "multiturn"
+	ReasonMLThreat          = "ml_threat"
+	ReasonMLThreatHigh      = "ml_threat_high_confidence"
+	ReasonAtlas             = "atlas"
+	ReasonRateLimit         = "rate_limit"
+	ReasonPolicy            = "policy"
+	ReasonToolChain         = "tool_chain"
+	ReasonMonitored         = "monitored"
+	ReasonFederatedIOC      = "federated_ioc"
+	ReasonBehavioral        = "behavioral_anomaly"        // Phase 4b v1: monitor-only (never recorded as a block in v1)
+	ReasonBehavioralAnomaly = "behavioral_source_anomaly" // Behavioral P1: per-source counter anomalies (request-rate/concurrency/payload-variants) — MONITOR SEVERITY ONLY in P1, never a block reason
+	ReasonUnknown           = "unknown"
 )
 
 // securityBlocksTotal tracks security blocks by reason
