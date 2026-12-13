@@ -243,11 +243,15 @@ func (m *behavioralMonitor) OnResponseComplete(client string, respBytes, finding
 			m.lowConfAlerts++
 		}
 	}
+	// Decide the alert INSIDE the lock: reading m.alerts after Unlock
+	// raced concurrent exchanges (data race found by the behavioral P0
+	// -race gate, 2026-12-12). Same semantics, no unsynchronized read.
+	shouldAlert := res.Anomaly && m.alerts > alertsBefore
 	m.mu.Unlock()
 
 	// SOC alert (monitor-only; the block reason exists for the future
 	// R2-gate promotion but v1 NEVER records it).
-	if res.Anomaly && m.alerts > alertsBefore {
+	if shouldAlert {
 		slog.Warn("Behavioral anomaly detected (monitor-only)",
 			"reason", metrics.ReasonBehavioral,
 			"client", client,
