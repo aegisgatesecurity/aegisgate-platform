@@ -99,8 +99,8 @@ type Options struct {
 	ChainBlockingEnabled bool
 
 	// EnableBehavioralEntropy gates the P0 payload-variant (entropy)
-	// telemetry counter — distinct normalized payload hashes per source
-	// per window (BEHAVIORAL-DETECTION-DESIGN §2.1/§5, phase P0).
+	// telemetry counter — distinct shingle-set hashes per source per
+	// window (BEHAVIORAL-DETECTION-DESIGN §2.1/§5, phase P0).
 	// DEFAULT OFF per the design doc; the request-rate and concurrency
 	// counters are always collected (pure telemetry, zero behavior
 	// change). No scoring at any flag value in P0.
@@ -111,6 +111,25 @@ type Options struct {
 	// Collection mechanics only — detection thresholds stay config
 	// (founder-owned) and do not exist in P0.
 	BehavioralWindow time.Duration
+
+	// BehavioralShingleK is the k-shingle word count for the
+	// payload-variant (entropy) counter — the design doc's
+	// near-duplicate granularity ("normalized-body hash at k-shingle
+	// granularity", §2.1). The doc leaves k unspecified numerically but
+	// §3 mandates it live in config, so it is an Option with a safe
+	// default of 8 (<= 0 → 8). Payloads shorter than k words hash as a
+	// single whole-text shingle.
+	BehavioralShingleK int
+
+	// TrustedProxies is the fail-closed trust list (CIDRs or bare IPs)
+	// for forwarded-header identity. DEFAULT EMPTY = honor NO
+	// X-Forwarded-For / X-Real-IP header from anyone — identity is the
+	// TCP RemoteAddr only, so a direct client cannot forge a false
+	// source identity for the behavioral counters (or any other
+	// identity-keyed surface). Deployments behind an LB/CDN that relied
+	// on XFF-derived identity MUST now list their proxy ranges here
+	// (XFF spoofability closure, founder GO 2026-12-12).
+	TrustedProxies []string
 }
 
 // TLSConfig holds TLS settings
@@ -167,6 +186,10 @@ type Proxy struct {
 	// via GetStatsStruct() and /api/v1/bridge. Write-only telemetry — never
 	// read on the request path, zero behavior change (design doc §5 P0).
 	behavioralCounters *behavioralCounters
+
+	// trustedProxies is the parsed Options.TrustedProxies list gating
+	// forwarded-header identity (fail-closed: empty = RemoteAddr only).
+	trustedProxies trustedProxyList
 
 	// Scan result cache — avoids re-running regex on identical content.
 	// Keyed by SHA-256 hash of the extracted scan content.
@@ -454,9 +477,16 @@ func New(opts *Options) *Proxy {
 	// Behavioral P0 telemetry (design doc §5 P0): always-on per-source
 	// request-rate + concurrency counters; payload-variant (entropy)
 	// counter only behind Options.EnableBehavioralEntropy (default off).
-	p.behavioralCounters = newBehavioralCounters(opts.EnableBehavioralEntropy, opts.BehavioralWindow)
+	p.behavioralCounters = newBehavioralCounters(opts.EnableBehavioralEntropy, opts.BehavioralWindow, opts.BehavioralShingleK)
 
-	// Initialize multi-turn attack detection
+	// Fail-closed forwarded-header trust gate (XFF spoofability
+	// closure): parse once at construction; empty list means no
+	// forwarded header is ever honored.
+	p.trustedProxies = parseTrustedProxies(opts.TrustedProxies)
+
+	// Initialize multi-turn attack detection. Session identity's
+	// IP fallback is FAIL-CLOSED (RemoteAddr only) since the XFF
+	// spoofability closure — see ExtractConversationID.
 	p.multiTurn = NewMultiTurnMiddleware(DefaultMultiTurnMiddlewareConfig())
 
 	// v4.5.0 P1: Scanner-level session tracker for L1/L2 finding correlation
@@ -671,7 +701,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	// pass-through, reverse-proxy completion). Write-only counters — they
 	// are never read on the request path, so request behavior is
 	// identical with them on (P0 exit gate: zero behavior change).
-	behavioralSource := getClientIP(req)
+	behavioralSource := p.clientIP(req)
 	p.behavioralCounters.OnRequestStart(behavioralSource, time.Now())
 	defer p.behavioralCounters.OnRequestEnd(behavioralSource)
 
@@ -764,7 +794,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		// Phase 4b v1: behavioral monitor (request-side features).
 		// Monitor-only; never blocks in v1 (14-day founder-gated
 		// shadow validation before any R2-gate promotion).
-		p.behavioral.OnRequestStart(getClientIP(req), len(bodyBytes), tcCount, tcDistinct)
+		p.behavioral.OnRequestStart(p.clientIP(req), len(bodyBytes), tcCount, tcDistinct)
 
 		// P2 Chain Blocking: If chain analysis detected an attack pattern
 		// (escalation, exfiltration, or recon) and blocking is enabled,
@@ -1033,7 +1063,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 						}
 					}
 					if len(names) > 0 {
-						p.encodedInjection.Record(getClientIP(req), req.URL.Path, decoded, names, critical)
+						p.encodedInjection.Record(p.clientIP(req), req.URL.Path, decoded, names, critical)
 					}
 				}
 			}
@@ -1431,7 +1461,7 @@ func (p *Proxy) modifyResponse(resp *http.Response) (err error) {
 	var bmFindings int
 	var bmCacheHit bool
 	if resp.Request != nil {
-		defer p.behavioral.OnResponseComplete(getClientIP(resp.Request), len(bodyBytes), bmFindings, bmCacheHit)
+		defer p.behavioral.OnResponseComplete(p.clientIP(resp.Request), len(bodyBytes), bmFindings, bmCacheHit)
 	}
 
 	// Extract assistant content from JSON response before scanning,
@@ -1774,35 +1804,21 @@ func (p *Proxy) GetComplianceManager() *compliance.ComplianceManager {
 	return p.complianceManager
 }
 
-// getClientIP extracts the real client IP from an HTTP request
-// (moved from middleware_ml.go during the ML quarantine — used by the
-// multi-turn tracker and v4.5.0 integration).
+// getClientIP extracts the client identity for requests with no
+// trust-gated context: FAIL-CLOSED — the TCP RemoteAddr only.
+// Previously this honored X-Forwarded-For / X-Real-IP unconditionally,
+// handing any direct client a free false-identity primitive for the
+// per-source behavioral counters. Forwarded headers are now resolved
+// ONLY through Proxy.clientIP (Options.TrustedProxies gate,
+// chained-XFF rightmost-untrusted-hop) — see clientip.go.
 func getClientIP(r *http.Request) string {
-	// Check X-Forwarded-For header first
-	xff := r.Header.Get("X-Forwarded-For")
-	if xff != "" {
-		// Take the first IP in the chain
-		ips := strings.Split(xff, ",")
-		if len(ips) > 0 {
-			ip := strings.TrimSpace(ips[0])
-			if ip != "" {
-				return ip
-			}
-		}
-	}
+	return remoteAddrIP(r)
+}
 
-	// Check X-Real-IP header
-	xri := r.Header.Get("X-Real-IP")
-	if xri != "" {
-		return strings.TrimSpace(xri)
-	}
-
-	// Fall back to remote address
-	ip, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return ip
+// clientIP resolves the request source identity under this proxy's
+// trusted-proxy gate (Options.TrustedProxies; empty = RemoteAddr only).
+func (p *Proxy) clientIP(r *http.Request) string {
+	return clientIPFromTrusted(r, p.trustedProxies)
 }
 
 // SetEncodedInjectionPolicy promotes the conditional base64-encoded

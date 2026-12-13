@@ -196,6 +196,26 @@ type SecurityConfig struct {
 	// fail closed to monitor. Env override:
 	// AEGISGATE_ENCODED_INJECTION_MODE.
 	EncodedInjectionMode string `yaml:"encoded_injection_mode"`
+
+	// EnableBehavioralEntropy gates the P0 payload-variant (entropy)
+	// telemetry counter in the proxy — distinct k-shingle-set payloads
+	// per source per window (BEHAVIORAL-DETECTION-DESIGN §2.1/§5).
+	// DEFAULT OFF (zero value). Promoted from the env-only
+	// AEGISGATE_BEHAVIORAL_ENTROPY toggle to the config schema
+	// (2026-12-12); the env var remains as an override.
+	// Env override: AEGISGATE_BEHAVIORAL_ENTROPY=true|1|yes.
+	EnableBehavioralEntropy bool `yaml:"enable_behavioral_entropy"`
+
+	// TrustedProxies is the fail-closed list of proxy IPs/CIDRs whose
+	// X-Forwarded-For / X-Real-IP headers are honored for client
+	// identity (per-source behavioral counters and other identity-keyed
+	// surfaces). DEFAULT EMPTY = no forwarded header is trusted and
+	// identity is the TCP RemoteAddr only — a direct client cannot
+	// forge a false source identity. Deployments behind an LB/CDN that
+	// need XFF-derived identity MUST list their proxy ranges here
+	// (XFF spoofability closure, founder GO 2026-12-12).
+	// Env override: AEGISGATE_TRUSTED_PROXIES (comma-separated).
+	TrustedProxies []string `yaml:"trusted_proxies"`
 }
 
 // LoggingConfig holds structured logging settings
@@ -414,6 +434,10 @@ func DefaultConfig() *Config {
 			AllowedMethods:        []string{"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"},
 			AllowedHeaders:        []string{"Content-Type", "Authorization", "X-API-Key", "X-CSRF-Token"},
 			ChainBlockingEnabled:  true, // P2 chain blocking enabled after validation (91.67% TPR, 0% FPR)
+			// Fail-closed defaults (XFF spoofability closure, 2026-12-12):
+			// no forwarded header trusted, entropy telemetry off.
+			EnableBehavioralEntropy: false,
+			TrustedProxies:          []string{},
 		},
 		Logging: LoggingConfig{
 			Level:  "info",
@@ -722,6 +746,28 @@ func (c *Config) applyEnvOverrides() {
 
 	if v := os.Getenv("AEGISGATE_ENCODED_INJECTION_MODE"); v != "" {
 		c.Security.EncodedInjectionMode = v
+	}
+
+	// Behavioral entropy (P0 payload-variant telemetry, default off).
+	// The env var predates the config-schema field (2026-12-12) and
+	// stays as an override: true|1|yes enable.
+	if v := os.Getenv("AEGISGATE_BEHAVIORAL_ENTROPY"); v != "" {
+		lv := strings.ToLower(v)
+		c.Security.EnableBehavioralEntropy = lv == "true" || lv == "1" || lv == "yes"
+	}
+
+	// Trusted proxies (fail-closed forwarded-header identity gate).
+	if v := os.Getenv("AEGISGATE_TRUSTED_PROXIES"); v != "" {
+		parts := strings.Split(v, ",")
+		trimmed := make([]string, 0, len(parts))
+		for _, p := range parts {
+			if p = strings.TrimSpace(p); p != "" {
+				trimmed = append(trimmed, p)
+			}
+		}
+		if len(trimmed) > 0 {
+			c.Security.TrustedProxies = trimmed
+		}
 	}
 
 	// FIPS overrides

@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -24,7 +25,13 @@ import (
 )
 
 // bhvProxy builds a real proxy pointed at the mock upstream, with the
-// entropy flag configurable (P0: default off).
+// entropy flag configurable (P0: default off) and the test client's
+// loopback address in TrustedProxies — these tests drive a real HTTP
+// client from 127.0.0.1, so pinning the loopback as a trusted proxy
+// exercises the trusted-proxy XFF path end-to-end. The fail-closed
+// default (unconfigured trust list) is pinned by
+// TestBridgeStatsHandler_XFFIgnoredWithoutTrust below and in
+// pkg/proxy.
 func bhvProxy(t *testing.T, upstreamURL string, entropy bool) *proxy.Proxy {
 	t.Helper()
 	p := proxy.New(&proxy.Options{
@@ -33,6 +40,7 @@ func bhvProxy(t *testing.T, upstreamURL string, entropy bool) *proxy.Proxy {
 		Timeout:                 10 * time.Second,
 		RateLimit:               1000,
 		EnableBehavioralEntropy: entropy,
+		TrustedProxies:          []string{"127.0.0.0/8", "::1/128"},
 	})
 	if p == nil {
 		t.Fatal("proxy.New returned nil")
@@ -135,6 +143,41 @@ func TestBridgeStatsHandler_EntropyDefaultOff(t *testing.T) {
 	}
 	if s.PayloadVariants != 0 {
 		t.Errorf("payload_variants = %d with entropy default-off, want 0", s.PayloadVariants)
+	}
+}
+
+// TestBridgeStatsHandler_XFFIgnoredWithoutTrust pins the FAIL-CLOSED
+// default at the stats endpoint: with TrustedProxies unconfigured, a
+// client rotating forged X-Forwarded-For identities must NOT mint new
+// per-source counters — everything collapses onto the TCP RemoteAddr.
+func TestBridgeStatsHandler_XFFIgnoredWithoutTrust(t *testing.T) {
+	up := bshUpstream(t, "ok")
+	p := proxy.New(&proxy.Options{
+		Upstream:                up.URL,
+		MaxBodySize:             10 * 1024 * 1024,
+		Timeout:                 10 * time.Second,
+		RateLimit:               1000,
+		EnableBehavioralEntropy: true, // irrelevant here, but strictest case
+		// TrustedProxies deliberately NOT set — the default.
+	})
+	if p == nil {
+		t.Fatal("proxy.New returned nil")
+	}
+
+	for i := 0; i < 3; i++ {
+		if code := bhvSend(t, p, "1.2.3."+strconv.Itoa(i), "spoofed identity"); code != http.StatusOK {
+			t.Fatalf("forged-XFF request %d: got %d, want 200", i, code)
+		}
+	}
+
+	got := bshGet(t, p, nil)
+	if len(got.Sources) != 1 {
+		t.Fatalf("sources has %d entries, want exactly 1 (RemoteAddr) — forged XFF minted identities: %+v", len(got.Sources), got.Sources)
+	}
+	for src, st := range got.Sources {
+		if st.RequestsTotal != 3 {
+			t.Errorf("source %q requests_total = %d, want 3 (all forged identities collapse to RemoteAddr)", src, st.RequestsTotal)
+		}
 	}
 }
 

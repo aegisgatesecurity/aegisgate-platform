@@ -304,7 +304,7 @@ func (p *Proxy) recordKeyUsage(req *http.Request, sac *shadowAlertContext) {
 		KeyID:     keyID,
 		Timestamp: time.Now(),
 		ToolName:  toolName,
-		SourceIP:  getClientIP(req),
+		SourceIP:  p.clientIP(req),
 		Endpoint:  endpoint,
 	}
 

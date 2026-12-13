@@ -275,8 +275,11 @@ func ExtractConversationID(r *http.Request) string {
 	}
 
 	// 4. Last resort: client IP + User-Agent
-	// This is the least ideal option because it groups all requests from the
-	// same client (e.g., behind NAT, load tester) into one session.
+	// This is the least ideal option because it groups all requests from
+	// the same client (e.g., behind NAT, load tester) into one session.
+	// FAIL-CLOSED since the XFF spoofability closure: getClientIP no
+	// longer honors X-Forwarded-For/X-Real-IP unconditionally, so this
+	// fallback keys on the TCP RemoteAddr a direct peer cannot forge.
 	ip := getClientIP(r)
 	ua := r.Header.Get("User-Agent")
 	if ua == "" {

@@ -1048,14 +1048,18 @@ func main() {
 		EnableContentAnalysis:          tier.HasFeature(platformTier, tier.FeatureTrafficPattern),
 		EnableBehavioralAnalysis:       tier.HasFeature(platformTier, tier.FeatureMLBehavioral),
 		ChainBlockingEnabled:           cfg.Security.ChainBlockingEnabled,
-		// Behavioral P0 (design doc §5): payload-variant entropy telemetry
-		// behind an explicit config flag, DEFAULT OFF. Opt-in via
-		// AEGISGATE_BEHAVIORAL_ENTROPY=true|1|yes until a config-file
-		// field is promoted through the config schema.
-		EnableBehavioralEntropy: func() bool {
-			v := os.Getenv("AEGISGATE_BEHAVIORAL_ENTROPY")
-			return v == "true" || v == "1" || v == "yes"
-		}(),
+		// Behavioral P0 (design doc §5): payload-variant entropy
+		// telemetry behind an explicit flag, DEFAULT OFF. Promoted to
+		// the config schema (security.enable_behavioral_entropy,
+		// 2026-12-12); AEGISGATE_BEHAVIORAL_ENTROPY=true|1|yes remains
+		// as an env override (applied by platformconfig).
+		EnableBehavioralEntropy: cfg.Security.EnableBehavioralEntropy,
+		// Fail-closed forwarded-header identity gate (XFF spoofability
+		// closure, 2026-12-12): empty = honor NO X-Forwarded-For /
+		// X-Real-IP header; identity is the TCP RemoteAddr. Deployments
+		// behind an LB/CDN must list their proxy ranges in
+		// security.trusted_proxies (or AEGISGATE_TRUSTED_PROXIES).
+		TrustedProxies:  cfg.Security.TrustedProxies,
 		EnforcementMode: cfg.Security.EnforcementMode,
 		OnRateLimited: func(client string) {
 			metrics.RecordRateLimitHit(metrics.ServiceProxy, client)
