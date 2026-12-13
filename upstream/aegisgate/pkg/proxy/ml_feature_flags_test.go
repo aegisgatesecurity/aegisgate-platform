@@ -1,5 +1,11 @@
-//go:build aegisgate_ml
-// +build aegisgate_ml
+//go:build aegisgate_ml_legacy
+// +build aegisgate_ml_legacy
+
+// QUARANTINED 2026-12-12: this file targets the removed ThreatDetector
+// wiring (Options.MLThreatDetectionEnabled / MLShadowMode / Proxy.threatDetector
+// / CombinedDetector.SetThreatDetector) and has not compiled with the
+// aegisgate_ml tag since that removal. Kept under aegisgate_ml_legacy for
+// reference; un-quarantine only alongside a rewrite against the current API.
 
 // SPDX-License-Identifier: Apache-2.0
 // =========================================================================

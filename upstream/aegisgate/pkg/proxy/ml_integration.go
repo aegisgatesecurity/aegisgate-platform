@@ -102,6 +102,11 @@ func NewProxyWithConfig(cfg *config.Config) (*ProxyWithML, error) {
 
 		p.MLMiddleware = mlMiddleware
 
+		// Trust-gate the anomaly-log identity: the middleware resolves
+		// XFF/X-Real-IP through the owning proxy's TrustedProxies list
+		// (fail-closed; empty = RemoteAddr only) — see clientip.go.
+		mlMiddleware.trustedProxies = proxy.trustedProxies
+
 		// Add advanced ML features if enabled
 		if cfg.ML.EnablePromptInjectionDetection {
 			p.PromptInjectionDetector = ml.NewPromptInjectionDetector(cfg.ML.PromptInjectionSensitivity)
@@ -147,6 +152,11 @@ func NewProxyWithMLOptions(opts *Options, mlOpts *MLOptions) (*ProxyWithML, erro
 		}
 
 		p.MLMiddleware = mlMiddleware
+
+		// Trust-gate the anomaly-log identity: the middleware resolves
+		// XFF/X-Real-IP through the owning proxy's TrustedProxies list
+		// (fail-closed; empty = RemoteAddr only) — see clientip.go.
+		mlMiddleware.trustedProxies = proxy.trustedProxies
 
 		// Add advanced ML features
 		if mlOpts.EnablePromptInjectionDetection {

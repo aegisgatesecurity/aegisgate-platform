@@ -27,7 +27,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -38,8 +37,6 @@ import (
 
 // logger is the package-level logger
 var logger = slog.Default()
-
-// getClientIP extracts the client IP from the request, considering proxies
 
 // MLMiddlewareConfig holds configuration for ML anomaly detection middleware
 type MLMiddlewareConfig struct {
@@ -108,6 +105,13 @@ type MLMiddleware struct {
 	config *MLMiddlewareConfig
 	mu     sync.RWMutex
 	stats  *MLStats
+
+	// trustedProxies gates the client identity used in anomaly logs
+	// (logAnomalies): forwarded headers are resolved through the same
+	// fail-closed trusted-proxy gate as Proxy.clientIP (see clientip.go).
+	// nil (the default) = RemoteAddr only. Wired from the owning proxy
+	// in ml_integration.go.
+	trustedProxies trustedProxyList
 }
 
 // MLStats holds statistics about ML detection
@@ -368,7 +372,11 @@ func (m *MLMiddleware) logAnomalies(r *http.Request, result *MLAnomalyResult) {
 	logMsg := fmt.Sprintf("[ML_ANOMALY] Path: %s %s | Client: %s | Anomalies: %d | Blocked: %v",
 		r.Method,
 		r.URL.Path,
-		getClientIP(r),
+		// TRUST-GATED identity: forwarded headers resolved through the
+		// same fail-closed trusted-proxy gate as Proxy.clientIP —
+		// behind a configured LB the anomaly log records the REAL
+		// client; unconfigured it is the TCP RemoteAddr only.
+		clientIPFromTrusted(r, m.trustedProxies),
 		len(result.Anomalies),
 		result.ShouldBlock,
 	)

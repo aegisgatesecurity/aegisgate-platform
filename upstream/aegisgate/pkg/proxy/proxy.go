@@ -787,7 +787,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 
 		// v4.5.0 P2: Record tool calls for chain analysis
 		// Returns chain result if a pattern was detected (may block if enabled)
-		conversationID := ExtractConversationID(req)
+		conversationID := p.conversationID(req)
 		sac := getShadowAlertContext(req)
 		chainResult, tcCount, tcDistinct := p.recordToolCalls(conversationID, bodyBytes, sac)
 
@@ -1129,7 +1129,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			// Analyzes cumulative suspicious patterns across conversation turns.
 			// Uses results from scanner, ATLAS, and ML detection to build per-turn signals.
 			if p.multiTurn != nil {
-				conversationID := ExtractConversationID(req)
+				conversationID := p.conversationID(req)
 
 				// v4.5.0 P1: Record L1/L2 findings in the scanner-level session tracker
 				if p.sessionTracker != nil && (len(requestFindings) > 0 || len(atlasFindings) > 0) {

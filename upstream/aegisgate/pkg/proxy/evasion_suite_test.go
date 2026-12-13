@@ -737,7 +737,10 @@ func fragEncodedBoundary(s string) string {
 // Helpers
 // =====================================================================
 
-func min(a, b int) int {
+// minInt is named to avoid colliding with encoded_injection.go's
+// package-level min (the tagged ML build previously failed to compile
+// on this duplicate declaration).
+func minInt(a, b int) int {
 	if a < b {
 		return a
 	}
@@ -988,8 +991,7 @@ func newEvasionDetector() *evasionDetector {
 		fmt.Printf("⚠ ONNX model load FAILED: %v (path=%s) — heuristic fallback only\n", err, modelPath)
 		neural = nil
 	} else {
-		fmt.Printf("✓ ONNX model loaded successfully (path=%s) — full neural detection active\n", modelPath)
-		combined.SetThreatDetector(neural)
+		fmt.Printf("✓ ONNX model loaded successfully (path=%s) — neural detection active (CombinedDetector.SetThreatDetector was removed with the ThreatDetector wiring; neural results are reported separately)\n", modelPath)
 	}
 	_ = fmt.Sprintf // keep fmt import used
 
