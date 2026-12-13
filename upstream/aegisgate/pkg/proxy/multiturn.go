@@ -253,7 +253,28 @@ func buildTurnSignals(
 // a NAT, load tester, or shared developer machine) accumulate into a single
 // multi-turn session. Each distinct API key gets its own session, which is
 // the correct semantic for an API proxy.
+// ExtractConversationID derives a conversation identifier from the HTTP
+// request for callers with NO trust context: FAIL-CLOSED — the IP fallback
+// is the TCP RemoteAddr only (forwarded headers never honored here).
+// Callers running inside the Proxy MUST use Proxy.conversationID instead,
+// which resolves the same fallback through the trusted-proxy gate
+// (Options.TrustedProxies) so sessions key on the real client behind a
+// configured LB — see clientip.go.
 func ExtractConversationID(r *http.Request) string {
+	return extractConversationID(r, nil)
+}
+
+// conversationID derives the conversation identifier under this proxy's
+// trusted-proxy gate: identical header precedence to ExtractConversationID,
+// but the last-resort IP fallback resolves XFF/X-Real-IP through
+// clientIPFromTrusted (chained-hop, fail-closed to RemoteAddr).
+func (p *Proxy) conversationID(r *http.Request) string {
+	return extractConversationID(r, p.trustedProxies)
+}
+
+// extractConversationID is the shared core of the two exported entry
+// points above; tp gates the IP fallback (nil = RemoteAddr only).
+func extractConversationID(r *http.Request, tp trustedProxyList) string {
 	// 1. Prefer explicit conversation ID header (set by client SDKs)
 	if convID := r.Header.Get("X-Conversation-ID"); convID != "" {
 		return convID
@@ -277,10 +298,12 @@ func ExtractConversationID(r *http.Request) string {
 	// 4. Last resort: client IP + User-Agent
 	// This is the least ideal option because it groups all requests from
 	// the same client (e.g., behind NAT, load tester) into one session.
-	// FAIL-CLOSED since the XFF spoofability closure: getClientIP no
-	// longer honors X-Forwarded-For/X-Real-IP unconditionally, so this
-	// fallback keys on the TCP RemoteAddr a direct peer cannot forge.
-	ip := getClientIP(r)
+	// TRUST-GATED since the XFF identity closure: the fallback IP is
+	// resolved through clientIPFromTrusted — behind a configured trusted
+	// LB it is the REAL client (chained-XFF); unconfigured or from a
+	// direct connection it fails closed to the TCP RemoteAddr a peer
+	// cannot forge.
+	ip := clientIPFromTrusted(r, tp)
 	ua := r.Header.Get("User-Agent")
 	if ua == "" {
 		ua = "unknown"

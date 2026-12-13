@@ -20,16 +20,22 @@ import (
 // TestProxyNewWithMLMiddleware verifies that enabling EnableMLDetection
 // instantiates the MLMiddleware, CombinedDetector, and MultiTurnMiddleware.
 func TestProxyNewWithMLMiddleware(t *testing.T) {
-	opts := &Options{
-		Upstream:                       "http://127.0.0.1:3000",
-		EnableMLDetection:              true,
-		EnablePromptInjectionDetection: true,
-		PromptInjectionSensitivity:     50,
+	// Rewritten for the current API (Options dropped the ML fields when
+	// ML moved to ProxyWithML/MLOptions): wire the middleware through
+	// NewProxyWithMLOptions.
+	p, err := NewProxyWithMLOptions(
+		&Options{Upstream: "http://127.0.0.1:3000"},
+		&MLOptions{
+			EnableMLDetection:              true,
+			EnablePromptInjectionDetection: true,
+			PromptInjectionSensitivity:     50,
+		},
+	)
+	if err != nil {
+		t.Fatalf("NewProxyWithMLOptions: %v", err)
 	}
 
-	p := New(opts)
-
-	if p.mlMiddleware == nil {
+	if p.MLMiddleware == nil {
 		t.Fatal("expected MLMiddleware to be initialized when EnableMLDetection=true")
 	}
 	if p.combinedDetector == nil {
@@ -43,35 +49,39 @@ func TestProxyNewWithMLMiddleware(t *testing.T) {
 // TestProxyNewWithoutMLDetection verifies that disabling EnableMLDetection
 // leaves the MLMiddleware nil.
 func TestProxyNewWithoutMLDetection(t *testing.T) {
-	opts := &Options{
-		Upstream:          "http://127.0.0.1:3000",
-		EnableMLDetection: false,
+	p, err := NewProxyWithMLOptions(
+		&Options{Upstream: "http://127.0.0.1:3000"},
+		&MLOptions{EnableMLDetection: false},
+	)
+	if err != nil {
+		t.Fatalf("NewProxyWithMLOptions: %v", err)
 	}
 
-	p := New(opts)
-
-	if p.mlMiddleware != nil {
+	if p.MLMiddleware != nil {
 		t.Fatal("expected MLMiddleware to be nil when EnableMLDetection=false")
 	}
 }
 
 // TestProxyNewWithoutPromptInjectionDetection verifies that disabling
-// EnablePromptInjectionDetection still creates MLMiddleware but no combinedDetector
-// sensitivity-based initialization.
+// EnablePromptInjectionDetection still creates MLMiddleware but no
+// PromptInjectionDetector on the ProxyWithML wrapper.
 func TestProxyNewWithoutPromptInjectionDetection(t *testing.T) {
-	opts := &Options{
-		Upstream:                       "http://127.0.0.1:3000",
-		EnableMLDetection:              true,
-		EnablePromptInjectionDetection: false,
+	p, err := NewProxyWithMLOptions(
+		&Options{Upstream: "http://127.0.0.1:3000"},
+		&MLOptions{
+			EnableMLDetection:              true,
+			EnablePromptInjectionDetection: false,
+		},
+	)
+	if err != nil {
+		t.Fatalf("NewProxyWithMLOptions: %v", err)
 	}
-
-	p := New(opts)
 
 	// MLMiddleware should still exist when ML is enabled
-	if p.mlMiddleware == nil {
+	if p.MLMiddleware == nil {
 		t.Fatal("expected MLMiddleware to be initialized when EnableMLDetection=true")
 	}
-	// CombinedDetector is now always initialized with NewProxy for multi-turn support
+	// CombinedDetector is always initialized by New for multi-turn support
 	if p.combinedDetector == nil {
 		t.Fatal("expected CombinedDetector to be initialized for multi-turn support")
 	}
@@ -160,15 +170,20 @@ func TestCombinedDetectorDetectsTokenSmuggling(t *testing.T) {
 // TestProxyHealthIncludesMLMiddleware verifies that GetHealth includes
 // ML middleware status when ML is enabled.
 func TestProxyHealthIncludesMLMiddleware(t *testing.T) {
-	opts := &Options{
-		Upstream:                       "http://127.0.0.1:3000",
-		EnableMLDetection:              true,
-		EnablePromptInjectionDetection: true,
-		PromptInjectionSensitivity:     50,
-		EnableContentAnalysis:          true,
+	// Rewritten for the current API: ProxyWithML.GetHealth surfaces the
+	// ML middleware status (ml_enabled / ml_sensitivity).
+	p, err := NewProxyWithMLOptions(
+		&Options{Upstream: "http://127.0.0.1:3000"},
+		&MLOptions{
+			EnableMLDetection:              true,
+			EnablePromptInjectionDetection: true,
+			PromptInjectionSensitivity:     50,
+			EnableContentAnalysis:          true,
+		},
+	)
+	if err != nil {
+		t.Fatalf("NewProxyWithMLOptions: %v", err)
 	}
-
-	p := New(opts)
 	health := p.GetHealth()
 
 	// Check that ML is enabled
@@ -176,9 +191,9 @@ func TestProxyHealthIncludesMLMiddleware(t *testing.T) {
 		t.Error("expected health['ml_enabled'] = true")
 	}
 
-	// Check that ml_stats are included
-	if _, ok := health["ml_stats"]; !ok {
-		t.Error("expected health to include 'ml_stats'")
+	// Check that the ML sensitivity is surfaced
+	if v, ok := health["ml_sensitivity"].(string); !ok || v == "" {
+		t.Error("expected health to include 'ml_sensitivity'")
 	}
 }
 
@@ -186,8 +201,7 @@ func TestProxyHealthIncludesMLMiddleware(t *testing.T) {
 // is properly initialized on the Proxy.
 func TestMultiTurnMiddlewareInitialized(t *testing.T) {
 	opts := &Options{
-		Upstream:          "http://127.0.0.1:3000",
-		EnableMLDetection: true,
+		Upstream: "http://127.0.0.1:3000",
 	}
 
 	p := New(opts)
@@ -206,8 +220,7 @@ func TestMultiTurnMiddlewareInitialized(t *testing.T) {
 // multiturn stats.
 func TestProxyStatsIncludesMultiTurn(t *testing.T) {
 	opts := &Options{
-		Upstream:          "http://127.0.0.1:3000",
-		EnableMLDetection: true,
+		Upstream: "http://127.0.0.1:3000",
 	}
 
 	p := New(opts)
