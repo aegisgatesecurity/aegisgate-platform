@@ -104,6 +104,12 @@ type behavioralMonitor struct {
 	detector *platformbehavioral.Detector
 	profile  *platformbehavioral.Profile
 
+	// nowFn is the clock seam (mirrors iocguard Guard.SetNow): production
+	// uses time.Now; tests inject a deterministic clock so inter-arrival
+	// and window timing never depend on wall-clock (the steady-phase test
+	// doctrine). nil = time.Now.
+	nowFn func() time.Time
+
 	mu      sync.Mutex
 	clients map[string]*behavioralClientState
 
@@ -155,13 +161,29 @@ func newBehavioralMonitorConfigured(sourceAlertZ, sourceCriticalZ float64) *beha
 		// a programming error. Fail visible, never silent.
 		panic(fmt.Sprintf("behavioral monitor: invalid default profile: %v", err))
 	}
-	return &behavioralMonitor{detector: d, profile: profile, clients: make(map[string]*behavioralClientState)}
+	return &behavioralMonitor{detector: d, profile: profile, nowFn: time.Now, clients: make(map[string]*behavioralClientState)}
+}
+
+// now returns the monitor's current time (clock seam; nil = time.Now).
+func (m *behavioralMonitor) now() time.Time {
+	if m.nowFn == nil {
+		return time.Now()
+	}
+	return m.nowFn()
+}
+
+// SetNow overrides the monitor's clock (tests only — deterministic
+// inter-arrival/burst timing; production behavior unchanged).
+func (m *behavioralMonitor) SetNow(fn func() time.Time) {
+	m.mu.Lock()
+	m.nowFn = fn
+	m.mu.Unlock()
 }
 
 func (m *behavioralMonitor) client(client string) *behavioralClientState {
 	cs, ok := m.clients[client]
 	if !ok {
-		now := time.Now()
+		now := m.now()
 		cs = &behavioralClientState{windowStart: now, cacheHitEWMA: 0.3}
 		m.clients[client] = cs
 	}
@@ -179,7 +201,7 @@ func (m *behavioralMonitor) OnRequestStart(client string, reqBytes, toolCalls, d
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	cs := m.client(client)
-	now := time.Now()
+	now := m.now()
 
 	// Tempo: EWMA of inter-arrival seconds.
 	if !cs.lastArrival.IsZero() {

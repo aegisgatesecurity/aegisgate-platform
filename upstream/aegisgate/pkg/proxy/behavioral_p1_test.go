@@ -40,6 +40,19 @@ func p1Exchange(m *behavioralMonitor, client string, ratePerMin, inFlight, varia
 	m.OnResponseComplete(client, 1200, 0, false)
 }
 
+// p1Clock is the deterministic clock for the wired exchange path: every
+// now() call advances exactly step. Consecutive OnRequestStart calls are
+// therefore exactly step apart, making inter-arrival deterministic —
+// removing the wall-clock dependence that flaked CI (the steady phase
+// ran in microseconds, the EWMA baseline learned a near-zero std, and a
+// single scheduler hiccup on a shared runner scored one bogus alert).
+type p1Clock struct {
+	t    time.Time
+	step time.Duration
+}
+
+func (c *p1Clock) Now() time.Time { c.t = c.t.Add(c.step); return c.t }
+
 // TestP1SourceFeatures_MoveAnomalyScore is proof (1): a steady source
 // learns a calm baseline with zero alerts; the same client turning
 // bursty (machine-speed request rate + concurrent probing + variant
@@ -47,6 +60,8 @@ func p1Exchange(m *behavioralMonitor, client string, ratePerMin, inFlight, varia
 // per-source surface, and the two regimes score differently.
 func TestP1SourceFeatures_MoveAnomalyScore(t *testing.T) {
 	m := newBehavioralMonitor()
+	// Deterministic clock: 8s per step = the inter-arrival expert prior.
+	m.SetNow((&p1Clock{t: time.Unix(0, 0), step: 8 * time.Second}).Now)
 
 	// Steady regime: ~30 req/min, 1 in-flight, 0 payload variants —
 	// exactly the expert-prior means for the source features.
