@@ -207,6 +207,15 @@ type Proxy struct {
 	// forwarded-header identity (fail-closed: empty = RemoteAddr only).
 	trustedProxies trustedProxyList
 
+	// xffFullyTrustedChains counts identity resolutions that took the
+	// chained-XFF ALL-TRUSTED fallback: every hop matched the trusted
+	// list, so the leftmost (proxy-supplied) entry was honored. A
+	// constantly-rising counter is the operator's visible symptom that
+	// trusted_proxies is wider than their actual trust topology (see
+	// behavioral-operator-config-reference.md). Exposed as the stats
+	// field xff_fully_trusted_chains.
+	xffFullyTrustedChains atomic.Int64
+
 	// Scan result cache — avoids re-running regex on identical content.
 	// Keyed by SHA-256 hash of the extracted scan content.
 	scanCache     sync.Map // map[[32]byte]*scanCacheEntry
@@ -1845,8 +1854,15 @@ func getClientIP(r *http.Request) string {
 
 // clientIP resolves the request source identity under this proxy's
 // trusted-proxy gate (Options.TrustedProxies; empty = RemoteAddr only).
+// An all-trusted-chain resolution (leftmost entry taken because every
+// hop is vouched for) increments xffFullyTrustedChains — the operator
+// symptom counter for a trusted list wider than actual trust.
 func (p *Proxy) clientIP(r *http.Request) string {
-	return clientIPFromTrusted(r, p.trustedProxies)
+	ip, fullyTrustedChain := clientIPFromTrustedResolved(r, p.trustedProxies)
+	if fullyTrustedChain {
+		p.xffFullyTrustedChains.Add(1)
+	}
+	return ip
 }
 
 // SetEncodedInjectionPolicy promotes the conditional base64-encoded
@@ -1950,6 +1966,10 @@ func (p *Proxy) GetStats() map[string]interface{} {
 		"bind":          p.options.BindAddress,
 		"upstream":      p.options.Upstream,
 		"request_count": p.requestCount.Load(),
+		// XFF fully-trusted-chain resolutions (all-trusted fallback,
+		// leftmost entry taken). Constantly rising = trusted_proxies
+		// is wider than the real trust topology — minimize the list.
+		"xff_fully_trusted_chains": p.xffFullyTrustedChains.Load(),
 		"options": map[string]interface{}{
 			"max_body_size": p.options.MaxBodySize,
 			"timeout":       p.options.Timeout.String(),

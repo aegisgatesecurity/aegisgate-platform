@@ -93,8 +93,23 @@ func remoteAddrIP(r *http.Request) string {
 // clientIPFromTrusted resolves the request source identity under the
 // trusted-proxy gate. tp empty (the default) → RemoteAddr only.
 func clientIPFromTrusted(r *http.Request, tp trustedProxyList) string {
+	ip, _ := clientIPFromTrustedResolved(r, tp)
+	return ip
+}
+
+// clientIPFromTrustedResolved is clientIPFromTrusted with an
+// observability return: fullyTrustedChain is true when the chained-XFF
+// walk resolved via the ALL-TRUSTED fallback — every hop in the chain
+// matched the configured trusted list, so the LEFTMOST (proxy-supplied)
+// entry was taken. That is correct semantics for a fully-vouched chain
+// (the origin the chain records, per RFC forwarding convention), but a
+// request that NEVER takes any other exit means the operator's
+// trusted_proxies list is wider than their actual trust topology — the
+// XFF fully-trusted-chain counter (Proxy.xffFullyTrustedChains, stats
+// field xff_fully_trusted_chains) makes that drift operator-visible.
+func clientIPFromTrustedResolved(r *http.Request, tp trustedProxyList) (ip string, fullyTrustedChain bool) {
 	if len(tp) == 0 {
-		return remoteAddrIP(r)
+		return remoteAddrIP(r), false
 	}
 
 	peer := remoteAddrIP(r)
@@ -102,7 +117,7 @@ func clientIPFromTrusted(r *http.Request, tp trustedProxyList) string {
 	if peerIP == nil || !tp.contains(peerIP) {
 		// Direct peer is not a configured proxy: ignore every
 		// forwarded header (they are attacker-controlled here).
-		return peer
+		return peer, false
 	}
 
 	// Peer is trusted: apply the chained-XFF algorithm.
@@ -117,13 +132,13 @@ func clientIPFromTrusted(r *http.Request, tp trustedProxyList) string {
 			if ip == nil {
 				// Malformed entry: fail closed to RemoteAddr —
 				// never trust a value we cannot parse.
-				return peer
+				return peer, false
 			}
 			if tp.contains(ip) {
 				continue
 			}
 			allTrusted = false
-			return entry
+			return entry, false
 		}
 		if allTrusted && len(entries) > 0 {
 			// Every hop is a trusted proxy (e.g. internal health
@@ -132,7 +147,7 @@ func clientIPFromTrusted(r *http.Request, tp trustedProxyList) string {
 			// but every hop vouches for it.
 			leftmost := strings.TrimSpace(entries[0])
 			if net.ParseIP(leftmost) != nil {
-				return leftmost
+				return leftmost, true
 			}
 		}
 		// Empty after trimming: fall through.
@@ -141,9 +156,9 @@ func clientIPFromTrusted(r *http.Request, tp trustedProxyList) string {
 	// X-Real-IP under the same trust gate (nginx-style front).
 	if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
 		if ip := net.ParseIP(xri); ip != nil {
-			return xri
+			return xri, false
 		}
 	}
 
-	return peer
+	return peer, false
 }
