@@ -122,7 +122,7 @@ jobs:
             2>&1 || true
 
       - name: Upload ZAP Reports
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: zap-reports
@@ -162,7 +162,7 @@ jobs:
                aegisgate-test 2>&1 || true
 
       - name: Upload Nmap Results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: nmap-results
@@ -200,7 +200,7 @@ jobs:
                 2>&1 || true
 
       - name: Upload Nikto Results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: nikto-results
@@ -235,7 +235,7 @@ jobs:
           AEGISGATE_TARGET: http://aegisgate-test:8080
 
       - name: Upload Test Results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: license-bypass-results
@@ -265,7 +265,7 @@ jobs:
           AEGISGATE_TARGET: http://aegisgate-test:8080
 
       - name: Upload Test Results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: rbac-test-results
@@ -311,7 +311,7 @@ jobs:
             ./pkg/license/... 2>&1 || true
 
       - name: Upload Fuzz Results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: fuzz-license-results
@@ -349,7 +349,7 @@ jobs:
             ./pkg/config/... 2>&1 || true
 
       - name: Upload Fuzz Results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: fuzz-config-results
@@ -387,7 +387,7 @@ jobs:
             ./pkg/scanner/... 2>&1 || true
 
       - name: Upload Fuzz Results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: fuzz-scanner-results
