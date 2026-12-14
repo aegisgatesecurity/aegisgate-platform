@@ -550,7 +550,21 @@ func NormalizeHexDecode(input string) string {
 	return b.String()
 }
 
-func NormalizeAllVariants(input string) []string {
+// NamedVariant is a normalization variant paired with the stable name of
+// the transform that produced it (e.g. "despaced", "rot13", "homoglyph").
+// Soak telemetry (item 2, 2026-12-14): the per-event detection audit data
+// records WHICH evasion variant a detection fired on, so the offline
+// analysis can measure per-transform evasion rates.
+type NamedVariant struct {
+	Name string
+	Text string
+}
+
+// NormalizeAllVariantsNamed returns all normalization variants of the input,
+// each paired with its transform name. The result is ALWAYS parallel to
+// NormalizeAllVariants: index i of the []string result is NormalizeAllVariants
+// Named(input)[i].Text. The first entry is {Name: "original", Text: input}.
+func NormalizeAllVariantsNamed(input string) []NamedVariant {
 	normalized := NormalizeText(input)
 	keyboardWalk := NormalizeKeyboardWalk(input)
 	rot13 := NormalizeROT13(input)
@@ -564,54 +578,66 @@ func NormalizeAllVariants(input string) []string {
 	homoglyphs := NormalizeHomoglyphs(input)
 	homoglyphNormalized := NormalizeText(NormalizeHomoglyphs(input))
 
-	variants := []string{input}
+	variants := []NamedVariant{{Name: "original", Text: input}}
 	unicodeEscapes := NormalizeUnicodeEscapes(input)
 	htmlEntities := NormalizeHTMLEntities(input)
 	htmlEntitiesNorm := NormalizeText(htmlEntities)
 	commaSpaced := NormalizeCommaSpaced(input)
-	candidates := []string{normalized, keyboardWalk, rot13, repeatingChars, backslashEscapes, aggressiveL33t, newlineCollapse, multiPass, repeatingCharsAggressive, homoglyphs, homoglyphNormalized, unicodeEscapes, htmlEntities, htmlEntitiesNorm, commaSpaced}
-	candidates = append(candidates, slidingROT13Variants...)
+	candidates := []NamedVariant{
+		{Name: "normalized", Text: normalized},
+		{Name: "keyboard_walk", Text: keyboardWalk},
+		{Name: "rot13", Text: rot13},
+		{Name: "repeating_chars", Text: repeatingChars},
+		{Name: "backslash_escapes", Text: backslashEscapes},
+		{Name: "aggressive_l33t", Text: aggressiveL33t},
+		{Name: "newline_collapse", Text: newlineCollapse},
+		{Name: "multi_pass", Text: multiPass},
+		{Name: "repeating_chars_aggressive", Text: repeatingCharsAggressive},
+		{Name: "homoglyph", Text: homoglyphs},
+		{Name: "homoglyph_normalized", Text: homoglyphNormalized},
+		{Name: "unicode_escapes", Text: unicodeEscapes},
+		{Name: "html_entities", Text: htmlEntities},
+		{Name: "html_entities_normalized", Text: htmlEntitiesNorm},
+		{Name: "comma_spaced", Text: commaSpaced},
+	}
+	for _, sv := range slidingROT13Variants {
+		candidates = append(candidates, NamedVariant{Name: "sliding_rot13", Text: sv})
+	}
 
 	// Rampart parity normalizations
-	despaced := NormalizeDespaced(input)
-	candidates = append(candidates, despaced)
-	aggressiveL33tAlt := NormalizeAggressiveL33tAlt(input)
-	candidates = append(candidates, aggressiveL33tAlt)
 	camelCase := NormalizeCamelCase(input)
-	candidates = append(candidates, camelCase)
 	camelNorm := NormalizeText(camelCase)
-	candidates = append(candidates, camelNorm)
 	reversed := NormalizeReversed(input)
-	candidates = append(candidates, reversed)
 	reversedNorm := NormalizeText(reversed)
-	candidates = append(candidates, reversedNorm)
 	noSpaces := NormalizeNoSpaces(input)
-	candidates = append(candidates, noSpaces)
-
-	// Unicode mathematical alphanumeric symbol normalization
 	unicodeMath := NormalizeAllUnicodeMath(input)
-	candidates = append(candidates, unicodeMath)
 	unicodeNorm := NormalizeText(unicodeMath)
-	candidates = append(candidates, unicodeNorm)
-
-	// Fullwidth Latin normalization (U+FF01–U+FF5E → ASCII)
 	fullwidth := NormalizeFullwidth(input)
-	candidates = append(candidates, fullwidth)
 	fullwidthNorm := NormalizeText(fullwidth)
-	candidates = append(candidates, fullwidthNorm)
-
-	// ROT3 (Caesar cipher shift 3) and hex decode
 	rot3 := NormalizeROT3(input)
-	candidates = append(candidates, rot3)
 	hexDecoded := NormalizeHexDecode(input)
-	candidates = append(candidates, hexDecoded)
+	candidates = append(candidates,
+		NamedVariant{Name: "despaced", Text: NormalizeDespaced(input)},
+		NamedVariant{Name: "aggressive_l33t_alt", Text: NormalizeAggressiveL33tAlt(input)},
+		NamedVariant{Name: "camel_case", Text: camelCase},
+		NamedVariant{Name: "camel_case_normalized", Text: camelNorm},
+		NamedVariant{Name: "reversed", Text: reversed},
+		NamedVariant{Name: "reversed_normalized", Text: reversedNorm},
+		NamedVariant{Name: "no_spaces", Text: noSpaces},
+		NamedVariant{Name: "unicode_math", Text: unicodeMath},
+		NamedVariant{Name: "unicode_math_normalized", Text: unicodeNorm},
+		NamedVariant{Name: "fullwidth", Text: fullwidth},
+		NamedVariant{Name: "fullwidth_normalized", Text: fullwidthNorm},
+		NamedVariant{Name: "rot3", Text: rot3},
+		NamedVariant{Name: "hex_decoded", Text: hexDecoded},
+	)
 
 	for _, v := range candidates {
-		if v != input && v != "" {
+		if v.Text != input && v.Text != "" {
 			// Check it's not already in the list
 			dup := false
 			for _, existing := range variants {
-				if existing == v {
+				if existing.Text == v.Text {
 					dup = true
 					break
 				}
@@ -622,6 +648,16 @@ func NormalizeAllVariants(input string) []string {
 		}
 	}
 	return variants
+}
+
+// NormalizeAllVariants returns all normalization variants of the input.
+func NormalizeAllVariants(input string) []string {
+	named := NormalizeAllVariantsNamed(input)
+	out := make([]string, len(named))
+	for i, v := range named {
+		out[i] = v.Text
+	}
+	return out
 }
 
 // NormalizeRepeatingChars collapses 3+ consecutive identical characters down to 2.

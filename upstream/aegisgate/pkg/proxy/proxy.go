@@ -80,6 +80,26 @@ type Options struct {
 	// entries because the block paths never reached the audit logger.
 	OnSecurityBlock func(reason, client, path, detail string)
 
+	// OnSecurityBlockEx is the extended (soak telemetry items 2+3,
+	// 2026-12-14) block callback carrying per-event detection
+	// granularity: specific matched pattern IDs (Signatures), the
+	// detection Score where one exists, the evasion-pipeline
+	// SourceVariant the detection fired on, and multiturn SessionKey +
+	// ChainPosition. When set it REPLACES OnSecurityBlock (which stays
+	// for backward compatibility); the audit wiring adds the extra
+	// fields to the security.block data JSON additively.
+	OnSecurityBlockEx func(ev SecurityBlockEvent)
+
+	// BehavioralObservationLog is the file path of the behavioral
+	// observation stream (soak telemetry item 1, 2026-12-14): an
+	// append-only JSONL shadow record emitted on EVERY scored exchange
+	// (not just anomalies) — {timestamp_utc, client_ip, feature_vector
+	// (all 11 values), score, anomaly, confidence, top_feature, top_z,
+	// observations_so_far}. DEFAULT EMPTY = disabled; the soak rig
+	// enables it. Monitor-only shadow telemetry, no PII (IPs only, no
+	// payloads). Wired from security.behavioral_observation_log.
+	BehavioralObservationLog string
+
 	// OnSecurityMonitor fires on response-side scanner/ATLAS findings that
 	// are detected but NOT enforced (monitor mode, founder ruling
 	// 2026-11-29). These findings never block; they feed the audit trail,
@@ -417,19 +437,32 @@ func blockReasonFromDetectorCategories(names []string) string {
 // counter and, when wired, invokes the audit callback. Single choke point
 // for enforcement auditing (12h GHOSTS burn-in finding, 2026-11-29).
 func (p *Proxy) recordBlock(reason string, req *http.Request, detail string) {
-	metrics.RecordSecurityBlock(reason)
+	p.recordBlockEvent(SecurityBlockEvent{Reason: reason, Detail: detail}, req)
+}
+
+// recordBlockEvent is recordBlock with per-event detection granularity
+// (soak telemetry items 2+3, 2026-12-14). The caller fills the metadata
+// fields (Signatures/Score/SourceVariant/SessionKey/ChainPosition) that
+// exist for its block family; the proxy fills Client/Path from the request
+// and dispatches to OnSecurityBlockEx when wired (falling back to the
+// legacy OnSecurityBlock strings otherwise).
+func (p *Proxy) recordBlockEvent(ev SecurityBlockEvent, req *http.Request) {
+	metrics.RecordSecurityBlock(ev.Reason)
 	// Wired blocked counter (2026-12-07 fix): every enforced security
 	// block passes through this single choke point, so this is the
 	// authoritative per-request blocked count for /api/v1/bridge and
 	// GetStatsStruct(). Concurrent-safe via atomics.
 	p.blockedCount.Add(1)
+	if req != nil {
+		ev.Client = req.RemoteAddr
+		ev.Path = req.URL.Path
+	}
+	if p.options.OnSecurityBlockEx != nil {
+		p.options.OnSecurityBlockEx(ev)
+		return
+	}
 	if p.options.OnSecurityBlock != nil {
-		client, path := "", ""
-		if req != nil {
-			client = req.RemoteAddr
-			path = req.URL.Path
-		}
-		p.options.OnSecurityBlock(reason, client, path, detail)
+		p.options.OnSecurityBlock(ev.Reason, ev.Client, ev.Path, ev.Detail)
 	}
 }
 
@@ -583,6 +616,21 @@ func New(opts *Options) *Proxy {
 	// P1 z-cutoffs come from config, <=0 = founder-owned profile
 	// defaults.
 	p.behavioral = newBehavioralMonitorConfigured(opts.BehavioralSourceAlertZ, opts.BehavioralSourceCriticalZ)
+
+	// Soak telemetry item 1 (2026-12-14): behavioral observation stream —
+	// per-observation JSONL shadow records on EVERY scored exchange.
+	// DEFAULT OFF (empty path); the soak rig enables it via
+	// security.behavioral_observation_log. A failed open is logged and
+	// leaves the stream disabled — enforcement is never affected by
+	// telemetry (monitor-only doctrine).
+	if opts.BehavioralObservationLog != "" {
+		if err := p.behavioral.enableObservationLog(opts.BehavioralObservationLog); err != nil {
+			slog.Error("behavioral observation log disabled: open failed",
+				"path", opts.BehavioralObservationLog,
+				"error", err,
+			)
+		}
+	}
 	slog.Info("Behavioral monitor enabled (Phase 4b v1, monitor-only)")
 
 	// Encoded-injection conditional decode: MONITOR-FIRST per founder
@@ -732,6 +780,13 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	p.behavioralCounters.OnRequestStart(behavioralSource, time.Now())
 	defer p.behavioralCounters.OnRequestEnd(behavioralSource)
 
+	// Soak telemetry item 4 (2026-12-14): the per-class request
+	// denominator — one Prometheus increment per request by client IP.
+	// Offline analysis joins client_ip → persona and divides per-reason
+	// block counts by this counter. Cardinality is deployment-bounded
+	// (the soak presents ≤ 48 distinct IPs, founder-approved).
+	metrics.RecordHTTPRequestByClient(behavioralSource)
+
 	// Create shadow alert context for this request.
 	// Must be created before any detectors run so they can record alerts.
 	// SetShadowHeaders is called just before forwarding to upstream.
@@ -784,6 +839,15 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	var detectorBlocked bool // Deferred scanner detector block
 	var detectorBlockMsg string
 	var detectorPatternNames []string // Saved for cache storage
+	// Soak telemetry items 2+3 (2026-12-14): per-event detection
+	// granularity. l1Signatures = the scanner violation pattern names
+	// that triggered an L1 block; the *SourceVariant fields name the
+	// evasion transform (despaced/l33t/homoglyph/...) the detection
+	// fired on; detectorDetail carries the vendored detector's
+	// pattern-level signatures + confidence score.
+	var l1Signatures []string
+	var l1SourceVariant, atlasSourceVariant string
+	var detectorDetail platformscanner.ScanDetail
 	if req.Body != nil {
 		// P0 fix (audit 2026-11-29): enforce MaxBodySize BEFORE reading —
 		// previously io.ReadAll ran unbounded and the size check fired only
@@ -858,7 +922,12 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				"call_count", chainResult.CallCount,
 				"flags", strings.Join(chainResult.Flags, ", "),
 			)
-			p.recordBlock(metrics.ReasonToolChain, req, strings.Join(chainResult.Flags, ", "))
+			p.recordBlockEvent(SecurityBlockEvent{
+				Reason:     metrics.ReasonToolChain,
+				Detail:     strings.Join(chainResult.Flags, ", "),
+				SessionKey: conversationID,
+				Signatures: chainTypes,
+			}, req)
 			// Set shadow headers before writing the blocking response
 			sac.SetResponseHeaders(w)
 			w.WriteHeader(http.StatusForbidden)
@@ -900,6 +969,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					violationNames := p.scanner.GetViolationNames(requestFindings)
 					l1Blocked = true
 					l1BlockMsg = fmt.Sprintf("Content blocked: %s", strings.Join(violationNames, ", "))
+					l1Signatures = violationNames
 				}
 				if entry.shouldBlockAtlas {
 					// Deferred: meta-classifier needs to evaluate before L2 blocks.
@@ -917,7 +987,13 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				// Compute normalization variants for evasion-resistant scanning.
 				// Only computed on cache miss — cached results already include
 				// all variant findings.
-				variants := scanner.NormalizeAllVariants(scanContent)
+				// Soak telemetry item 2: NAMED variants so a block can be
+				// attributed to the evasion transform it fired on.
+				namedVariants := scanner.NormalizeAllVariantsNamed(scanContent)
+				variants := make([]string, len(namedVariants))
+				for i, nv := range namedVariants {
+					variants[i] = nv.Text
+				}
 
 				// Scan all normalization variants for scanner findings.
 				// Use ScanFast for request-scoped blocking decisions.
@@ -950,6 +1026,10 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 							requestFindings = mergeFindings(requestFindings, vResults[i].findings)
 							if p.scanner.ShouldBlock(requestFindings) {
 								blocked = true
+								// Soak telemetry item 2: attribute the L1
+								// block to the evasion transform whose
+								// findings tripped the block threshold.
+								l1SourceVariant = namedVariants[i].Name
 								break
 							}
 						}
@@ -980,12 +1060,15 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 
 					// Check variants for ATLAS — only if original didn't block
 					if !atlasBlocked {
-						for _, v := range variants[1:] { // Skip [0] which is the original
+						for i, v := range variants[1:] { // Skip [0] which is the original
 							if v != "" && v != scanContent {
 								vAtlasFindings := p.checkAtlasCompliance(v)
 								atlasFindings = mergeAtlasFindings(atlasFindings, vAtlasFindings)
 								if p.shouldBlockAtlas(atlasFindings) {
 									atlasBlocked = true
+									// Soak telemetry item 2: the evasion
+									// transform the ATLAS detection fired on.
+									atlasSourceVariant = namedVariants[i+1].Name
 									break // Early exit: found critical ATLAS finding
 								}
 							}
@@ -1007,12 +1090,21 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				// social_engineering, context_manipulation, prompt_leakage, etc.
 				if p.detectorAdapter != nil {
 					// Note: detectorBlocked is from outer scope (deferred block pattern)
-					db, detectorNames := p.detectorAdapter.ScanVariants(scanContent, variants)
-					detectorBlocked = db
-					detectorPatternNames = detectorNames
+					// Soak telemetry item 2: ScanVariantsDetail keeps the
+					// existing block decision + family names AND surfaces the
+					// specific matched pattern IDs, the max match confidence
+					// (detection score), and the evasion variant the block
+					// fired on.
+					vs := make([]platformscanner.VariantSource, len(namedVariants))
+					for i, nv := range namedVariants {
+						vs[i] = platformscanner.VariantSource{Name: nv.Name, Text: nv.Text}
+					}
+					detectorDetail = p.detectorAdapter.ScanVariantsDetail(scanContent, vs)
+					detectorBlocked = detectorDetail.Blocked
+					detectorPatternNames = detectorDetail.Categories
 					if detectorBlocked {
 						// Deferred: meta-classifier needs to evaluate before blocking.
-						detectorBlockMsg = fmt.Sprintf("Request blocked: threat detected (%s)", strings.Join(detectorNames, ", "))
+						detectorBlockMsg = fmt.Sprintf("Request blocked: threat detected (%s)", strings.Join(detectorPatternNames, ", "))
 					}
 				}
 
@@ -1022,6 +1114,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					// Deferred: meta-classifier needs to evaluate before blocking.
 					l1Blocked = true
 					l1BlockMsg = fmt.Sprintf("Content blocked: %s", strings.Join(violationNames, ", "))
+					l1Signatures = violationNames
 				}
 
 				// v4.5.1+ Phase 1: IOC→Detection Feedback Loop.
@@ -1059,7 +1152,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 								"total_count", result.TotalCount,
 								"reason", result.Reason,
 							)
-							p.recordBlock(metrics.ReasonFederatedIOC, req, result.Reason)
+							p.recordBlockEvent(SecurityBlockEvent{
+								Reason:     metrics.ReasonFederatedIOC,
+								Detail:     result.Reason,
+								Signatures: []string{f.Pattern.Name},
+							}, req)
 							// Deferred: meta-classifier needs to evaluate before blocking.
 							l1Blocked = true
 							l1BlockMsg = fmt.Sprintf(
@@ -1120,7 +1217,12 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					"path", req.URL.Path,
 					"reason", l1Reason,
 				)
-				p.recordBlock(l1Reason, req, "critical data detected: "+l1Reason)
+				p.recordBlockEvent(SecurityBlockEvent{
+					Reason:        l1Reason,
+					Detail:        "critical data detected: " + l1Reason,
+					Signatures:    l1Signatures,
+					SourceVariant: l1SourceVariant,
+				}, req)
 				if sac != nil {
 					sac.SetResponseHeaders(w)
 				}
@@ -1135,7 +1237,12 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					"path", req.URL.Path,
 					"techniques", strings.Join(techniqueIDs, ", "),
 				)
-				p.recordBlock(metrics.ReasonAtlas, req, strings.Join(techniqueIDs, ", "))
+				p.recordBlockEvent(SecurityBlockEvent{
+					Reason:        metrics.ReasonAtlas,
+					Detail:        strings.Join(techniqueIDs, ", "),
+					Signatures:    techniqueIDs,
+					SourceVariant: atlasSourceVariant,
+				}, req)
 				if sac != nil {
 					sac.SetResponseHeaders(w)
 				}
@@ -1153,7 +1260,14 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 					"reason", detReason,
 					"detectors", strings.Join(detectorPatternNames, ", "),
 				)
-				p.recordBlock(detReason, req, strings.Join(detectorPatternNames, ", "))
+				p.recordBlockEvent(SecurityBlockEvent{
+					Reason:        detReason,
+					Detail:        strings.Join(detectorPatternNames, ", "),
+					Signatures:    detectorDetail.Signatures,
+					Score:         detectorDetail.MaxConfidence,
+					HasScore:      detectorDetail.MaxConfidence > 0,
+					SourceVariant: detectorDetail.SourceVariant,
+				}, req)
 				if sac != nil {
 					sac.SetResponseHeaders(w)
 				}
@@ -1228,7 +1342,18 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 						"escalation", mtResult.EscalationDetected,
 						"repetition", mtResult.RepetitionDetected,
 					)
-					p.recordBlock(metrics.ReasonMultiTurn, req, "multi-turn attack pattern")
+					// Soak telemetry item 3: multiturn chain metadata —
+					// the stable session key and the turn position at
+					// detection ride the block event into the audit data.
+					p.recordBlockEvent(SecurityBlockEvent{
+						Reason:        metrics.ReasonMultiTurn,
+						Detail:        "multi-turn attack pattern",
+						Signatures:    mtResult.MatchedChains,
+						Score:         mtResult.CumulativeScore,
+						HasScore:      true,
+						SessionKey:    conversationID,
+						ChainPosition: mtResult.TurnNumber,
+					}, req)
 					w.WriteHeader(http.StatusForbidden)
 					chainInfo := ""
 					if len(mtResult.ChainDetails) > 0 {

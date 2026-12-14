@@ -113,6 +113,10 @@ type behavioralMonitor struct {
 	mu      sync.Mutex
 	clients map[string]*behavioralClientState
 
+	// observer is the optional observation-stream writer (soak telemetry
+	// item 1, 2026-12-14). nil = stream disabled (the default).
+	observer *behavioralObserver
+
 	observations  int
 	alerts        int
 	lowConfAlerts int
@@ -375,7 +379,19 @@ func (m *behavioralMonitor) OnResponseComplete(client string, respBytes, finding
 	// raced concurrent exchanges (data race found by the behavioral P0
 	// -race gate, 2026-12-12). Same semantics, no unsynchronized read.
 	shouldAlert := res.Anomaly && m.alerts > alertsBefore
+
+	// Soak telemetry item 1 (2026-12-14): observation stream — capture the
+	// observer and the per-client exchange count INSIDE the lock (same
+	// race discipline as shouldAlert), emit AFTER unlock so the JSONL
+	// write never holds the monitor lock.
+	observationsSoFar := cs.exchanges
+	o := m.observer
 	m.mu.Unlock()
+
+	// Every scored exchange emits a shadow record — anomaly or not.
+	if o != nil {
+		m.emitObservation(client, fv, res, observationsSoFar)
+	}
 
 	// SOC alert (monitor-only; the block reason exists for the future
 	// R2-gate promotion but v1 NEVER records it). P1: a per-source

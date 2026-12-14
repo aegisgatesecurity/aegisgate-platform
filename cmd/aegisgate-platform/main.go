@@ -1064,6 +1064,11 @@ func main() {
 		BehavioralShingleK:        cfg.Security.BehavioralShingleK,
 		BehavioralSourceAlertZ:    cfg.Security.BehavioralSourceAlertZ,
 		BehavioralSourceCriticalZ: cfg.Security.BehavioralSourceCriticalZ,
+		// Soak telemetry item 1 (2026-12-14): behavioral observation
+		// stream — per-exchange JSONL shadow records, DEFAULT DISABLED
+		// (empty path); the soak rig sets
+		// security.behavioral_observation_log.
+		BehavioralObservationLog: cfg.Security.BehavioralObservationLog,
 		// Fail-closed forwarded-header identity gate (XFF spoofability
 		// closure, 2026-12-12): empty = honor NO X-Forwarded-For /
 		// X-Real-IP header; identity is the TCP RemoteAddr. Deployments
@@ -1126,10 +1131,37 @@ func main() {
 				Pattern:    path,
 			})
 		},
-		OnSecurityBlock: func(reason, client, path, detail string) {
+		OnSecurityBlockEx: func(ev proxy.SecurityBlockEvent) {
 			auditLog := persistenceMgr.AuditLog()
 			if auditLog == nil {
 				return // persistence disabled: nothing to record
+			}
+			// Soak telemetry items 2+3 (2026-12-14): the audit data JSON
+			// gains ADDITIVE per-event detection-granularity fields —
+			// specific matched pattern IDs, the detection score where one
+			// exists, the evasion-pipeline source variant, and multiturn
+			// session key + chain position. No existing field removed.
+			data := map[string]interface{}{
+				"reason":    ev.Reason,
+				"client":    ev.Client,
+				"path":      ev.Path,
+				"detail":    ev.Detail,
+				"direction": "proxy",
+			}
+			if len(ev.Signatures) > 0 {
+				data["signatures"] = ev.Signatures
+			}
+			if ev.HasScore {
+				data["score"] = ev.Score
+			}
+			if ev.SourceVariant != "" {
+				data["source_variant"] = ev.SourceVariant
+			}
+			if ev.SessionKey != "" {
+				data["session_key"] = ev.SessionKey
+			}
+			if ev.ChainPosition > 0 {
+				data["chain_position"] = ev.ChainPosition
 			}
 			// NOTE: do NOT call metrics.RecordAuditEvent() here —
 			// LogComplianceEvent's persistence layer already increments
@@ -1137,15 +1169,9 @@ func main() {
 			// caught this double-counting (2026-11-29).
 			if err := auditLog.LogComplianceEvent(context.Background(),
 				opsec.AuditLevelError, "security.block",
-				fmt.Sprintf("proxy blocked %s: %s", reason, detail),
+				fmt.Sprintf("proxy blocked %s: %s", ev.Reason, ev.Detail),
 				nil,
-				map[string]interface{}{
-					"reason":    reason,
-					"client":    client,
-					"path":      path,
-					"detail":    detail,
-					"direction": "proxy",
-				}); err != nil {
+				data); err != nil {
 				log.Printf("Warning: audit write for security block failed: %v", err)
 			}
 			// Correlation pipeline: enforcement events feed the Lens
@@ -1157,10 +1183,10 @@ func main() {
 			corrEvent.Severity = "high"
 			corrEvent.Decision = "block"
 			corrEvent.Data = map[string]interface{}{
-				"reason": reason,
-				"client": client,
-				"path":   path,
-				"detail": detail,
+				"reason": ev.Reason,
+				"client": ev.Client,
+				"path":   ev.Path,
+				"detail": ev.Detail,
 			}
 			if cs := persistenceMgr.CorrelationStore(); cs != nil {
 				if err := cs.RecordEvent(context.Background(), corrEvent); err != nil {
@@ -1180,10 +1206,10 @@ func main() {
 				Type:       "security_block",
 				Action:     "block",
 				Severity:   logging.SeverityCritical,
-				Message:    fmt.Sprintf("proxy blocked %s: %s", reason, detail),
-				SourceIP:   client,
-				ThreatType: reason,
-				Pattern:    path,
+				Message:    fmt.Sprintf("proxy blocked %s: %s", ev.Reason, ev.Detail),
+				SourceIP:   ev.Client,
+				ThreatType: ev.Reason,
+				Pattern:    ev.Path,
 			})
 		},
 	}

@@ -151,13 +151,126 @@ func (d *DetectorAdapter) ScanVariants(content string, variants []string) (bool,
 	return false, nil
 }
 
-// isDataCategoryMatch returns true if the match's pattern name suggests
-// it belongs to a data category (PII or secrets). Pattern names in data
+// isDataCategoryMatch returns true if the match's pattern name suggests it
+// belongs to a data category (PII or secrets). Pattern names in data
 // categories start with "pii_", "secret_", or contain "_pii_".
 func isDataCategoryMatch(patternName string) bool {
 	return strings.HasPrefix(patternName, "pii_") ||
 		strings.HasPrefix(patternName, "secret_") ||
 		strings.Contains(patternName, "_pii_")
+}
+
+// VariantSource pairs a normalization variant's text with the stable name of
+// the transform that produced it ("original", "despaced", "rot13",
+// "homoglyph", ...). Soak telemetry (item 2, 2026-12-14): the per-event
+// audit data records which evasion variant a detection fired on.
+type VariantSource struct {
+	Name string
+	Text string
+}
+
+// ScanDetail is the per-event detection granularity surfaced by
+// ScanVariantsDetail: family-level categories (the existing blocking
+// message surface), the specific matched pattern IDs, the highest match
+// confidence (0-1), and the source variant the block fired on
+// ("" or "original" = original content).
+type ScanDetail struct {
+	Blocked       bool
+	Categories    []string
+	Signatures    []string
+	MaxConfidence float64
+	SourceVariant string
+}
+
+// ScanVariantsDetail is ScanVariants with per-event detection granularity:
+// it additionally returns the SPECIFIC matched pattern IDs (the detector
+// Match.Category is the pattern name, e.g. "secret_aws_key" — not just the
+// family), the highest matched-pattern confidence as the detection score,
+// and which named variant the block fired on. Same block decision and early
+// exit semantics as ScanVariants; data categories (secrets, PII) are only
+// scanned on the original content.
+func (d *DetectorAdapter) ScanVariantsDetail(content string, variants []VariantSource) ScanDetail {
+	matches := d.Scan(content)
+	detail := ScanDetail{}
+	// First pass on the original content: collect ALL blocking pattern IDs
+	// (pattern-level granularity), plus the max confidence.
+	if len(matches) > 0 {
+		seenC := make(map[string]bool)
+		for _, m := range matches {
+			if d.blockSeverities[m.Severity] && !isDataCategoryMatch(m.Category) {
+				if !seenC[m.Category] {
+					detail.Categories = append(detail.Categories, m.Category)
+					seenC[m.Category] = true
+				}
+				detail.Blocked = true
+			}
+		}
+		if detail.Blocked {
+			detail.Signatures = blockingPatternIDs(d, matches)
+			detail.MaxConfidence = maxConfidence(d, matches)
+			detail.SourceVariant = "original"
+			return detail
+		}
+	}
+
+	// Variants — only attack categories, not data categories.
+	for _, v := range variants {
+		if v.Text == "" || v.Text == content {
+			continue
+		}
+		vMatches := d.Scan(v.Text)
+		if len(vMatches) == 0 {
+			continue
+		}
+		blocking := false
+		seen := make(map[string]bool)
+		for _, m := range vMatches {
+			if d.blockSeverities[m.Severity] && !isDataCategoryMatch(m.Category) {
+				if !seen[m.Category] {
+					detail.Categories = append(detail.Categories, m.Category)
+					seen[m.Category] = true
+				}
+				blocking = true
+			}
+		}
+		if blocking {
+			detail.Blocked = true
+			detail.Signatures = blockingPatternIDs(d, vMatches)
+			detail.MaxConfidence = maxConfidence(d, vMatches)
+			detail.SourceVariant = v.Name
+			return detail
+		}
+	}
+	return detail
+}
+
+// blockingPatternIDs returns the deduped specific pattern names of the
+// blocking-severity matches (data-category matches excluded, mirroring
+// ScanVariants' data-category policy).
+func blockingPatternIDs(d *DetectorAdapter, matches []scannerdetectors.Match) []string {
+	var ids []string
+	seen := make(map[string]bool)
+	for _, m := range matches {
+		if d.blockSeverities[m.Severity] && !isDataCategoryMatch(m.Category) {
+			if !seen[m.Category] {
+				ids = append(ids, m.Category)
+				seen[m.Category] = true
+			}
+		}
+	}
+	return ids
+}
+
+// maxConfidence returns the highest confidence across the blocking-severity
+// matches (0 when none). This is the per-event detection score.
+func maxConfidence(d *DetectorAdapter, matches []scannerdetectors.Match) float64 {
+	max := 0.0
+	for _, m := range matches {
+		if d.blockSeverities[m.Severity] && !isDataCategoryMatch(m.Category) && m.Confidence > max {
+			max = m.Confidence
+		}
+	}
+	return max
 }
 
 // LogFindings logs detector matches at the appropriate level.

@@ -1022,10 +1022,38 @@ var monitoredBlocksTotal = prometheus.NewCounterVec(
 	[]string{"reason"},
 )
 
+// httpRequestsByClientTotal is the per-class request denominator
+// (soak telemetry item 4, 2026-12-14): total HTTP requests handled by the
+// proxy, partitioned by client IP. The offline soak analysis joins
+// client_ip → GHOSTS persona and divides per-reason block counts by this
+// denominator for per-persona FPR/TPR. LABEL CARDINALITY is deployment-
+// bounded: the founder-approved soak rig presents at most 48 distinct
+// client IPs; unbounded-internet deployments should front the proxy with
+// a trusted LB (identity collapses to the LB hop / configured XFF chain
+// under the fail-closed trust gate).
+var httpRequestsByClientTotal = prometheus.NewCounterVec(
+	prometheus.CounterOpts{
+		Name: "aegisgate_http_requests_by_client_total",
+		Help: "Total proxy requests by client IP (per-class request denominator for offline soak analysis)",
+	},
+	[]string{"client_ip"},
+)
+
+// RecordHTTPRequestByClient increments the per-client-IP request counter
+// (soak telemetry item 4). Client IP is the proxy's trusted-gate-resolved
+// client identity, not a forgeable forwarded header.
+func RecordHTTPRequestByClient(clientIP string) {
+	if clientIP == "" {
+		clientIP = "unknown"
+	}
+	httpRequestsByClientTotal.WithLabelValues(clientIP).Inc()
+}
+
 func init() {
 	// Register security blocks metric with Prometheus
 	prometheus.MustRegister(securityBlocksTotal)
 	prometheus.MustRegister(monitoredBlocksTotal)
+	prometheus.MustRegister(httpRequestsByClientTotal)
 	prometheus.MustRegister(IOCCorroborationTotal)
 	prometheus.MustRegister(IOCFeedbackBlocksTotal)
 	prometheus.MustRegister(IOCFeedErrorsTotal)

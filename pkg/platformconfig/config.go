@@ -236,6 +236,16 @@ type SecurityConfig struct {
 	// default. Env override: AEGISGATE_BEHAVIORAL_SOURCE_CRITICAL_Z.
 	BehavioralSourceCriticalZ float64 `yaml:"behavioral_source_critical_z"`
 
+	// BehavioralObservationLog is the file path of the behavioral
+	// observation stream (soak telemetry item 1, 2026-12-14): an
+	// append-only JSONL shadow record emitted on EVERY scored exchange
+	// — {timestamp_utc, client_ip, feature_vector (all 11 values),
+	// score, anomaly, confidence, top_feature, top_z, observations_so_far}.
+	// Publication-grade shadow telemetry, monitor-only, no PII (IPs
+	// only, no payloads). DEFAULT EMPTY = disabled; the soak rig
+	// enables it. Env override: AEGISGATE_BEHAVIORAL_OBSERVATION_LOG.
+	BehavioralObservationLog string `yaml:"behavioral_observation_log"`
+
 	// TrustedProxies is the fail-closed list of proxy IPs/CIDRs whose
 	// X-Forwarded-For / X-Real-IP headers are honored for client
 	// identity (per-source behavioral counters and other identity-keyed
@@ -809,6 +819,13 @@ func (c *Config) applyEnvOverrides() {
 		if z, err := strconv.ParseFloat(v, 64); err == nil && z > 0 {
 			c.Security.BehavioralSourceCriticalZ = z
 		}
+	}
+
+	// Behavioral observation stream (soak telemetry item 1): a file path
+	// enables the per-exchange JSONL shadow record; empty (default) keeps
+	// the stream off.
+	if v := os.Getenv("AEGISGATE_BEHAVIORAL_OBSERVATION_LOG"); v != "" {
+		c.Security.BehavioralObservationLog = v
 	}
 
 	// Trusted proxies (fail-closed forwarded-header identity gate).
