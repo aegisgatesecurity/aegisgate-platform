@@ -1,0 +1,18 @@
+name: No AI Co-Author Trailers
+on:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fail on Claude co-author trailers (ban 2026-12-14)
+        run: |
+          if git log --format='%B' | grep -iE '^[Cc]o-[Aa]uthored-[Bb]y:.*[Cc]laude'; then
+            echo "::error::Claude co-author trailer found — commit convention bans AI co-author trailers (founder directive 2026-12-14)"
+            exit 1
+          fi
+          echo "clean: no Claude co-author trailers"
