@@ -2,6 +2,8 @@
 ## AegisGate Security Platform → Cloud Security Alliance AI Controls Matrix
 
 > **⚠ 2026-11-23 — ML detection withdrawn.** The L3 CharCNN-BiLSTM neural detector referenced throughout this mapping was withdrawn 2026-11-23 and is hard-disabled. All L3/ML-based evidence below (e.g., "L3 ML includes poisoning vocabulary", "adversarial robustness testing") is historical and no longer represents a runtime capability; ML detection-rate/evasion metrics are void. Deterministic layers (L1 regex, L2 ATLAS/compliance) remain. See [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md). Mapping relevance counts below were not re-audited; treat ML-dependent "Full" ratings as degraded until re-evaluated.
+>
+> **⚠ 2026-12-22 — ANP protocol qualified (runtime).** `pkg/anp` guards are implemented and tested but NOT wired into the runtime request path (only MCP, A2A, ACP, HTTP are runtime-enforced — 4 of 5). Every claim below bundling ANP as a runtime protocol is qualified accordingly; AIS-08 and IPY-02 move Full → Partial (summary: 64 Full / 79 Partial). AIBOM inventory claims for ANP remain valid. Full receipts and the post-thaw wiring queue: [anp-qualification-2026-12-22.md](anp-qualification-2026-12-22.md).
 
 **Contributor:** AegisGate Security, LLC  
 **Platform Version:** v4.4.1  
@@ -24,12 +26,14 @@ This document maps the Cloud Security Alliance's AI Controls Matrix (AICM) v1.1 
 
 | Relevance | Count | Percentage | Description |
 |-----------|-------|------------|-------------|
-| Full | 66 | 27% | AegisGate directly implements the control |
-| Partial | 77 | 31% | AegisGate contributes to the control |
+| Full | 64 | 26% | AegisGate directly implements the control |
+| Partial | 79 | 32% | AegisGate contributes to the control |
 | Not Applicable | 104 | 42% | Organizational/physical controls outside software scope |
 | **Total Relevant** | **143** | **58%** | **Full + Partial** |
 
-Of the 143 relevant controls (those applicable to a software-based AI security proxy), AegisGate fully addresses 66 and partially addresses 77.
+*(Counts updated 2026-12-22 by the ANP qualification: AIS-08 and IPY-02 moved Full → Partial; see the qualification notice above. ML-dependent Full ratings remain degraded pending re-evaluation.)*
+
+Of the 143 relevant controls (those applicable to a software-based AI security proxy), AegisGate fully addresses 64 and partially addresses 79.
 
 ## 2. AegisGate Platform Overview
 
@@ -41,7 +45,7 @@ AegisGate is an AI security gateway that sits between AI applications and AI mod
 |------------|---------------|----------------------|
 | **3-Layer Detection Pipeline** | L1: 216 regex patterns; L2: MITRE ATLAS threat detection; L3: ~~CharCNN-BiLSTM ML classifier~~ **WITHDRAWN 2026-11-23** (hard-disabled; see [../ML-WITHDRAWN.md](../ML-WITHDRAWN.md)) | AIS, DSP, MDS, TVM, LOG |
 | **Response Guard** | PII scanner, secret detector, toxicity filter, hallucination detector, token limiter, redactor | AIS, DSP, LOG |
-| **Multi-Protocol Inspection** | MCP, A2A, ACP, ANP, HTTP — all with dedicated guards | AIS, IPY, LOG |
+| **Multi-Protocol Inspection** | Runtime-enforced: MCP, A2A, ACP, HTTP (4 of 5). ANP guards implemented and tested (`pkg/anp`) but unwired at runtime — post-thaw queue; see [anp-qualification-2026-12-22.md](anp-qualification-2026-12-22.md) | AIS, IPY, LOG |
 | **Agent RBAC** | 4 agent roles (restricted→admin), 4 user roles (viewer→admin), tool authorization risk matrix with approval workflow | IAM, AIS, GRC |
 | **Guardrails** | Rate limiting, session limits, tool limits, stdio validation, parameter constraints | AIS, GRC, TVM |
 | **Compliance Engine** | 31 frameworks with automated cross-mapping (73KB framework mapping engine), OPA policy engine, compliance gating | GRC, A&A |
@@ -136,7 +140,7 @@ The following patterns from AegisGate's mapping may be useful to other organizat
 
 1. **AI Bill of Materials (AIBOM) Pattern** — CycloneDX 1.6 SBOM extended for AI components (STA-08, STA-09, MDS-03/04). Generator (pkg/aibom/generator.go, 18 functions), cryptographic signing (pkg/aibom/sign.go), and verification (pkg/aibom/verify.go). v0.1 requires explicit struct population; auto-discovery from live config planned for v0.2. Organizations implementing AI supply chain transparency may find this CycloneDX extension useful as a starting point.
 
-2. **Multi-Protocol Inspection Pattern** — 5 AI protocols (MCP, A2A, ACP, ANP, HTTP) with dedicated guards (IPY-02, AIS-08). As AI protocols proliferate beyond HTTP, organizations may need to inspect non-HTTP AI traffic — this pattern demonstrates per-protocol guard architecture.
+2. **Multi-Protocol Inspection Pattern** — 5 AI protocols (MCP, A2A, ACP, ANP, HTTP) with dedicated guard packages (IPY-02, AIS-08). As AI protocols proliferate beyond HTTP, organizations may need to inspect non-HTTP AI traffic — this pattern demonstrates per-protocol guard architecture. *(Qualification 2026-12-22: runtime enforcement currently covers 4 of 5 — MCP, A2A, ACP, HTTP. ANP's guards are implemented and tested in `pkg/anp` but not yet wired into the request path; the guard-architecture pattern is demonstrated, the fifth runtime integration is post-thaw.)*
 
 3. **Agent-Specific RBAC Pattern** — Role-based access control designed for AI agents, not just human users (IAM-18, AIS-11). 4 agent roles with tool authorization risk matrix. Organizations adopting AI agents may find this pattern useful for controlling agent capabilities.
 
