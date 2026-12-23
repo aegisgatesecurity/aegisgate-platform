@@ -161,7 +161,7 @@ var (
 		}
 	}
 
-mcpPort       = flag.Int("mcp-port", 8081, "AegisGuard MCP port")
+	mcpPort       = flag.Int("mcp-port", 8081, "AegisGuard MCP port")
 	dashPort      = flag.Int("dashboard-port", 8443, "Admin dashboard port")
 	metricsPort   = flag.Int("metrics-port", 9599, "Prometheus metrics listener port. Loopback-only by default; AEGISGATE_METRICS_ALLOW_EXTERNAL=true binds externally (auth required)")
 	grpcAddr      = flag.String("grpc-addr", "", "gRPC server address (e.g. :50051). Empty = disabled (AEGISGATE_GRPC_ADDR)")
