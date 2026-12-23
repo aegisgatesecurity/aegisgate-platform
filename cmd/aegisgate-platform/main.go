@@ -1996,9 +1996,9 @@ func main() {
 	}
 	// Cluster health endpoint — requires auth to prevent unauthenticated
 	// disclosure of node topology, hostname, and version information.
-	dashMux.HandleFunc("/api/v1/cluster/health", licenseMw.RequireFeature(tier.FeatureClustering)(func(w http.ResponseWriter, r *http.Request) {
+	dashMux.HandleFunc("/api/v1/cluster/health", authMiddleware.RequireAuth(licenseMw.RequireFeature(tier.FeatureClustering)(func(w http.ResponseWriter, r *http.Request) {
 		cluster.ClusterHealthHandler(clusterNode, clusterMode, nil, nil).ServeHTTP(w, r)
-	}))
+	})))
 
 	// Metrics endpoint (Prometheus) — NETWORK-LEVEL isolation (break-the-toys
 	// 2026-11-27, founder-approved): the previous RemoteAddr "localhost only"
@@ -2114,9 +2114,9 @@ func main() {
 	if evErr != nil {
 		log.Printf("[EVIDENCE] Failed to initialize evidence API: %v", evErr)
 	} else {
-		dashMux.Handle("/api/v1/compliance/evidence", licenseMw.RequireFeature(tier.FeatureEvidence)(func(w http.ResponseWriter, r *http.Request) {
+		dashMux.Handle("/api/v1/compliance/evidence", authMiddleware.RequireAuth(licenseMw.RequireFeature(tier.FeatureEvidence)(func(w http.ResponseWriter, r *http.Request) {
 			evidenceHandler.ServeHTTP(w, r)
-		}))
+		})))
 		// Well-known public key handler. Mounted on the dashboard
 		// mux (NOT /api/v1/) so it's reachable at the canonical
 		// /.well-known/aegisgate-evidence-pubkey.pem URL. v3.4.0
@@ -3047,7 +3047,7 @@ func main() {
 
 	// SIEM status endpoint — shows dispatcher stats and platform config.
 	// Requires authentication (dashboard mux, not proxy mux).
-	dashMux.HandleFunc("/api/v1/siem/status", licenseMw.RequireFeature(tier.FeatureSIEM)(func(w http.ResponseWriter, r *http.Request) {
+	dashMux.HandleFunc("/api/v1/siem/status", authMiddleware.RequireAuth(licenseMw.RequireFeature(tier.FeatureSIEM)(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		siemStatus := map[string]interface{}{
 			"enabled": siemEnabledFlag,
@@ -3086,7 +3086,7 @@ func main() {
 		}); err != nil {
 			log.Printf("siem status encode: %v", err)
 		}
-	}))
+	})))
 
 	// TSA status endpoint — requires auth. Shows whether RFC 3161
 	// timestamping is active, which endpoints are configured, and
@@ -3240,7 +3240,7 @@ func main() {
 		tenantHandler = tenantMgr.Handler()
 	}
 
-	dashMux.Handle("/api/v1/tenants", licenseMw.RequireFeature(tier.FeatureMultiTenant)(func(w http.ResponseWriter, r *http.Request) {
+	dashMux.Handle("/api/v1/tenants", authMiddleware.RequireAuth(licenseMw.RequireFeature(tier.FeatureMultiTenant)(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			permissions := auth.GetPermissions(r.Context())
 			required := rbac.Permission{Resource: rbac.ResourceUser, Action: rbac.ActionManage}
@@ -3259,8 +3259,8 @@ func main() {
 			}
 		}
 		tenantHandler.ServeHTTP(w, r)
-	}))
-	dashMux.Handle("/api/v1/tenants/", licenseMw.RequireFeature(tier.FeatureMultiTenant)(func(w http.ResponseWriter, r *http.Request) {
+	})))
+	dashMux.Handle("/api/v1/tenants/", authMiddleware.RequireAuth(licenseMw.RequireFeature(tier.FeatureMultiTenant)(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			permissions := auth.GetPermissions(r.Context())
 			required := rbac.Permission{Resource: rbac.ResourceUser, Action: rbac.ActionManage}
@@ -3279,7 +3279,7 @@ func main() {
 			}
 		}
 		tenantHandler.ServeHTTP(w, r)
-	}))
+	})))
 
 	// ============================================================
 	// Configuration API (v4.2.0+) — GET current config, apply profiles
