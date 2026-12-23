@@ -384,6 +384,18 @@ func (e *CodeSearchExecutor) Name() string {
 	return "code_search"
 }
 
+// buildGrepArgs returns the grep argument tail for code_search with the
+// pattern forced by -e and options terminated by -- : a pattern beginning
+// with "-" is treated as a literal pattern, never as a grep option, and the
+// path is never parsed as an option either.
+func buildGrepArgs(pattern, path string, maxResults int) []string {
+	return []string{
+		fmt.Sprintf("%d", maxResults),
+		"-e", pattern,
+		"--", path,
+	}
+}
+
 // Execute searches for code patterns
 func (e *CodeSearchExecutor) Execute(ctx context.Context, params map[string]interface{}) (interface{}, error) {
 	pattern, ok := params["pattern"].(string)
@@ -413,8 +425,13 @@ func (e *CodeSearchExecutor) Execute(ctx context.Context, params map[string]inte
 		maxResults = int(m)
 	}
 
-	// Use grep for search
-	cmd := exec.CommandContext(ctx, "grep", "-r", "-n", "-m", fmt.Sprintf("%d", maxResults), pattern, path)
+	// SECURITY (GHSA-4cxw-q46q-c9xh follow-up 3, 2026-12-23): the pattern
+	// reached grep as a POSITIONAL argument, so a pattern starting with "-"
+	// was interpreted as grep OPTIONS ("-v" inverted the search;
+	// "-Re." re-enabled symlink-following into files outside the allowed
+	// directory). Build the command with "-e PATTERN" and "--" so the
+	// pattern can never be an option and the path can never be one either.
+	cmd := exec.CommandContext(ctx, "grep", append([]string{"-r", "-n", "-m"}, buildGrepArgs(pattern, path, maxResults)...)...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

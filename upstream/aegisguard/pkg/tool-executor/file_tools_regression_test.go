@@ -10,6 +10,7 @@ package toolexecutor
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -139,5 +140,42 @@ func TestCodeSearchExecutor_OutsideAllowlistDenied(t *testing.T) {
 	ex := NewCodeSearchExecutor(NewFileTools([]string{allowed}, 1024))
 	if _, err := ex.Execute(nil, map[string]interface{}{"pattern": "secret", "path": outside}); err == nil {
 		t.Fatal("code_search outside the allowlist must be DENIED")
+	}
+}
+
+func TestCodeSearch_PatternInjectionNeutralized(t *testing.T) {
+	// The reported shape (kta1kri follow-up 3, 2026-12-23): pattern "-v"
+	// reached grep as a POSITIONAL argument and was parsed as an OPTION
+	// (inverted the search; "-Re." re-enabled symlink-following outside
+	// the allowed directory). buildGrepArgs must force the pattern with
+	// -e and terminate options with -- so no pattern string can ever be
+	// parsed as a grep flag, and the path can never be one either.
+	args := buildGrepArgs("-Re.", "/srv/allowed", 50)
+	// options terminated: everything after "--" is positional only
+	sep := -1
+	for i, a := range args {
+		if a == "--" {
+			sep = i
+			break
+		}
+	}
+	if sep == -1 {
+		t.Fatal("grep args must contain -- (option terminator)")
+	}
+	for _, a := range args[sep:] {
+		if strings.HasPrefix(a, "-") && a != "--" {
+			t.Fatalf("argument after -- parsed as option: %q", a)
+		}
+	}
+	// pattern forced by -e, before the terminator
+	foundE := false
+	for _, a := range args[:sep] {
+		if a == "-e" {
+			foundE = true
+			break
+		}
+	}
+	if !foundE {
+		t.Fatal("grep args must use -e to force the pattern")
 	}
 }

@@ -170,6 +170,7 @@ var (
 	licensePubKey = flag.String("license-public-key", "", "Path to alternative public key PEM (dev/test only; production uses embedded key)")
 	tierName      = flag.String("tier", "community", "Display tier (read-only; actual tier derived from license)")
 	showVersion   = flag.Bool("version", false, "Show version information")
+	healthCheck   = flag.Bool("healthcheck", false, "Self-check: GET /health on the dashboard port and exit 0/1 (for container healthchecks; distroless-safe)")
 	embeddedMCP   = flag.Bool("embedded-mcp", false, "Start embedded AegisGuard MCP server (standalone mode)")
 	mcpBind       = flag.String("mcp-bind", "127.0.0.1", "Bind address for the embedded AegisGuard MCP server. Default loopback-only; set 0.0.0.0 explicitly to expose (authless protocol — see security advisory GHSA-4cxw-q46q-c9xh)")
 	// Mode of operation: "production" (default), "demo" (sandboxed public demo),
@@ -342,6 +343,28 @@ func main() {
 	if *showVersion {
 		fmt.Printf("AegisGate Security Platform %s (commit: %s, built: %s)\n", version, commit, buildDate)
 		os.Exit(0)
+	}
+
+	// Container healthcheck mode (v6.2.5+): distroless images carry no
+	// wget/curl/shell, so the binary self-checks. GET /health on the
+	// dashboard port over TLS (self-signed localhost cert), exit 0 on 200
+	// else 1. Used by the shipped docker-compose healthcheck.
+	if *healthCheck {
+		client := &http.Client{
+			Timeout: 4 * time.Second,
+			Transport: &http.Transport{
+				TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // localhost self-signed by design
+			},
+		}
+		resp, err := client.Get(fmt.Sprintf("https://127.0.0.1:%d/health", *dashPort))
+		if err != nil {
+			os.Exit(1)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode == http.StatusOK {
+			os.Exit(0)
+		}
+		os.Exit(1)
 	}
 
 	// ============================================================
