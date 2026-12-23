@@ -250,7 +250,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 			"required": []string{"query"},
 		},
 		func(ctx context.Context, params map[string]interface{}) (interface{}, error) {
-			exec := toolexecutor.NewCodeSearchExecutor()
+			exec := toolexecutor.NewCodeSearchExecutor(fileTools)
 			return exec.Execute(ctx, params)
 		})
 

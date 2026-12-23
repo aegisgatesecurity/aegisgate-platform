@@ -51,13 +51,15 @@ func (e *FileReadExecutor) Execute(ctx context.Context, params map[string]interf
 		return nil, errors.New("path parameter required")
 	}
 
-	// Security: validate path
-	if err := e.validatePath(path); err != nil {
+	// Security: validate path and operate on the RESOLVED path (never the
+	// original — see ValidateAndResolve for the lexical-vs-physical bypass).
+	resolved, err := e.tools.ValidateAndResolve(path)
+	if err != nil {
 		return nil, err
 	}
 
 	// Read file
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(resolved)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +101,59 @@ func (e *FileReadExecutor) Description() string {
 	return "Read contents of a file"
 }
 
-// validatePath ensures the path is within allowed directories
+// ValidateAndResolve ensures the path is within the allowed directories and
+// returns the PHYSICALLY-RESOLVED path. Callers MUST operate on the returned
+// path, never the original: a path like allowed/link_deep/../ok.txt cleans
+// lexically to inside the allowed dir, but the OS resolves link_deep (a
+// symlink) FIRST — validating one path and opening another was the
+// lexical-vs-physical bypass reported with GHSA-4cxw-q46q-c9xh (2026-12-23).
+func (e *FileTools) ValidateAndResolve(path string) (string, error) {
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return "", errors.New("invalid path")
+	}
+
+	// SECURITY (GHSA-4cxw-q46q-c9xh, 2026-12-23): FAIL-CLOSED.
+	// An empty allowlist denies ALL paths. The previous behavior allowed
+	// every path when no allowedDirs were configured — an unauthenticated
+	// network client could read any file readable by the process.
+	// Operators opt in per-directory via the platform's --mcp-allowed-dir.
+	if len(e.allowedDirs) == 0 {
+		return "", errors.New("file tools disabled: no allowed directories configured")
+	}
+
+	// Resolve symlinks so a link inside an allowed dir cannot escape it.
+	// EvalSymlinks resolves the REAL path (following link_deep then ..),
+	// which is the path the OS will open — unlike lexical Clean.
+	resolvedPath, err := filepath.EvalSymlinks(absPath)
+	if err != nil {
+		return "", errors.New("invalid path")
+	}
+
+	for _, dir := range e.allowedDirs {
+		absDir, err := filepath.Abs(dir)
+		if err != nil {
+			continue
+		}
+		resolvedDir, err := filepath.EvalSymlinks(absDir)
+		if err != nil {
+			resolvedDir = absDir
+		}
+		// Trailing-separator comparison: allowing "/data" must not also
+		// allow "/data-other" (the raw HasPrefix prefix-bypass reported
+		// alongside the main issue). A dir equals its own resolved path;
+		// contained paths require the separator.
+		if resolvedPath == resolvedDir ||
+			strings.HasPrefix(resolvedPath, resolvedDir+string(filepath.Separator)) {
+			return resolvedPath, nil
+		}
+	}
+
+	return "", errors.New("path not within allowed directories")
+}
+
+// validatePath ensures the path is within allowed directories (legacy
+// error-only form; prefer ValidateAndResolve and operate on its result).
 func (e *FileTools) validatePath(path string) error {
 	absPath, err := filepath.Abs(path)
 	if err != nil {
@@ -192,7 +246,11 @@ func (e *FileWriteExecutor) Execute(ctx context.Context, params map[string]inter
 	}
 
 	// Write file
-	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+	resolved, err := e.tools.ValidateAndResolve(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(resolved, []byte(content), 0644); err != nil {
 		return nil, err
 	}
 
@@ -276,7 +334,11 @@ func (e *FileDeleteExecutor) Execute(ctx context.Context, params map[string]inte
 	}
 
 	// Delete file
-	if err := os.Remove(path); err != nil {
+	resolved, err := e.tools.ValidateAndResolve(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Remove(resolved); err != nil {
 		return nil, err
 	}
 

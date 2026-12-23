@@ -366,12 +366,17 @@ func (e *JavaScriptExecutor) validateCode(code string) error {
 	return nil
 }
 
-// CodeSearchExecutor handles code search operations
-type CodeSearchExecutor struct{}
+// CodeSearchExecutor handles code search operations.
+type CodeSearchExecutor struct {
+	tools *FileTools
+}
 
-// NewCodeSearchExecutor creates a new code search executor
-func NewCodeSearchExecutor() *CodeSearchExecutor {
-	return &CodeSearchExecutor{}
+// NewCodeSearchExecutor creates a new code search executor. tools carries
+// the file allowlist (GHSA-4cxw-q46q-c9xh follow-up, 2026-12-23): code_search
+// reads file contents via grep, so it is a file-read primitive and is gated
+// by the same fail-closed allowlist. nil tools or an empty allowlist denies.
+func NewCodeSearchExecutor(tools *FileTools) *CodeSearchExecutor {
+	return &CodeSearchExecutor{tools: tools}
 }
 
 // Name returns the tool name
@@ -390,6 +395,18 @@ func (e *CodeSearchExecutor) Execute(ctx context.Context, params map[string]inte
 	if p, ok := params["path"].(string); ok {
 		path = p
 	}
+
+	// SECURITY (GHSA-4cxw-q46q-c9xh follow-up): code_search passes the path
+	// to grep UNCHECKED — it bypassed the file-tools allowlist entirely.
+	// Gate it identically and search the RESOLVED path only.
+	if e.tools == nil {
+		return nil, errors.New("code_search disabled: no file tools configured")
+	}
+	resolved, err := e.tools.ValidateAndResolve(path)
+	if err != nil {
+		return nil, err
+	}
+	path = resolved
 
 	maxResults := 100
 	if m, ok := params["max_results"].(float64); ok {

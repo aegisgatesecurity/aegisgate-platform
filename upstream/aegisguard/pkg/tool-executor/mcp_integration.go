@@ -82,7 +82,7 @@ func (m *MCPIntegration) RegisterAllTools() error {
 		NewGoExecutor(codeTools),
 		NewPythonExecutor(codeTools),
 		NewJavaScriptExecutor(codeTools),
-		NewCodeSearchExecutor(),
+		NewCodeSearchExecutor(NewFileTools(nil, 10*1024*1024)), // fail-closed: no allowlist = denied (GHSA-4cxw-q46q-c9xh follow-up)
 	}
 
 	for _, exec := range codeToolsExecutors {
