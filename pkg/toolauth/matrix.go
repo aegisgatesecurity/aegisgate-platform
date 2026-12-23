@@ -131,6 +131,26 @@ type ToolCall struct {
 	Role string
 	// SessionID identifies the session in which the call occurs.
 	SessionID string
+	// Approval carries explicit human-approval evidence for this call.
+	// A nil Approval means NO approval exists: any policy with
+	// RequireApproval denies the call unconditionally (fail-closed —
+	// 2026-12-23 audit: approval previously triggered only when the risk
+	// score crossed the policy threshold, so unweighted tool names like
+	// code_execute_go scored base-50 and skipped the approval gate
+	// entirely, and no approval-grant mechanism existed anywhere).
+	Approval *ApprovalEvidence
+}
+
+// ApprovalEvidence records a human approval attached to a specific tool
+// call. Populated only by an explicit approval flow; its absence denies
+// RequireApproval policies.
+type ApprovalEvidence struct {
+	// ApprovedBy identifies the human approver (e.g. a user principal).
+	ApprovedBy string
+	// ApprovedAt is the RFC 3339 UTC timestamp of the approval.
+	ApprovedAt string
+	// Token is an opaque approval reference for audit correlation.
+	Token string
 }
 
 // RiskScorer computes a risk score (0–100) for a tool call based on configurable
@@ -139,6 +159,10 @@ type ToolCall struct {
 type RiskScorer struct {
 	// weights maps tool names to their risk weight contributions.
 	weights map[string]int
+	// policies is the owning Matrix's policy table, consulted by baseFor
+	// so unweighted tool names inherit their POLICY risk level as the
+	// scorer base (coverage-proof, 2026-12-23 audit fix).
+	policies map[string]ToolPolicy
 }
 
 // Score calculates the risk score for the given tool call.
@@ -148,8 +172,7 @@ type RiskScorer struct {
 //  2. If the tool name has an assigned weight, add it to the base.
 //  3. Cap the final score at 100.
 func (rs *RiskScorer) Score(call *ToolCall) int {
-	const baseScore = 50
-	score := baseScore
+	score := rs.baseFor(call.Name)
 	if w, ok := rs.weights[call.Name]; ok {
 		score += w
 	}
@@ -159,9 +182,33 @@ func (rs *RiskScorer) Score(call *ToolCall) int {
 	return score
 }
 
+// baseFor returns the scorer's base for a tool. When the tool carries no
+// explicit weight, the base derives from its registered policy's risk level
+// (2026-12-23 audit fix): coverage of the weight table can never silently
+// downgrade a Critical tool to the default base score again.
+func (rs *RiskScorer) baseFor(name string) int {
+	if _, ok := rs.weights[name]; ok {
+		return 50 // weighted names keep the historical base
+	}
+	if p, ok := rs.policies[name]; ok {
+		switch p.RiskLevel {
+		case RiskLevelCritical:
+			return 100
+		case RiskLevelHigh:
+			return 80
+		case RiskLevelMedium:
+			return 60
+		case RiskLevelLow:
+			return 40
+		}
+	}
+	return 50 // unknown tools: neutral base
+}
+
 // newRiskScorer creates a RiskScorer with the default weight table.
 func newRiskScorer() *RiskScorer {
 	return &RiskScorer{
+		policies: nil, // wired live by AddPolicy
 		weights: map[string]int{
 			"shell_command": 95,
 			"bash":          95,
@@ -233,11 +280,17 @@ func (m *Matrix) Authorize(ctx context.Context, call *ToolCall) (Decision, error
 		// Step 3: Compute risk score.
 		riskScore := m.riskScorer.Score(call)
 
-		// Step 4a: Check approval requirement against risk level threshold.
-		if policy.RequireApproval && riskScore >= riskLevelThreshold[policy.RiskLevel] {
+		// Step 4a: Approval requirement is UNCONDITIONAL (fail-closed,
+		// 2026-12-23 audit): a RequireApproval policy denies unless the call
+		// carries explicit ApprovalEvidence, regardless of risk score. The
+		// risk score is telemetry (reported in the Decision), never an
+		// authorization signal — score-conditioned approval let unweighted
+		// tool names (code_execute_go/py/js, base-50) bypass the approval
+		// gate that weighted names (shell_command, 100) hit.
+		if policy.RequireApproval && call.Approval == nil {
 			return Decision{
 				Allow:       false,
-				Reason:      "requires approval",
+				Reason:      "requires approval (no approval evidence attached)",
 				RiskScore:   riskScore,
 				MatchedRule: call.Name,
 			}, nil
@@ -294,6 +347,11 @@ func (m *Matrix) Authorize(ctx context.Context, call *ToolCall) (Decision, error
 // AddPolicy registers or replaces a tool policy in the matrix.
 func (m *Matrix) AddPolicy(toolName string, policy ToolPolicy) {
 	m.policies[toolName] = policy
+	// Keep the risk scorer's policy view live so unweighted tool names
+	// inherit their policy risk level as the scorer base (2026-12-23 fix).
+	if m.riskScorer != nil {
+		m.riskScorer.policies = m.policies
+	}
 }
 
 // AddRule appends an authorization rule to the matrix.

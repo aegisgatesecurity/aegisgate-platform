@@ -177,7 +177,12 @@ func TestMatrix_Authorize_RuleSkipRoleMismatch(t *testing.T) {
 }
 
 // ============================================================================
-// MATRIX: RequireApproval true but score below threshold → allowed
+// MATRIX: RequireApproval is UNCONDITIONAL (2026-12-23 audit fix).
+// The pre-fix behavior this test used to pin — "score below threshold →
+// allowed" — was a fail-open hole: unweighted tool names (e.g. the real
+// code_execute_go/py/js registrations) scored base-50, skipped the
+// score-conditioned approval gate, and were authorized with zero approval.
+// Approval now requires explicit evidence; score is telemetry only.
 // ============================================================================
 
 func TestMatrix_Authorize_RequireApproval_BelowThreshold(t *testing.T) {
@@ -187,8 +192,9 @@ func TestMatrix_Authorize_RequireApproval_BelowThreshold(t *testing.T) {
 		RequireApproval: true,
 		RiskLevel:       RiskLevelCritical, // threshold 90
 	})
-	// "low_risk_tool" is not in the weight table, so score = 50 (base only).
-	// 50 < 90 (Critical threshold) → should be allowed.
+	// "low_risk_tool" is not in the weight table; with the audit fix its
+	// base derives from the Critical policy, and regardless of score the
+	// approval requirement is unconditional.
 
 	call := &ToolCall{
 		ID:   "1",
@@ -199,8 +205,18 @@ func TestMatrix_Authorize_RequireApproval_BelowThreshold(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Authorize() error = %v", err)
 	}
+	if dec.Allow {
+		t.Errorf("FAIL-OPEN REGRESSION: RequireApproval tool authorized by low score; got allow (score %d)", dec.RiskScore)
+	}
+
+	// With explicit approval evidence attached, the call is authorized.
+	call.Approval = &ApprovalEvidence{ApprovedBy: "approver", ApprovedAt: "2026-12-23T00:00:00Z"}
+	dec, err = m.Authorize(context.Background(), call)
+	if err != nil {
+		t.Fatalf("Authorize() error = %v", err)
+	}
 	if !dec.Allow {
-		t.Errorf("Authorize() should allow when score (50) < threshold (90); got deny: %s", dec.Reason)
+		t.Errorf("Authorize() should allow with explicit approval evidence; got deny: %s", dec.Reason)
 	}
 }
 

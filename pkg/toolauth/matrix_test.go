@@ -5,6 +5,7 @@ package toolauth
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -254,8 +255,8 @@ func TestMatrix_Authorize_RequiresApproval(t *testing.T) {
 	if dec.Allow {
 		t.Error("Authorize() should require approval for shell_command")
 	}
-	if dec.Reason != "requires approval" {
-		t.Errorf("Authorize() Reason = %v, want 'requires approval'", dec.Reason)
+	if !strings.HasPrefix(dec.Reason, "requires approval") {
+		t.Errorf("Authorize() Reason = %v, want 'requires approval...' (2026-12-23: evidence detail appended)", dec.Reason)
 	}
 }
 
@@ -444,8 +445,8 @@ func TestMatrix_FullWorkflow(t *testing.T) {
 		wantReason  string
 		wantRiskMin int
 	}{
-		{"file_read", true, "allowed by policy", 50},
-		{"web_search", true, "allowed by policy", 50},
+		{"file_read", true, "allowed by policy", 40},  // Low policy base (2026-12-23 policy-derived scorer)
+		{"web_search", true, "allowed by policy", 40}, // Low policy base (was 50 pre-audit — unweighted names inherit policy tier)
 		{"shell_command", false, "requires approval", 50},
 		{"bash", false, "requires approval", 50},
 		{"unknown", false, "No matching policy found", 0},
