@@ -221,16 +221,6 @@ func newRiskScorer() *RiskScorer {
 	}
 }
 
-// riskLevelThreshold maps RiskLevels to numeric score thresholds used when
-// deciding whether a policy's approval requirement is triggered.
-var riskLevelThreshold = map[RiskLevel]int{
-	RiskLevelNone:     0,
-	RiskLevelLow:      25,
-	RiskLevelMedium:   50,
-	RiskLevelHigh:     75,
-	RiskLevelCritical: 90,
-}
-
 // Matrix is the central authorization engine. It evaluates tool calls against
 // registered policies, computes risk scores, and produces final decisions.
 type Matrix struct {
