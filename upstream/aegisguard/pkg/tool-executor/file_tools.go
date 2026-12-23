@@ -106,14 +106,36 @@ func (e *FileTools) validatePath(path string) error {
 		return errors.New("invalid path")
 	}
 
-	// If no allowed dirs specified, allow all (not recommended for production)
+	// SECURITY (GHSA-4cxw-q46q-c9xh, 2026-12-23): FAIL-CLOSED.
+	// An empty allowlist denies ALL paths. The previous behavior allowed
+	// every path when no allowedDirs were configured — an unauthenticated
+	// network client could read any file readable by the process.
+	// Operators opt in per-directory via the platform's --mcp-allowed-dir.
 	if len(e.allowedDirs) == 0 {
-		return nil
+		return errors.New("file tools disabled: no allowed directories configured")
+	}
+
+	// Resolve symlinks so a link inside an allowed dir cannot escape it.
+	resolvedPath, err := filepath.EvalSymlinks(absPath)
+	if err != nil {
+		return errors.New("invalid path")
 	}
 
 	for _, dir := range e.allowedDirs {
-		absDir, _ := filepath.Abs(dir)
-		if strings.HasPrefix(absPath, absDir) {
+		absDir, err := filepath.Abs(dir)
+		if err != nil {
+			continue
+		}
+		resolvedDir, err := filepath.EvalSymlinks(absDir)
+		if err != nil {
+			resolvedDir = absDir
+		}
+		// Trailing-separator comparison: allowing "/data" must not also
+		// allow "/data-other" (the raw HasPrefix prefix-bypass reported
+		// alongside the main issue). A dir equals its own resolved path;
+		// contained paths require the separator.
+		if resolvedPath == resolvedDir ||
+			strings.HasPrefix(resolvedPath, resolvedDir+string(filepath.Separator)) {
 			return nil
 		}
 	}

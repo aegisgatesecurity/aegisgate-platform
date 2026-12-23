@@ -5,7 +5,7 @@
 # With Redis:   docker compose --profile redis up
 # Separate:     docker compose --profile separate up
 #
-# Ports: 8080 (proxy), 8081 (MCP), 8443 (dashboard+metrics)
+# Ports: 8080 (proxy), 8443 (dashboard+metrics) — MCP 8081 loopback-only, not published
 # Zero-config: all defaults embedded, no config file or env vars required
 # =========================================================================
 
@@ -23,7 +23,9 @@ services:
     container_name: aegisgate-platform
     ports:
       - "8080:8080"  # AegisGate proxy (AI API gateway)
-      - "8081:8081"  # AegisGuard MCP server
+      # MCP server NOT published to the host — embedded MCP binds loopback-only
+      # by default since v6.2.3 (GHSA-4cxw-q46q-c9xh). Use --mcp-bind + explicit
+      # port mapping only if you accept the authless protocol on your network.
       - "8443:8443"  # Dashboard, API, and Prometheus metrics (/metrics)
     # Immutable container — only /data is writable
     read_only: true

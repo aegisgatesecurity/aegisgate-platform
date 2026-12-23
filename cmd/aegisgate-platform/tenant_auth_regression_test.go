@@ -54,3 +54,33 @@ func TestAuthComposedOutsideLicenseGates(t *testing.T) {
 		}
 	}
 }
+
+func TestEmbeddedMCPSecureDefaults(t *testing.T) {
+	// GHSA-4cxw-q46q-c9xh pins: loopback bind default, fail-closed file
+	// tools, and no host-published MCP port in the shipped compose file.
+	src, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatalf("read main.go: %v", err)
+	}
+	s := string(src)
+	if !strings.Contains(s, `mcpBind       = flag.String("mcp-bind", "127.0.0.1"`) {
+		t.Error("embedded MCP must default to loopback bind (mcp-bind 127.0.0.1)")
+	}
+	if !strings.Contains(s, `mcpserver.SetFileAllowedDirs(embeddedFileAllowedDirs)`) {
+		t.Error("file tools allowlist must be wired from the flag before RegisterBuiltInTools")
+	}
+	tools, err := os.ReadFile("../../pkg/mcpserver/tools.go")
+	if err != nil {
+		t.Fatalf("read tools.go: %v", err)
+	}
+	if !strings.Contains(string(tools), `toolexecutor.NewFileTools(fileAllowedDirs, 10*1024*1024)`) {
+		t.Error("file tools must use the configured allowlist, not nil")
+	}
+	compose, err := os.ReadFile("../../docker-compose.yml")
+	if err != nil {
+		t.Fatalf("read docker-compose.yml: %v", err)
+	}
+	if strings.Contains(string(compose), "8081:8081") {
+		t.Error("shipped compose must not publish the MCP port to the host")
+	}
+}

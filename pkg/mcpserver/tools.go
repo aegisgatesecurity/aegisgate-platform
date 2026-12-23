@@ -29,6 +29,18 @@ import (
 
 // RegisterBuiltInTools registers the standard MCP tool set, gated by tier.
 // This is the platform's equivalent of AegisGuard's registerBuiltInTools().
+// fileAllowedDirs governs the file tools' path allowlist. Empty = file tools
+// fail closed (GHSA-4cxw-q46q-c9xh): an operator must opt in explicitly via
+// the platform's --mcp-allowed-dir flag. Set once at startup, before
+// RegisterBuiltInTools.
+var fileAllowedDirs []string
+
+// SetFileAllowedDirs configures the file tools' allowlist. Call before
+// RegisterBuiltInTools; nil/empty leaves file tools disabled-by-default.
+func SetFileAllowedDirs(dirs []string) {
+	fileAllowedDirs = dirs
+}
+
 func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 	logger := slog.Default().With("component", "mcp-tools")
 	logger.Info("Registering built-in MCP tools", "tier", platformTier.String())
@@ -150,7 +162,7 @@ func RegisterBuiltInTools(handler *mcp.RequestHandler, platformTier tier.Tier) {
 		})
 
 	// File read — low risk, read-only
-	fileTools := toolexecutor.NewFileTools(nil, 10*1024*1024) // 10MB max
+	fileTools := toolexecutor.NewFileTools(fileAllowedDirs, 10*1024*1024) // 10MB max; allowlist empty = fail-closed (GHSA-4cxw-q46q-c9xh)
 	_ = registerTool(registry, "file_read", "Read contents of a file",
 		10, map[string]interface{}{
 			"type": "object",

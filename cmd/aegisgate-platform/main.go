@@ -115,6 +115,27 @@ func (a *tsaSignerAdapter) Endpoints() []string {
 	return a.client.Endpoints()
 }
 
+// embeddedFileAllowedDirs holds the repeatable --mcp-allowed-dir values.
+var embeddedFileAllowedDirs []string
+
+// dirList is a repeatable string-flag collector (--mcp-allowed-dir a --mcp-allowed-dir b).
+type dirList struct{ dst *[]string }
+
+func newDirList(dst *[]string) *dirList { return &dirList{dst: dst} }
+func (d *dirList) String() string {
+	if d == nil || d.dst == nil {
+		return ""
+	}
+	return strings.Join(*d.dst, ",")
+}
+func (d *dirList) Set(v string) error {
+	if v == "" {
+		return nil // ignore empty values
+	}
+	*d.dst = append(*d.dst, v)
+	return nil
+}
+
 var (
 	version    = "6.0.0"
 	commit     = "unknown"
@@ -139,7 +160,8 @@ var (
 			log.Printf("http response write error: %v", err)
 		}
 	}
-	mcpPort       = flag.Int("mcp-port", 8081, "AegisGuard MCP port")
+
+mcpPort       = flag.Int("mcp-port", 8081, "AegisGuard MCP port")
 	dashPort      = flag.Int("dashboard-port", 8443, "Admin dashboard port")
 	metricsPort   = flag.Int("metrics-port", 9599, "Prometheus metrics listener port. Loopback-only by default; AEGISGATE_METRICS_ALLOW_EXTERNAL=true binds externally (auth required)")
 	grpcAddr      = flag.String("grpc-addr", "", "gRPC server address (e.g. :50051). Empty = disabled (AEGISGATE_GRPC_ADDR)")
@@ -149,6 +171,7 @@ var (
 	tierName      = flag.String("tier", "community", "Display tier (read-only; actual tier derived from license)")
 	showVersion   = flag.Bool("version", false, "Show version information")
 	embeddedMCP   = flag.Bool("embedded-mcp", false, "Start embedded AegisGuard MCP server (standalone mode)")
+	mcpBind       = flag.String("mcp-bind", "127.0.0.1", "Bind address for the embedded AegisGuard MCP server. Default loopback-only; set 0.0.0.0 explicitly to expose (authless protocol — see security advisory GHSA-4cxw-q46q-c9xh)")
 	// Mode of operation: "production" (default), "demo" (sandboxed public demo),
 	// "staging" (pre-production testing). Demo mode disables license enforcement,
 	// forces the target to a mock upstream, and applies read-only safety
@@ -253,6 +276,9 @@ Deploy Profiles (v4.2.0+ "Guided Setup"):
 // D17 (audit Finding #9, P1): without this, users can't discover the 11
 // CLI subcommands from --help.
 func init() {
+	// Repeatable flag: --mcp-allowed-dir (empty = file tools fail closed, GHSA-4cxw-q46q-c9xh)
+	flag.Var(newDirList(&embeddedFileAllowedDirs), "mcp-allowed-dir", "Directory the embedded MCP file tools may access (repeatable; empty = file tools disabled — fail-closed)")
+
 	originalUsage := flag.Usage
 	flag.Usage = func() {
 		// Print the standard flag usage (top-level flags).
@@ -1699,7 +1725,7 @@ func main() {
 	if *embeddedMCP {
 		// STANDALONE MODE: Start the MCP server embedded in this process
 		mcpCfg := &mcpserver.Config{
-			Address:      fmt.Sprintf(":%d", *mcpPort),
+			Address:      fmt.Sprintf("%s:%d", *mcpBind, *mcpPort),
 			ReadTimeout:  30 * time.Second,
 			WriteTimeout: 30 * time.Second,
 			IdleTimeout:  5 * time.Minute,
@@ -1708,6 +1734,7 @@ func main() {
 
 		// Initialize tier-aware MCP guardrails with server ID for registration logging
 		mcpGuardrails = mcpserver.NewGuardrailMiddleware(mcpserver.DefaultGuardrailConfig(platformTier), "main-server")
+		mcpserver.SetFileAllowedDirs(embeddedFileAllowedDirs)
 		mcpserver.RegisterBuiltInTools(embeddedServer.Handler(), platformTier)
 
 		// Wire guardrails (request-side) and response guard (response-side)
