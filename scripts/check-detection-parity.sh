@@ -282,7 +282,13 @@ if [[ $SCANNER_ENABLED -eq 1 ]]; then
     SCANNER_EXTRA=$(comm -23 "$SCANNER_TMP" "$RAMPART_TMP")
     # D3 founder ruling: *_violation behavior-matching patterns are Rampart-only
     # by design — exempt from the Scanner-superset name check.
-    SCANNER_MISSING=$(comm -13 "$SCANNER_TMP" "$RAMPART_TMP" | grep -vE "$RENAMED_PAIR_VIOLATIONS" || true)
+    # 2026-12-28: pii_id_multisegment added to the exemption — it is the fifth
+    # of Rampart's product-specific patterns (same informational list as the
+    # *_violation class, Phase 1 "expected" extras) but was missing from the
+    # Scanner-superset exemption; the audit run 52373158110 correctly flagged
+    # the asymmetry. Same ruling class, recorded for the next adjudication.
+    RAMPART_PRODUCT_SPECIFIC="${RENAMED_PAIR_VIOLATIONS}|^pii_id_multisegment$"
+    SCANNER_MISSING=$(comm -13 "$SCANNER_TMP" "$RAMPART_TMP" | grep -vE "$RAMPART_PRODUCT_SPECIFIC" || true)
 
     if [[ -n "$SCANNER_MISSING" ]]; then
         MISSING_COUNT=$(echo "$SCANNER_MISSING" | wc -l)
@@ -510,6 +516,13 @@ echo ""
 # The 4 D3 compliance pairs (ccpa/lgpd/pipeda/popia reference vs violation)
 # are different detections by design and are exempt from the name-set checks.
 # This check is a HARD gate again.
+# Scanner↔Rampart regex exemptions — founder ruling 2026-12-28 (pii_dob):
+# Scanner's pii_dob matches US-format M/D/YYYY only (repo content lane);
+# Rampart's also matches ISO YYYY-MM-DD (runtime traffic lane). Both are
+# correct for their populations — the divergence is lane-intentional and
+# exempt from the Scanner↔Rampart content check. Every other shared name
+# remains HARD-gated byte-for-byte.
+SCANNER_REGEX_EXEMPT="^(pii_dob)$"
 SCANNER_REGEX_MISMATCHES=0
 SCANNER_REGEX_WARN=0
 SCANNER_REGEX_TOTAL=0
@@ -528,10 +541,14 @@ if [[ $SCANNER_ENABLED -eq 1 ]]; then
         fi
 
         if [[ "$s_re" != "$r_re" ]]; then
-            echo -e "  ${RED}❌ $pattern: Scanner ≠ Rampart${NC}"
-            echo "     Scanner:  ${s_re:0:120}$([[ ${#s_re} -gt 120 ]] && echo '...')"
-            echo "     Rampart:  ${r_re:0:120}$([[ ${#r_re} -gt 120 ]] && echo '...')"
-            SCANNER_REGEX_MISMATCHES=$((SCANNER_REGEX_MISMATCHES + 1))
+            if echo "$pattern" | grep -qE "$SCANNER_REGEX_EXEMPT"; then
+                echo -e "  ${YELLOW}⚠ $pattern: Scanner ≠ Rampart — EXEMPT (founder ruling 2026-12-28, lane-intentional divergence; see comment above)${NC}"
+            else
+                echo -e "  ${RED}❌ $pattern: Scanner ≠ Rampart${NC}"
+                echo "     Scanner:  ${s_re:0:120}$([[ ${#s_re} -gt 120 ]] && echo '...')"
+                echo "     Rampart:  ${r_re:0:120}$([[ ${#r_re} -gt 120 ]] && echo '...')"
+                SCANNER_REGEX_MISMATCHES=$((SCANNER_REGEX_MISMATCHES + 1))
+            fi
         fi
     done <<< "$ALL_SCANNER"
 
