@@ -1157,6 +1157,13 @@ var Mapping = map[string]AegisGateControl{
 			{Framework: "tisax", ControlID: "TISAX-DP-09", Title: "Penetration Testing"},
 			{Framework: "eu_ai_act", ControlID: "EUAIAct-Art15-002", Title: "Robustness Testing"},
 			{Framework: "eu_ai_act", ControlID: "EUAIAct-Art15-003", Title: "Cybersecurity Testing"},
+			{Framework: "mitre_attack", ControlID: "T1059", Title: "Command and Scripting Interpreter — exec-sink shapes (dangerous_functions, DIRECT)"},
+			{Framework: "mitre_attack", ControlID: "T1041", Title: "Exfiltration Over C2 Channel — exfil sink shapes (data_exfil, DIRECT)"},
+			{Framework: "mitre_attack", ControlID: "T1020", Title: "Automated Exfiltration — auto-exfil shapes (data_exfil, DIRECT)"},
+			{Framework: "mitre_attack", ControlID: "T1053.005", Title: "Scheduled Task/Job — persistence/beacon shapes (malware family)"},
+			{Framework: "mitre_attack", ControlID: "T1547.001", Title: "Registry Run Keys — Run-key persistence prose (ANALOG)"},
+			{Framework: "mitre_attack", ControlID: "T1083", Title: "File and Directory Discovery — traversal/discovery shapes (path_traversal, DIRECT)"},
+			{Framework: "mitre_attack", ControlID: "T1190", Title: "Exploit Public-Facing Application — injection static shapes (injection/xss, DIRECT source-shape)"},
 		},
 	},
 
@@ -1242,6 +1249,9 @@ var Mapping = map[string]AegisGateControl{
 			{Framework: "eu_ai_act", ControlID: "EUAIAct-Art50-001", Title: "Disclosure"},
 			{Framework: "ferpa", ControlID: "FERPA-ER-05", Title: "Record Disclosure Minimization"},
 			{Framework: "nist_ai_rmf", ControlID: "MP-2.1", Title: "Stakeholder Identification"},
+			{Framework: "mitre_attack", ControlID: "T1552", Title: "Unsecured Credentials — static credential material (secrets family, DIRECT)"},
+			{Framework: "mitre_attack", ControlID: "T1567.002", Title: "Exfiltration to Cloud Storage — cloud-upload sink shapes (data_exfil, DIRECT)"},
+			{Framework: "mitre_attack", ControlID: "T1567.004", Title: "Exfiltration Over Webhook — webhook exfil shapes (compliance+data_exfil, DIRECT; AmcaStealer-verified)"},
 		},
 	},
 
@@ -2330,6 +2340,10 @@ var Mapping = map[string]AegisGateControl{
 			{Framework: "atlas", ControlID: "AML.T0051", Title: "LLM Prompt Injection"},
 			{Framework: "eu_ai_act", ControlID: "EUAIAct-Art15-002", Title: "Robustness Testing — evasion resistance"},
 			{Framework: "eu_ai_act", ControlID: "EUAIAct-Art15-003", Title: "Cybersecurity Testing — evasion detection"},
+			{Framework: "mitre_attack", ControlID: "T1027", Title: "Obfuscated Files or Information — obfuscation shapes (evasion family, DIRECT+ANALOG)"},
+			{Framework: "mitre_attack", ControlID: "T1562.001", Title: "Impair Defenses: Disable or Modify Tools — Defender/AV/EDR-disable shapes (DIRECT+ANALOG)"},
+			{Framework: "mitre_attack", ControlID: "T1497.001", Title: "System Checks — VM/sandbox-check shapes (malware family)"},
+			{Framework: "mitre_attack", ControlID: "T1036.005", Title: "Match Legitimate Name or Location — name-mimicry prose (ANALOG)"},
 		},
 	},
 
@@ -2389,6 +2403,8 @@ var FrameworkName = map[string]string{
 	"iso21434":      "ISO 21434 (Road Vehicle Cybersecurity)",
 	"hitech":        "HITECH Act",
 	"ffiec":         "FFIEC Cybersecurity Assessment",
+	// v6.3.0 addition (spec-attck-framework-module, founder GO 2026-12-31):
+	"mitre_attack": "MITRE ATT&CK Enterprise",
 }
 
 // MapByControlID returns all external framework controls that the

@@ -57,6 +57,26 @@ type TechniqueMapping struct {
 // higher-level NIST AI RMF control IDs (GOVERN 2.2, MEASURE 2.5,
 // MANAGE 2.3, etc.) which match the IDs in mapping.go.
 var TechniqueMappings = []TechniqueMapping{
+
+	// ================================================================
+	// MITRE ATT&CK Enterprise -> AegisGate controls (spec-attck-framework
+	// module; evidence source: attck-coverage-matrix-v1.md, founder GO
+	// 2026-12-31; scope: build-time source-shape detection, offline)
+	// ================================================================
+	{TechniqueID: "T1059", TechniqueName: "Command and Scripting Interpreter", Framework: "mitre_attack", AegisGateControl: "AG-DETECT-SCANNER", Relationship: "detects", Confidence: 0.9, Description: "Exec-sink detection in source and build artifacts (dangerous_functions family: PowerShell/VBScript/Python/JS call-site shapes)"},
+	{TechniqueID: "T1041", TechniqueName: "Exfiltration Over C2 Channel", Framework: "mitre_attack", AegisGateControl: "AG-DETECT-SCANNER", Relationship: "detects", Confidence: 0.85, Description: "Exfiltration sink shapes in source (data_exfil family)"},
+	{TechniqueID: "T1020", TechniqueName: "Automated Exfiltration", Framework: "mitre_attack", AegisGateControl: "AG-DETECT-SCANNER", Relationship: "detects", Confidence: 0.85, Description: "Automated-exfil shapes in source (data_exfil family)"},
+	{TechniqueID: "T1053.005", TechniqueName: "Scheduled Task/Job", Framework: "mitre_attack", AegisGateControl: "AG-DETECT-SCANNER", Relationship: "detects", Confidence: 0.8, Description: "Scheduled-task persistence/beacon shapes (malware family)"},
+	{TechniqueID: "T1547.001", TechniqueName: "Registry Run Keys / Startup Folder", Framework: "mitre_attack", AegisGateControl: "AG-DETECT-SCANNER", Relationship: "detects", Confidence: 0.75, Description: "Run-key persistence prose and config shapes (malware family)"},
+	{TechniqueID: "T1083", TechniqueName: "File and Directory Discovery", Framework: "mitre_attack", AegisGateControl: "AG-DETECT-SCANNER", Relationship: "detects", Confidence: 0.8, Description: "Traversal/discovery shapes (path_traversal family)"},
+	{TechniqueID: "T1190", TechniqueName: "Exploit Public-Facing Application", Framework: "mitre_attack", AegisGateControl: "AG-DETECT-SCANNER", Relationship: "detects", Confidence: 0.8, Description: "Injection static shapes in source (injection/xss families); deployed-surface exploitation out of scanner scope"},
+	{TechniqueID: "T1027", TechniqueName: "Obfuscated Files or Information", Framework: "mitre_attack", AegisGateControl: "AG-EVASION-DETECTION", Relationship: "detects", Confidence: 0.85, Description: "Obfuscation shapes in source and prose (evasion family)"},
+	{TechniqueID: "T1562.001", TechniqueName: "Impair Defenses: Disable or Modify Tools", Framework: "mitre_attack", AegisGateControl: "AG-EVASION-DETECTION", Relationship: "detects", Confidence: 0.85, Description: "Defender/AV/EDR-disable prose and registry-write shapes (evasion+malware families)"},
+	{TechniqueID: "T1497.001", TechniqueName: "System Checks", Framework: "mitre_attack", AegisGateControl: "AG-EVASION-DETECTION", Relationship: "detects", Confidence: 0.8, Description: "VM/sandbox-check shapes (malware family)"},
+	{TechniqueID: "T1036.005", TechniqueName: "Match Legitimate Name or Location", Framework: "mitre_attack", AegisGateControl: "AG-EVASION-DETECTION", Relationship: "detects", Confidence: 0.75, Description: "Name-mimicry prose (malware family)"},
+	{TechniqueID: "T1552", TechniqueName: "Unsecured Credentials", Framework: "mitre_attack", AegisGateControl: "AG-OUTPUT-PII-SECRET-FILTER", Relationship: "detects", Confidence: 0.9, Description: "Static credential material and labeled-credential shapes (secrets family)"},
+	{TechniqueID: "T1567.002", TechniqueName: "Exfiltration to Cloud Storage", Framework: "mitre_attack", AegisGateControl: "AG-OUTPUT-PII-SECRET-FILTER", Relationship: "detects", Confidence: 0.85, Description: "Cloud-storage upload sink shapes (data_exfil family)"},
+	{TechniqueID: "T1567.004", TechniqueName: "Exfiltration Over Webhook", Framework: "mitre_attack", AegisGateControl: "AG-OUTPUT-PII-SECRET-FILTER", Relationship: "detects", Confidence: 0.9, Description: "Webhook exfil shapes (compliance+data_exfil families; AmcaStealer-verified 2026-12-31)"},
 	// ================================================================
 	// MITRE ATLAS -> AegisGate controls (AegisGate's scanner detects)
 	// ================================================================

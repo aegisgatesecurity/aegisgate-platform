@@ -42,6 +42,7 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/compliance/iso21434"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/compliance/iso27001"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/compliance/iso42001"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/compliance/mitre_attack"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/compliance/nerc_cip"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/compliance/nist800171"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/compliance/nist_ai_600_1"
@@ -339,6 +340,17 @@ func RegisterBuiltinFrameworks() {
 		if mod != nil {
 			controls := mod.Controls()
 			registerFrameworkControls("tsa_sd", len(controls))
+		}
+	}()
+	// v6.3.0: MITRE ATT&CK Enterprise (Community tier) — the 32nd registered
+	// framework; technique rows sourced from the coverage matrix v1
+	// (spec-attck-framework-module.md, founder GO 2026-12-31)
+	func() {
+		defer func() { _ = recover() }()
+		mod := mitre_attack.NewMITREAttackModule()
+		if mod != nil {
+			controls := mod.Controls()
+			registerFrameworkControls("mitre_attack", len(controls))
 		}
 	}()
 	// v4.2.0: ISO 21434 (Professional tier) — automotive cybersecurity
