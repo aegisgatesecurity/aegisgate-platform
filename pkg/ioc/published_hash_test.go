@@ -9,12 +9,23 @@ import (
 	"testing"
 )
 
-// Published-hash assert (adversarial review round 2, finding 4): the
-// adjudication attestation signed the hash of the PUBLISHED artifact —
-// the 2,224-entry file users actually get. This test asserts the signed
-// hash equals the real file on disk in this repo, so the build refuses if
-// either side drifts. The attestation lives in the scanner repo; it is
-// located via the CI checkout layout first, then the local monorepo layout.
+// Published-hash assert (adversarial review round 2, finding 4; round 4,
+// finding 1 fix 2027-01-01): the adjudication attestation signed the hash
+// of the PUBLISHED artifact — the 2,224-entry file users actually get. This
+// test asserts the signed hash equals the real file on disk, so the build
+// refuses if either side drifts.
+//
+// Round-4 fix (Christian): the previous "CI layout" candidate resolved to
+// pkg/ioc/aegisgate-scanner/... — a path that never exists — so CI hit the
+// skip and stayed green while asserting nothing (his proof: the CI layout
+// with a zeroed hash still SKIP/ok). Two changes:
+//  1. the real CI path: the scanner is checked out at the platform root
+//     (./aegisgate-scanner), which from pkg/ioc is ../../aegisgate-scanner.
+//  2. a MISSING attestation now FAILS the test instead of skipping — the
+//     published artifact is always in this repo (pkg/ioc/data), so a
+//     missing attestation is a broken checkout or a broken link, not a
+//     condition to quietly wave through. Scanner-less contributor clones
+//     may opt out explicitly: AEGISGATE_SKIP_PUBLISHED_ATTESTATION=1.
 func TestPublishedBundleHashMatchesAttestation(t *testing.T) {
 	const publishedFile = "data/artex-adjudicated-2026-12-11.json" // relative to pkg/ioc
 	data, err := os.ReadFile(publishedFile)
@@ -25,8 +36,10 @@ func TestPublishedBundleHashMatchesAttestation(t *testing.T) {
 	got := hex.EncodeToString(sum[:])
 
 	attestationCandidates := []string{
-		// CI layout: scanner checked out beside the platform root
-		filepath.Join("aegisgate-scanner", "internal", "ioc", "testdata", "adjudicated-2026-12-11", "attestation.json"),
+		// CI layout: scanner checked out at the platform root
+		// (actions/checkout path: ./aegisgate-scanner) — from pkg/ioc that
+		// is two levels up, NOT beside pkg/ioc.
+		filepath.Join("..", "..", "aegisgate-scanner", "internal", "ioc", "testdata", "adjudicated-2026-12-11", "attestation.json"),
 		// local monorepo layout: pkg/ioc -> platform root -> consolidated -> AegisGate root
 		filepath.Join("..", "..", "..", "..", "aegisgate-scanner", "internal", "ioc", "testdata", "adjudicated-2026-12-11", "attestation.json"),
 	}
@@ -53,7 +66,14 @@ func TestPublishedBundleHashMatchesAttestation(t *testing.T) {
 		break
 	}
 	if !found {
-		t.Skip("scanner attestation not present beside this checkout (platform-only build)")
+		if os.Getenv("AEGISGATE_SKIP_PUBLISHED_ATTESTATION") == "1" {
+			t.Skip("scanner attestation not present — explicit contributor opt-out (AEGISGATE_SKIP_PUBLISHED_ATTESTATION=1)")
+		}
+		// The published artifact is in this repo; the attestation that signs
+		// it is not. That is a broken checkout or a broken link — fail
+		// closed, never a quiet green (round 4, finding 1).
+		t.Fatalf("published artifact present but no attestation found at any known layout (%v) — the users-get-this-file check cannot run; this is a broken checkout, not a skip",
+			attestationCandidates)
 	}
 	if att.Attestation.Published == nil || att.Attestation.Published.Bundle == nil {
 		t.Fatal("attestation carries no publishedBundle anchor")
