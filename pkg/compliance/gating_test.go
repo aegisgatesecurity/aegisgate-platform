@@ -441,9 +441,9 @@ func TestIsImplementationReady_OrthogonalToEnforcement(t *testing.T) {
 }
 
 func TestModuleRequirementCount(t *testing.T) {
-	// v4.2.0: 31 modules total (4 Community free + 6 Developer + 16 Professional + 5 Enterprise).
-	// 31 compliance frameworks (Trust is a platform feature in tier.go).
-	if got := ModuleRequirementCount(); got != 31 {
-		t.Errorf("ModuleRequirementCount = %d, want 31 (v4.2.0: 31 compliance frameworks)", got)
+	// v6.3.0: 32 modules total (31 + MITRE ATT&CK Enterprise, Community tier).
+	// 32 compliance frameworks (Trust is a platform feature in tier.go).
+	if got := ModuleRequirementCount(); got != 32 {
+		t.Errorf("ModuleRequirementCount = %d, want 32 (v6.3.0: 32 compliance frameworks)", got)
 	}
 }

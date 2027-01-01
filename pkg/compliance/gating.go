@@ -70,6 +70,12 @@ var moduleRequirements = map[string]ModuleRequirement{
 		RequiredTier:      tierpkg.TierCommunity,
 		HasImplementation: true, // pkg/compliance/atlas.go exists
 	},
+	license.ModuleMITREATTACK: {
+		Module:            license.ModuleMITREATTACK,
+		DisplayName:       "MITRE ATT&CK Enterprise",
+		RequiredTier:      tierpkg.TierCommunity,
+		HasImplementation: true, // pkg/compliance/mitre_attack/ exists (v6.3.0, the 32nd framework)
+	},
 	license.ModuleNISTAIRMF: {
 		Module:            license.ModuleNISTAIRMF,
 		DisplayName:       "NIST AI RMF 1.0",

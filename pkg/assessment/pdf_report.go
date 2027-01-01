@@ -140,7 +140,7 @@ func (r *AssessmentResult) buildPDFSections(cfg PDFReportConfig) []pdf.Section {
 		Text: fmt.Sprintf(
 			"This report presents the results of an AegisGate Posture Assessment, "+
 				"which evaluates the security posture of an AI/LLM deployment against "+
-				"the OWASP LLM Top 10 (2025) and 31 compliance frameworks.\n\n"+
+				"the OWASP LLM Top 10 (2025) and 32 compliance frameworks.\n\n"+
 				"Overall Score: %.1f%% (%d/%d attacks blocked)\n"+
 				"Status: %s\n"+
 				"Gaps Identified: %d\n"+
