@@ -17,9 +17,9 @@ package main
 
 import (
 	"context"
-	"errors"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -46,7 +46,6 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/agentregistry"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/analytics"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/audit"
-	"github.com/aegisgatesecurity/aegisgate-platform/pkg/premium"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/auth"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/bridge"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/canary"
@@ -70,6 +69,7 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/metrics"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/persistence"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/platformconfig"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/premium"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/profiles"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/rbac"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/scanner"
