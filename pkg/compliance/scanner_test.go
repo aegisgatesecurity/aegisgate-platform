@@ -75,8 +75,9 @@ func TestScanner_Scan_CommunityNoModules(t *testing.T) {
 			freeCount++
 		}
 	}
-	if freeCount != 4 {
-		t.Errorf("free frameworks enforced = %d, want 4", freeCount)
+	// v6.3.0: 5 Community-tier frameworks (owasp, owasp_web, atlas, gdpr + mitre_attack)
+	if freeCount != 5 {
+		t.Errorf("free frameworks enforced = %d, want 5", freeCount)
 	}
 	// No non-Community (gated) modules should be enforced.
 	for _, f := range rpt.Frameworks {

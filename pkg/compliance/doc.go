@@ -7,9 +7,10 @@
 // matching, framework assessment, evidence collection, and the
 // public-facing API at /api/v1/compliance/*.
 //
-// Frameworks supported (31 frameworks, all with HasImplementation: true in
+// Frameworks supported (32 frameworks, all with HasImplementation: true in
 // pkg/compliance/gating.go):
 //   - MITRE ATLAS      (pkg/compliance/atlas.go)          — full
+//   - MITRE ATT&CK Ent. (pkg/compliance/mitre_attack/)      — full (v6.3.0, the 32nd)
 //   - OWASP LLM Top 10 (pkg/compliance/owasp.go)          — full
 //   - OWASP Web Top 10 (pkg/compliance/owasp_web/)        — full
 //   - NIST AI RMF 1.0  (pkg/compliance/nist_ai_rmf/)       — full

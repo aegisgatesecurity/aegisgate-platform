@@ -91,24 +91,25 @@ type LicensePayload struct {
 // "trust" is reserved for a future Trust Framework module (Phase 4) and is
 // not yet gated.
 const (
-	ModuleHIPAA      = "hipaa"
-	ModulePCI        = "pci"
-	ModuleSOC2       = "soc2"
-	ModuleISO42001   = "iso42001"
-	ModuleFedRAMP    = "fedramp"
-	ModuleFIPS       = "fips"
-	ModuleEUAIAct    = "eu_ai_act"   // v3.3.0 Phase 1: Regulation 2024/1689
-	ModuleCMMCL2     = "cmmcl2"      // v3.6.0 M3: CMMC Level 2
-	ModuleNIST800171 = "nist800171"  // v3.6.0 M3: NIST SP 800-171
-	ModuleHITRUST    = "hitrust"     // v3.6.0 M3: HITRUST CSF
-	ModuleTISAX      = "tisax"       // v3.6.0 M3: TISAX AL2
-	ModuleCCPA       = "ccpa"        // v3.6.0 M3: CCPA/CPRA (Community tier)
-	ModuleNISTAIRMF  = "nist_ai_rmf" // v3.7.0: NIST AI RMF 1.0 (Community tier, free)
-	ModuleATLAS      = "atlas"       // MITRE ATLAS (Community tier, free)
-	ModuleGDPR       = "gdpr"        // GDPR (Community tier, free)
-	ModuleOWASP      = "owasp"       // OWASP LLM Top 10 (Community tier, free)
-	ModuleTrust      = "trust"       // Trust Framework (built, Professional+)
-	ModuleISO27001   = "iso27001"    // ISO 27001 (built, Developer+)
+	ModuleHIPAA       = "hipaa"
+	ModulePCI         = "pci"
+	ModuleSOC2        = "soc2"
+	ModuleISO42001    = "iso42001"
+	ModuleFedRAMP     = "fedramp"
+	ModuleFIPS        = "fips"
+	ModuleEUAIAct     = "eu_ai_act"    // v3.3.0 Phase 1: Regulation 2024/1689
+	ModuleCMMCL2      = "cmmcl2"       // v3.6.0 M3: CMMC Level 2
+	ModuleNIST800171  = "nist800171"   // v3.6.0 M3: NIST SP 800-171
+	ModuleHITRUST     = "hitrust"      // v3.6.0 M3: HITRUST CSF
+	ModuleTISAX       = "tisax"        // v3.6.0 M3: TISAX AL2
+	ModuleCCPA        = "ccpa"         // v3.6.0 M3: CCPA/CPRA (Community tier)
+	ModuleNISTAIRMF   = "nist_ai_rmf"  // v3.7.0: NIST AI RMF 1.0 (Community tier, free)
+	ModuleATLAS       = "atlas"        // MITRE ATLAS (Community tier, free)
+	ModuleMITREATTACK = "mitre_attack" // v6.3.0: MITRE ATT&CK Enterprise (Community tier, free)
+	ModuleGDPR        = "gdpr"         // GDPR (Community tier, free)
+	ModuleOWASP       = "owasp"        // OWASP LLM Top 10 (Community tier, free)
+	ModuleTrust       = "trust"        // Trust Framework (built, Professional+)
+	ModuleISO27001    = "iso27001"     // ISO 27001 (built, Developer+)
 
 	// v4.2.0: Previously orphaned frameworks (built but not gated).
 	// Now registered in gating.go with tier gates and pricing.

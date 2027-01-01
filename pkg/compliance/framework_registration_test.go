@@ -64,8 +64,10 @@ func TestRegisterBuiltinFrameworks_RealCounts(t *testing.T) {
 		"tsa_sd": lookupControlCount("tsa_sd"),
 		// Community frameworks (static counts)
 		"atlas": lookupControlCount("atlas"),
-		"gdpr":  lookupControlCount("gdpr"),
-		"owasp": lookupControlCount("owasp"),
+		// v6.3.0: MITRE ATT&CK Enterprise (the 32nd framework)
+		"mitre_attack": lookupControlCount("mitre_attack"),
+		"gdpr":         lookupControlCount("gdpr"),
+		"owasp":        lookupControlCount("owasp"),
 	}
 	for fw, count := range frameworks {
 		t.Logf("%s registered controls: %d", fw, count)
@@ -73,9 +75,12 @@ func TestRegisterBuiltinFrameworks_RealCounts(t *testing.T) {
 			t.Errorf("%s control count should be > 0 after RegisterBuiltinFrameworks", fw)
 		}
 	}
-	// Verify total framework count (31 registered + community frameworks)
-	if got := len(frameworks); got != 31 {
-		t.Errorf("total framework count = %d, want 31", got)
+	// Verify total framework count (32 registered: 31 + MITRE ATT&CK Enterprise)
+	if got := len(frameworks); got != 32 {
+		t.Errorf("total framework count = %d, want 32", got)
+	}
+	if ma := frameworks["mitre_attack"]; ma != 14 {
+		t.Errorf("mitre_attack control count = %d, want 14", ma)
 	}
 	// FedRAMP v3.6.0: 170 controls (151 automated CheckFuncs + 19 evidence-mapped).
 	if fedrampCount := frameworks["fedramp"]; fedrampCount != 170 {
