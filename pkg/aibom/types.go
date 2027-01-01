@@ -316,7 +316,7 @@ type ANPComponent struct {
 	// default config (no operator-supplied YAML).
 	DefaultConfig bool
 	// TaskCount is the number of ANP tasks registered.
-	// v0.1: not enumerated; v0.2 will wire to anp.Registry.
+	// v0.1: not enumerated. NOTE 2027-01-01: ANP runtime wiring landed (registerANPRoutes, cmd/aegisgate-platform/anp_wiring.go); this registry enumeration remains a separate v0.2 item and does not gate the request-path guard.
 	TaskCount int
 	// TaskNames is the list of ANP task names. v0.1: empty.
 	TaskNames []string

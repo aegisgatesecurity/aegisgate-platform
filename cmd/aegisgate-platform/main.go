@@ -319,7 +319,7 @@ func main() {
 	// The ring buffer is the substrate that compliance evidence
 	// packages read from (via the EventSource interface). The recorder
 	// is the global hook that the 6 event-emitting subsystems
-	// (response, anomaly, mcpserver, a2a, acp, anp) call to record
+	// (response, anomaly, mcpserver, a2a, acp, anp — anp now wired via registerANPRoutes)
 	// events. Wiring happens here, BEFORE any subsystem can record,
 	// to avoid losing the first few events.
 	//
@@ -1722,6 +1722,13 @@ func main() {
 		})
 		log.Printf("ACP: Guardrails not enabled (set acp.enabled=true in config or AEGISGATE_ACP_ENABLED=true)")
 	}
+
+	// ============================================================
+	// ANP (Agent Network Protocol) guardrails — the 5th protocol seam.
+	// Wired per the ACP pattern (founder ruling 2027-01-01); default-off
+	// until the ANP qualification re-run receipt exists.
+	// ============================================================
+	registerANPRoutes(proxyMux, version, cfg.ANP.Enabled, writeJSON)
 
 	// ============================================================
 	// Component 6: Trust Framework (6th pillar) HTTP API

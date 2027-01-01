@@ -58,6 +58,9 @@ type Config struct {
 	// ACP (Agent Communication Protocol) guardrails configuration
 	ACP ACPConfig `yaml:"acp"`
 
+	// ANP (Agent Network Protocol) guardrails configuration — the 5th protocol seam
+	ANP ANPConfig `yaml:"anp"`
+
 	// Trust Framework (6th pillar) configuration
 	// Provides per-agent cryptographic identity, capability contracts,
 	// real-time trust scoring, anomaly detection, signed attestations,
@@ -138,6 +141,16 @@ type A2AConfig struct {
 type ACPConfig struct {
 	Enabled    bool   `yaml:"enabled"`
 	ConfigFile string `yaml:"config_file"` // path to acp.yaml (HMAC secret, blocked methods, etc.)
+}
+
+// ANPConfig holds ANP (Agent Network Protocol) guardrails configuration.
+// ANP enables secure agent-to-agent communication via tasks, steps, and
+// artifacts (pkg/anp — 12 guardrails). Default OFF per founder ruling
+// 2027-01-01: the guard is wired but stays disabled until the ANP
+// qualification re-run receipt exists (docs/aicm/anp-qualification).
+type ANPConfig struct {
+	Enabled    bool   `yaml:"enabled"`
+	ConfigFile string `yaml:"config_file"` // path to anp.yaml (optional; defaults apply)
 }
 
 // TrustConfig holds Trust Framework (6th pillar) configuration.
@@ -864,6 +877,14 @@ func (c *Config) applyEnvOverrides() {
 	}
 	if v := os.Getenv("AEGISGATE_ACP_CONFIG_FILE"); v != "" {
 		c.ACP.ConfigFile = v
+	}
+
+	// ANP overrides
+	if v := os.Getenv("AEGISGATE_ANP_ENABLED"); v != "" {
+		c.ANP.Enabled = strings.ToLower(v) == "true"
+	}
+	if v := os.Getenv("AEGISGATE_ANP_CONFIG_FILE"); v != "" {
+		c.ANP.ConfigFile = v
 	}
 
 	// Trust Framework overrides
