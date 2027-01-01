@@ -325,13 +325,24 @@ func (s *AuditLogSource) Collect(ctx context.Context, start, end time.Time) (*Di
 // signal (a different number from the IOC store
 // count or the audit log anomaly count).
 type AuditSource struct {
-	dispatcher *audit.SIEMDispatcher
+	statsFn func() audit.DispatcherStats
 }
 
 // NewAuditSource returns a new AuditSource backed
 // by the given SIEMDispatcher.
 func NewAuditSource(d *audit.SIEMDispatcher) *AuditSource {
-	return &AuditSource{dispatcher: d}
+	if d == nil {
+		return &AuditSource{}
+	}
+	return &AuditSource{statsFn: d.Stats}
+}
+
+// NewAuditSourceFromStats returns an AuditSource backed
+// by any dispatcher-shaped stats provider — the premium
+// (enterprise-registration) path, where the dispatcher is
+// the premium interface rather than the concrete audit type.
+func NewAuditSourceFromStats(f func() audit.DispatcherStats) *AuditSource {
+	return &AuditSource{statsFn: f}
 }
 
 // Name implements Source.
@@ -342,10 +353,10 @@ func (s *AuditSource) Name() string { return "audit" }
 // (lightweight; the heavy lifting is in
 // AuditLogSource).
 func (s *AuditSource) Collect(_ context.Context, start, end time.Time) (*Digest, error) {
-	if s.dispatcher == nil {
+	if s.statsFn == nil {
 		return &Digest{}, nil
 	}
-	stats := s.dispatcher.Stats()
+	stats := s.statsFn()
 	// EventsForwarded is the count of events that
 	// were sent to the configured SIEM(s). This is
 	// a different number from the IOC store count

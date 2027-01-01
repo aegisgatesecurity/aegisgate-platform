@@ -17,6 +17,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"crypto/tls"
 	"encoding/json"
 	"flag"
@@ -45,6 +46,7 @@ import (
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/agentregistry"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/analytics"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/audit"
+	"github.com/aegisgatesecurity/aegisgate-platform/pkg/premium"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/auth"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/bridge"
 	"github.com/aegisgatesecurity/aegisgate-platform/pkg/canary"
@@ -912,8 +914,28 @@ func main() {
 	var siemDisp *audit.SIEMDispatcher
 	var siemMgr interface{ Stop() }
 	var siemPlatformCount int
+	var siemPremium premium.SIEMDispatcher
 	if siemEnabledFlag {
-		log.Printf("⚠️  SIEM dispatcher requires enterprise build; SIEM disabled")
+		// Enterprise-wiring seam 2 (2027-01-01): the invocation routes
+		// through the premium gated helper — license tier checked at
+		// runtime BEFORE the registry, distinct refusals, never silent.
+		d, err := premium.NewSIEMDispatcherForTier(premium.SIEMDispatcherConfig{
+			EventSource:  nil, // wired by the enterprise registration at first poll
+			PollInterval: cfg.SIEM.PollInterval,
+			BatchSize:    cfg.SIEM.BatchSize,
+			Source:       cfg.SIEM.Source,
+		}, platformTier)
+		switch {
+		case err == nil:
+			siemPremium = d
+			go d.Run(ctx)
+			siemMgr = d
+			log.Printf("SIEM: dispatcher active (tier %s, %d platforms)", platformTier.DisplayName(), 1)
+		case errors.Is(err, audit.ErrSIEMNotEntitled):
+			log.Printf("SIEM: refused — FeatureSIEM not in the %s tier (upgrade or set the license tier to enable SIEM forwarding)", platformTier.DisplayName())
+		default:
+			log.Printf("SIEM: refused — %v (the registered build carries no SIEM implementation)", err)
+		}
 	}
 	// Component 0a-4: SOAR Outbound Webhooks (v3.7.0)
 	// ============================================================
@@ -1488,7 +1510,16 @@ func main() {
 		siemHealthy := false
 		siemPlatforms := 0
 		siemStats := audit.DispatcherStats{}
-		if siemDisp != nil {
+		if siemPremium != nil {
+			ps := siemPremium.Stats()
+			siemStats = audit.DispatcherStats{
+				EventsPolled:    ps.EventsPolled,
+				EventsForwarded: ps.EventsForwarded,
+				EventsDropped:   ps.EventsDropped,
+				Errors:          ps.Errors,
+				LastPollTime:    ps.LastPollTime,
+			}
+		} else if siemDisp != nil {
 			siemStats = siemDisp.Stats()
 			siemHealthy = true
 		}
