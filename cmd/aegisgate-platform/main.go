@@ -139,7 +139,7 @@ func (d *dirList) Set(v string) error {
 }
 
 var (
-	version    = "6.0.0"
+	version    = "6.3.0"
 	commit     = "unknown"
 	buildDate  = "unknown"
 	startTime  = time.Now()

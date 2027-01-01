@@ -116,7 +116,7 @@ go build -o aegisgate-platform ./cmd/aegisgate-platform/
 ./aegisgate-platform --config aegisgate-platform.yaml --embedded-mcp
 ```
 
-The setup wizard auto-detects Docker, Kubernetes, systemd, or bare metal; recommends a deploy profile; generates a validated config; and prints next steps. No YAML editing required. The dashboard header shows the **live version** (v6.2.1) so you always know what you're running.
+The setup wizard auto-detects Docker, Kubernetes, systemd, or bare metal; recommends a deploy profile; generates a validated config; and prints next steps. No YAML editing required. The dashboard header shows the **live version** (v6.3.0) so you always know what you're running.
 
 ### Deploy Profiles
 

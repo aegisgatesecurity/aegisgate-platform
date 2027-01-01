@@ -1,3 +1,22 @@
+## [6.3.0] - 2027-01-01 — The Enterprise-Wiring Wave: Every Premium Seam Runtime-Gated
+
+Minor release. The platform thaw's first wave lands complete: the 32nd compliance framework (MITRE ATT&CK Enterprise), the published-hash assert, the four-dependabot thaw batch, and the enterprise-wiring project — all four seams wired runtime-license-gated, present-but-unreachable eliminated as a class.
+
+### The enterprise-wiring wave (the release's story)
+- **ANP runtime wiring (#218):** the 5th protocol seam — `pkg/anp`'s 12 guardrails wired into the proxy-mux request path alongside ACP, default-off until the ANP qualification re-run receipt, with a source-level regression catch that makes un-wiring a build failure.
+- **SIEM license gate (#219) + invocation site (#220):** `FeatureSIEM` (Professional+) enforced at runtime before any dispatcher construction — two distinct errors so license-gating and build-gating are tellable apart; the invocation main never had now exists (the SIEM block was log-and-skip while SOAR already demonstrated the runtime-gate pattern).
+- **Trust runtime gates (#221):** `FeatureTrustPillar` (Professional+) enforced before the provider registry on `/api/v1/trust/`; the FOSS `/trust` page stands unless an entitled tier AND a real registered handler replace it — never displaced by build assumptions.
+
+### Riders
+- **MITRE ATT&CK Enterprise canonical registration (#216):** the 32nd compliance framework — technique rows attached to existing hubs, FedRAMP cross-framework fanout verified; all "31 frameworks" claims swept to 32 (site, docs, doc.go).
+- **Published-hash assert (aa50d27f)** and the **four-dependabot thaw batch (#217)**, root + upstream together per the deps discipline.
+- **Dynamic version badge** (43c34630): static README badges replaced with `github/v/release` across the org — badge drift made structurally impossible.
+
+### Comprehensive verification (the founder-ordered suite)
+Full unit suites on both public and private trees: **0 failures**. Coverage floor on every touched package: audit 93.9%, premium 97.1%, digest 95.4%, anp 90.5%, platformconfig 97.2%, tier 100%. Race detector clean on all wiring. All four regression catches green post-merge. Live Community-tier e2e: every seam answers explicit gated JSON — **never a 404, never silence**.
+
+**Known boundary, documented:** the enterprise-tagged build path has never been exercised (no enterprise license has ever been minted); the shipping-binary linkage is the wave's one queued item on the board.
+
 ## [6.2.1] - 2026-12-11 — Founder-Adjudicated IOC Bundle 341 → 2,224 (Three Batches), x/net v0.64.0 + Go 1.27.5 CVE Chain
 
 Patch release, **no API change**. The active adjudicated IOC bundle grows from 341 to **2,224 indicators** across three founder-adjudicated 2026-12-11 batches; dependency CVE chain closed.
