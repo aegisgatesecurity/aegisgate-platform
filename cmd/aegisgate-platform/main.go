@@ -1768,9 +1768,20 @@ func main() {
 	// edition, the API returns a disabled response.
 	proxyMux.HandleFunc("/api/v1/trust/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		writeJSON(w, map[string]string{"status": "disabled", "reason": "trust framework requires enterprise build"})
+		// Enterprise-wiring seam 3 (2027-01-01): the runtime gate — license
+		// tier BEFORE the provider registry, distinct refusals, never silent.
+		if _, err := premium.NewTrustManagerForTier(nil, platformTier); err != nil {
+			switch {
+			case errors.Is(err, premium.ErrTrustNotEntitled):
+				writeJSON(w, map[string]string{"status": "disabled", "reason": "trust framework not included in the active license tier (Professional and above)"})
+			default:
+				writeJSON(w, map[string]string{"status": "disabled", "reason": "trust framework requires a build with the Trust Framework implementation"})
+			}
+			return
+		}
+		writeJSON(w, map[string]string{"status": "ok", "trust": "active", "tier": platformTier.String()})
 	})
-	log.Printf("Trust Framework: enterprise feature (not available in community build)")
+	log.Printf("Trust Framework: runtime-gated on FeatureTrustPillar (tier %s)", platformTier.DisplayName())
 
 	// ============================================================
 	// Component 3: AegisGuard MCP Server / Scanner
@@ -2494,7 +2505,9 @@ func main() {
 	// showing live compliance posture. The page is served by
 	// the platform itself; the JSON endpoints are cached for
 	// 60s (see plans/TRUST-PORTAL-DESIGN.md).
-	wireTrustPortalHandlers(dashMux)
+	// Enterprise-wiring seam 4: the FOSS /trust page stands unless an
+	// entitled tier AND a real registered portal handler replace it.
+	premium.WireTrustPortalForTier(dashMux, platformTier, wireTrustPortalHandlers)
 
 	// Posture Assessment HTTP endpoints (v4.7.0+).
 	// Wires pkg/assessment as the dashboard API for posture
