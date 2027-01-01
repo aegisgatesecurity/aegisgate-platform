@@ -19,13 +19,13 @@ import (
 // pkg/ioc/aegisgate-scanner/... — a path that never exists — so CI hit the
 // skip and stayed green while asserting nothing (his proof: the CI layout
 // with a zeroed hash still SKIP/ok). Two changes:
-//   1. the real CI path: the scanner is checked out at the platform root
-//      (./aegisgate-scanner), which from pkg/ioc is ../../aegisgate-scanner.
-//   2. a MISSING attestation now FAILS the test instead of skipping — the
-//      published artifact is always in this repo (pkg/ioc/data), so a
-//      missing attestation is a broken checkout or a broken link, not a
-//      condition to quietly wave through. Scanner-less contributor clones
-//      may opt out explicitly: AEGISGATE_SKIP_PUBLISHED_ATTESTATION=1.
+//  1. the real CI path: the scanner is checked out at the platform root
+//     (./aegisgate-scanner), which from pkg/ioc is ../../aegisgate-scanner.
+//  2. a MISSING attestation now FAILS the test instead of skipping — the
+//     published artifact is always in this repo (pkg/ioc/data), so a
+//     missing attestation is a broken checkout or a broken link, not a
+//     condition to quietly wave through. Scanner-less contributor clones
+//     may opt out explicitly: AEGISGATE_SKIP_PUBLISHED_ATTESTATION=1.
 func TestPublishedBundleHashMatchesAttestation(t *testing.T) {
 	const publishedFile = "data/artex-adjudicated-2026-12-11.json" // relative to pkg/ioc
 	data, err := os.ReadFile(publishedFile)
