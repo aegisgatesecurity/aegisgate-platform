@@ -177,6 +177,7 @@ var AllModules = []string{
 	ModuleOWASP,
 	ModuleOWASPWeb,
 	ModuleATLAS,
+	ModuleMITREATTACK,
 	ModuleNISTAIRMF,
 
 	// Developer tier (table-stakes regulatory)

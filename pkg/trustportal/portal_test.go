@@ -428,9 +428,9 @@ func TestBuildPostureSnapshot(t *testing.T) {
 // coverage floor requires this to be tested in pkg/, not cmd/.
 func TestBuildFrameworksSnapshot(t *testing.T) {
 	snap := BuildFrameworksSnapshot()
-	// v4.2.0: 31 modules total (31 compliance frameworks)
-	if snap.TotalCount != 31 {
-		t.Errorf("total_count = %d, want 31 (v4.2.0: 31 compliance frameworks)", snap.TotalCount)
+	// v6.3.0: 32 modules total (32 compliance frameworks — MITRE ATT&CK Enterprise added)
+	if snap.TotalCount != 32 {
+		t.Errorf("total_count = %d, want 32 (v6.3.0: 32 compliance frameworks)", snap.TotalCount)
 	}
 	if snap.Tier1Count < 20 {
 		t.Errorf("tier1_count = %d, want at least 20 (Professional+ frameworks)", snap.Tier1Count)
