@@ -136,7 +136,7 @@ func TestNewAuditSource(t *testing.T) {
 	if src == nil {
 		t.Fatal("NewAuditSource returned nil")
 	}
-	if src.dispatcher != nil {
+	if src.statsFn != nil {
 		t.Error("NewAuditSource(nil).dispatcher should be nil")
 	}
 }
