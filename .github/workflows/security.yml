@@ -262,7 +262,7 @@ jobs:
           fetch-depth: 0
 
       - name: Run TruffleHog OSS
-        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        uses: trufflesecurity/trufflehog@3dc82c45120c916f3c5bbc5d56f4a75bbb70cb47 # v3.101.0
         if: github.event_name == 'pull_request'
         with:
           path: ./
@@ -433,7 +433,7 @@ jobs:
 
       - name: Upload SBOM to release
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@6078ae6d65ada3719307dac387f99d2e809e103d # v3 # v3.0.2
+        uses: softprops/action-gh-release@68548d16fef1848a358cdd0ebde4a2d4e623b261 # v3 # v3.0.2
         with:
           files: |
             sbom.cyclonedx.json
