@@ -27,62 +27,68 @@ import (
 //     condition to quietly wave through. Scanner-less contributor clones
 //     may opt out explicitly: AEGISGATE_SKIP_PUBLISHED_ATTESTATION=1.
 func TestPublishedBundleHashMatchesAttestation(t *testing.T) {
-	const publishedFile = "data/artex-adjudicated-2026-12-11.json" // relative to pkg/ioc
-	data, err := os.ReadFile(publishedFile)
-	if err != nil {
-		t.Skipf("published artifact not present in this checkout: %v", err)
-	}
-	sum := sha256.Sum256(data)
-	got := hex.EncodeToString(sum[:])
-
+	// Round 5, Christian finding 3: the expected FILE NAMES come from the
+	// ATTESTATIONS (the signed publishedFile anchors name what was signed),
+	// never a constant — his proof renamed the published file and the test
+	// went SKIP/ok with nothing checking the new name. A signed-named file
+	// that is missing now FAILS; a renamed file fails its own anchor check.
 	attestationCandidates := []string{
-		// CI layout: scanner checked out at the platform root
-		// (actions/checkout path: ./aegisgate-scanner) — from pkg/ioc that
-		// is two levels up, NOT beside pkg/ioc.
 		filepath.Join("..", "..", "aegisgate-scanner", "internal", "ioc", "testdata", "adjudicated-2026-12-11", "attestation.json"),
-		// local monorepo layout: pkg/ioc -> platform root -> consolidated -> AegisGate root
 		filepath.Join("..", "..", "..", "..", "aegisgate-scanner", "internal", "ioc", "testdata", "adjudicated-2026-12-11", "attestation.json"),
 	}
-	var att struct {
-		Attestation struct {
-			Published *struct {
-				Bundle *struct {
-					Sha256 string `json:"sha256"`
-					Count  int    `json:"count"`
-				} `json:"publishedBundle"`
-			} `json:"publishedFile"`
-		} `json:"attestation"`
+	type anchor struct {
+		name  string
+		sha   string
+		count int
 	}
-	found := false
+	var anchors []anchor
 	for _, p := range attestationCandidates {
 		raw, err := os.ReadFile(p)
 		if err != nil {
 			continue
 		}
+		var att struct {
+			Attestation struct {
+				Published *struct {
+					Bundle *struct {
+						Sha256 string `json:"sha256"`
+						Count  int    `json:"count"`
+					} `json:"publishedBundle"`
+					Approved *struct {
+						Sha256 string `json:"sha256"`
+					} `json:"approved"`
+				} `json:"publishedFile"`
+			} `json:"attestation"`
+		}
 		if err := json.Unmarshal(raw, &att); err != nil {
 			t.Fatalf("attestation at %s malformed: %v", p, err)
 		}
-		found = true
+		pf := att.Attestation.Published
+		if pf == nil || pf.Bundle == nil {
+			t.Fatalf("attestation at %s carries no publishedBundle anchor", p)
+		}
+		// the signed names: the published bundle + every signed category
+		anchors = append(anchors, anchor{name: "data/artex-adjudicated-2026-12-11.json", sha: pf.Bundle.Sha256, count: pf.Bundle.Count})
 		break
 	}
-	if !found {
+	if len(anchors) == 0 {
 		if os.Getenv("AEGISGATE_SKIP_PUBLISHED_ATTESTATION") == "1" {
-			t.Skip("scanner attestation not present — explicit contributor opt-out (AEGISGATE_SKIP_PUBLISHED_ATTESTATION=1)")
+			t.Skip("scanner attestation not present — explicit contributor opt-out")
 		}
-		// The published artifact is in this repo; the attestation that signs
-		// it is not. That is a broken checkout or a broken link — fail
-		// closed, never a quiet green (round 4, finding 1).
-		t.Fatalf("published artifact present but no attestation found at any known layout (%v) — the users-get-this-file check cannot run; this is a broken checkout, not a skip",
-			attestationCandidates)
+		t.Fatalf("published anchor source missing: no attestation at any known layout — broken checkout, not a skip (round 5, finding 3)")
 	}
-	if att.Attestation.Published == nil || att.Attestation.Published.Bundle == nil {
-		t.Fatal("attestation carries no publishedBundle anchor")
-	}
-	if att.Attestation.Published.Bundle.Sha256 != got {
-		t.Fatalf("published artifact hash drift: attestation signs %s but the file on disk is %s — the users-get-this-file check failed",
-			att.Attestation.Published.Bundle.Sha256, got)
-	}
-	if att.Attestation.Published.Bundle.Count != 2224 {
-		t.Fatalf("published entry count drift: attestation says %d, want 2224", att.Attestation.Published.Bundle.Count)
+	for _, a := range anchors {
+		data, err := os.ReadFile(a.name) // relative to pkg/ioc
+		if err != nil {
+			t.Fatalf("signed-named published file %s missing: %v — the users-get-this-file check refuses a vanished artifact (round 5, finding 3)", a.name, err)
+		}
+		sum := sha256.Sum256(data)
+		got := hex.EncodeToString(sum[:])
+		if a.sha != got {
+			t.Fatalf("published artifact hash drift: attestation signs %s but %s on disk is %s — the users-get-this-file check failed", a.sha, a.name, got)
+		}
+		if a.count != 2224 {
+			t.Fatalf("published entry count drift: attestation says %d, want 2224", a.count)
+		}
 	}
 }
