@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-//go:build !enterprise
-
+// The build tag was removed 2027-01-01 (shipping-binary linkage fix,
+// Stage 1): under the one-binary/runtime-license doctrine there is no
+// enterprise build variant — the community stubs are the unconditional
+// DEFAULT implementations in every build, and private implementations
+// enter only via the premium registry (init registration + the gated
+// helpers). The tag existed to swap in variants that were never written;
+// the -tags enterprise path could not compile.
 // Package audit provides the community-edition SIEMDispatcher type.
 //
 // SIEM integration (Splunk, Elasticsearch, QRadar, Datadog, etc.) is an

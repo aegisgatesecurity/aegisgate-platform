@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-//go:build !enterprise
-
+// Tag removed 2027-01-01 — same Stage 1 rationale; the FOSS /trust
+// page is wired unconditionally and the premium portal handler takes the
+// mount via WireTrustPortalForTier when an entitled tier registers one.
 // Package main provides the community-edition Trust Framework HTTP handler.
 //
 // The Trust Framework (trust scoring, attestation, pillar-based governance)
